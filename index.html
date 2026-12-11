@@ -45,7 +45,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.7';
+  ZZ.VERSION = '1.8';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.6';
@@ -6376,6 +6376,11 @@
       'RETAR': 'DUEL',
       'OTRO NOMBRE': 'NEW NAME',
 
+      // --- la plaza -----------------------------------------------------------------------------------------
+      'Toca el suelo para moverte y a alguien para retarle': 'Tap the floor to move, or someone to duel them',
+      '¡HOLA!': 'HI!',
+      '¡A QUE NO!': 'TRY ME!',
+
       // --- resultado del duelo ------------------------------------------------------------------------------
       '¡GANA EL 2!': 'P2 WINS!',
       '¡GANA EL 1!': 'P1 WINS!',
@@ -7471,6 +7476,8 @@
   }
 
   // --- duelos y rondas -----------------------------------------------------------------------------
+  // Lo que se apostaría ahora contra la casa: la mesa elegida, si hay conexión, saldo y cupo.
+  const mesaAhora = () => (enLinea && perfil.mesa > 0 && perfil.zk >= perfil.mesa && perfil.apN < APUESTAS_DIA ? perfil.mesa : 0);
   function creaDuelo(tipo, idFijo) {
     const ids = Object.keys(ZZ.canales);
     let d;
@@ -7501,7 +7508,7 @@
     // Contra la casa manda el servidor: reparte él (semilla, canales, niveles y destreza de la casa) y cobra la apuesta al empezar;
     // quien se va a medias, la pierde. Mientras contesta se ve «buscando». Si no contesta, se juega el duelo de arriba, sin apuesta.
     if (d.tipo === 'casa' && enLinea) {
-      const mesa = perfil.mesa > 0 && perfil.zk >= perfil.mesa && perfil.apN < APUESTAS_DIA ? perfil.mesa : 0;
+      const mesa = mesaAhora();
       d.apuesta = mesa; d.srv = 'pide';
       cierraPendiente().then(() => srv.llama({ accion: 'empieza', version: ZZ.NUCLEO, apuesta: mesa, rondas: perfil.rondas, canal: idFijo || undefined })).then(f => {
         if (A.duelo !== d || A.est !== 'buscando') return;
@@ -7761,7 +7768,8 @@
       boton(gg, 'duelo', 100, 502, 440, 88, '¡A ZAPEAR!', T.ROJO, () => { A.duelo = creaDuelo('casa'); ir('buscando'); }, { tam: 50 });
       // si alguien me reta desde su móvil, el botón lo avisa
       const yoPeer = red.miPeer(), meRetan = !!yoPeer && red.gente().some(o => o.est === 'reto' && o.a === yoPeer);
-      boton(gg, 'amigo', 100, 612, 440, 76, meRetan ? '¡TE RETAN!' : 'CON UN AMIGO', meRetan ? T.AMARILLO : T.VIOLETA, () => ir(meRetan ? 'sala' : 'amigo'), { tam: 34, ctxt: meRetan ? T.TINTA : undefined });
+      boton(gg, 'amigo', 100, 612, 272, 76, meRetan ? '¡TE RETAN!' : 'CON UN AMIGO', meRetan ? T.AMARILLO : T.VIOLETA, () => ir(meRetan ? 'sala' : 'amigo'), { tam: 23, ctxt: meRetan ? T.TINTA : undefined });
+      boton(gg, 'plaza', 384, 612, 156, 76, 'PLAZA', T.AZUL, () => ir('plaza'), { tam: 32 });
       const hay = !!guarda.lee('ultimo', null);
       if (hay) {
         boton(gg, 'ensayo', 100, 710, 208, 70, 'CANALES', T.AZUL, () => ir('ensayo'), { tam: 28 });
@@ -8333,6 +8341,136 @@
       T.texto(gg, 'Te ven como ' + perfil.alias, 40, 712, 22, ui(T.PAPEL, { al: 'left' }));
       boton(gg, 'alias', 40, 742, 260, 62, 'OTRO NOMBRE', T.AMARILLO, () => { perfil.alias = red.aliasNuevo(); guardaPerfil(); publica({}); }, { tam: 22, ctxt: T.TINTA, fuente: T.F_UI, peso: 900 });
       boton(gg, 'volver', 400, 742, 200, 62, 'VOLVER', T.TINTA, () => ir('titulo'), { tam: 26 });
+    },
+    fuera(gg, L) { miPlaca(gg, L, false); },
+  };
+
+  // --- la plaza: la prueba pequeña de la ciudad ---------------------------------------------------------
+  // Delante de los estudios. Quien está en la sala en directo y entra aquí se ve como ficha: se toca el suelo para
+  // moverse, a Ajuste para zapear contra la casa y a otra persona para retarla (el reto es el mismo de la sala).
+  // shortcut: el sitio y el gesto viajan en `r`, que fuera del duelo va vacío, porque red.js no se toca sin encargo; si la plaza se queda, campos propios.
+  const PZ = { x0: 56, x1: 584, y0: 388, y1: 716, v: 5, dura: 100 };
+  const GESTOS = [null, ['saludo', 'contento', '¡HOLA!'], ['reto', 'tension', '¡A QUE NO!']];
+  const escPlaza = y => 0.5 + (y - 360) / 2400;      // un poco más grande cuanto más cerca
+  // Lo que llega de otro móvil no se fía: el sitio, dentro de la plaza, y el gesto, uno de los que hay.
+  const sitioDe = r => [ZZ.lim(r[0], PZ.x0, PZ.x1), ZZ.lim(r[1], PZ.y0, PZ.y1), GESTOS[r[2]] ? r[2] : 0, r[3]];
+  console.assert(String(sitioDe([1000, 0, 9, 4])) === String([PZ.x1, PZ.y0, 0, 4]), 'plaza: sitioDe');
+  function acerca(f, dx, dy) {
+    const ax = dx - f.x, ay = dy - f.y, h = Math.hypot(ax, ay);
+    f.mov = h > PZ.v;
+    if (f.mov) { f.x += ax / h * PZ.v; f.y += ay / h * PZ.v; } else { f.x = dx; f.y = dy; }
+  }
+  const publicaSitio = () => { const z = A.plaza; publica({ r: [z.dx, z.dy, z.g, z.sq] }); };
+  function gestoPlaza(n) { const z = A.plaza; z.g = n; z.sq = z.sq % 999 + 1; z.gT = A.t; son.cara(); publicaSitio(); }
+  function bocadillo(gg, x, y, txt, color) {
+    const an = T.ancho(gg, txt, 17, T.F_UI, 900) + 24, bx = ZZ.lim(x - an / 2, 6, PW - 6 - an);
+    T.poli(gg, [[x - 9, y - 13], [x + 9, y - 13], [x, y]]); T.pinta(gg, color, 5);
+    T.rr(gg, bx, y - 45, an, 34, 13); T.pinta(gg, color, 5);
+    gg.fillStyle = color; gg.fillRect(x - 6, y - 15, 12, 7);
+    T.texto(gg, txt, bx + an / 2, y - 27, 17, ui(T.TINTA));
+  }
+  // Una ficha: el personaje entero, que se desliza balanceándose (sin piernas que animar), con su nombre a los pies.
+  // `ge` es el gesto que hace: [pose, expresión, frase, color del bocadillo].
+  function fichaPlaza(gg, f, a, nombre, color, ge, tt) {
+    const s = escPlaza(f.y);
+    ge = ge || ['quieto', 'neutro'];
+    gg.save(); gg.translate(f.x, f.y);
+    if (f.mov) { gg.rotate(Math.sin(A.t * 0.4) * 0.07); gg.scale(1, 1 + Math.sin(A.t * 0.8) * 0.04); }
+    P.entero(gg, 0, 0, s, a, ge[1], tt, ge[0]);
+    gg.restore();
+    T.texto(gg, nombre, f.x, f.y + 17, 15, ui(color, { w: 5 }));
+    if (ge[2]) bocadillo(gg, f.x, f.y - 258 * s, ge[2], ge[3] || T.PAPEL);
+  }
+  EST.plaza = {
+    entra() {
+      A.color = T.AZUL; A.duelo = null; A.ronda = null; A.sala = { reto: null, desde: 0 };
+      const z = A.plaza = A.plaza || { x: 320, y: 620, dx: 320, dy: 620, g: 0, sq: 0, gT: -999 };
+      z.otros = new Map(); z.gente = [];
+      red.inicia();
+      publica({ est: 'sala', a: null, d: null, i: 0, f: 'espera', p: 0, m: [0, 0], r: [z.dx, z.dy, z.g, z.sq] });
+    },
+    tic() {
+      const z = A.plaza;
+      acerca(z, z.dx, z.dy);
+      z.gente = [];
+      for (const o of red.gente()) {
+        if ((o.est !== 'sala' && o.est !== 'reto') || o.r.length !== 4 || z.gente.length >= 12) continue;
+        const s = sitioDe(o.r);
+        let f = z.otros.get(o.peer);
+        if (!f) { f = { x: s[0], y: s[1], sq: s[3], g: 0, gT: -999 }; z.otros.set(o.peer, f); }
+        if (s[3] !== f.sq) { f.sq = s[3]; f.g = s[2]; f.gT = A.t; }
+        acerca(f, s[0], s[1]); f.o = o;
+        z.gente.push(f);
+      }
+      EST.sala.tic();      // retarse y empezar el duelo en directo, como en la sala
+    },
+    toca(p) {
+      const z = A.plaza, x = p.x - A.L.px, y = p.y - A.L.py;
+      if (x < 0 || x > PW || y < 0 || y > 740) return;
+      z.dx = Math.round(ZZ.lim(x, PZ.x0, PZ.x1)); z.dy = Math.round(ZZ.lim(y, PZ.y0, PZ.y1));
+      publicaSitio();
+    },
+    pinta(gg) {
+      const z = A.plaza, sl = A.sala, yo = red.miPeer(), L = A.L;
+      // el cielo, con los dos focos del estreno cruzándose detrás del rótulo
+      fondoPantalla(gg, T.AZUL, 320, 150);
+      gg.save(); gg.globalAlpha = 0.2; gg.fillStyle = T.AMARILLO;
+      for (const sg of [-1, 1]) { const cx = 320 - sg * 60 + Math.sin(A.t * 0.02 + sg) * 70; T.poli(gg, [[320 + sg * 288, 352], [cx - 60, 0], [cx + 60, 0]]); gg.fill(); }
+      gg.restore();
+      // los estudios: el rótulo en la azotea, la fachada con dos ventanales y la puerta
+      for (const x of [214, 426]) { gg.beginPath(); gg.moveTo(x, 150); gg.lineTo(x, 172); T.linea(gg, 10); }
+      T.rr(gg, 176, 74, 300, 86, 20); T.pinta(gg, T.TINTA, 0);
+      T.vol(gg, c => T.rr(c, 170, 66, 300, 86, 20), T.ROJO);
+      for (let i = 0; i < 9; i++) { T.circ(gg, 190 + i * 32.5, 78, 5); T.pinta(gg, (i + (A.t >> 4)) % 2 ? T.AMARILLO : T.PAPEL, 3); }
+      T.texto(gg, 'PLAZA', 320, 116, 58, { color: T.AMARILLO, w: 11 });
+      T.vol(gg, c => T.rr(c, 66, 168, 508, 190, 14), T.VIOLETA);
+      T.rr(gg, 54, 160, 532, 26, 10); T.pinta(gg, T.PAPEL, 6);
+      for (const x of [104, 426]) {
+        T.rr(gg, x, 214, 110, 84, 18); T.pinta(gg, T.AMARILLO, 6);
+        gg.save(); T.rr(gg, x, 214, 110, 84, 18); gg.clip(); gg.fillStyle = T.trama(gg, '#E0A21A', 11, 2.4); gg.fillRect(x, 214, 110, 84); gg.restore();
+      }
+      T.rr(gg, 250, 206, 140, 160, 16); T.pinta(gg, T.PAPEL, 6);
+      T.rr(gg, 264, 220, 112, 140, 8); T.pinta(gg, '#2B2536', 5);
+      // el suelo y la alfombra roja, de la puerta hacia quien mira
+      gg.fillStyle = '#2B2536'; gg.fillRect(0, 352, PW, PH - 352);
+      gg.fillStyle = T.trama(gg, '#463E62', 14, 3); gg.fillRect(0, 352, PW, PH - 352);
+      gg.fillStyle = T.TINTA; gg.fillRect(0, 349, PW, 6);
+      T.vol(gg, c => T.poli(c, [[258, 352], [382, 352], [450, 842], [190, 842]]), T.ROJO, { dx: -10, dy: 0 });
+      // los focos, a los lados de la fachada
+      for (const sg of [-1, 1]) {
+        const x = 320 + sg * 288;
+        gg.beginPath(); gg.moveTo(x - 16, 384); gg.lineTo(x, 352); gg.lineTo(x + 16, 384); T.linea(gg, 7);
+        T.vol(gg, c => T.rr(c, x - 21, 318, 42, 36, 12), T.AMARILLO, { w: 5 });
+      }
+      if (z.mov) { T.elip(gg, z.dx, z.dy, 24, 9); T.linea(gg, 5, T.AMARILLO); }
+      // las fichas, de atrás adelante; las que se pueden tocar dejan su zona
+      const zonaFicha = (id, f, accion) => { const h = 250 * escPlaza(f.y); zona(id, L.px + f.x - h / 3, L.py + f.y - h, h / 1.5, h + 14, accion); };
+      const aj = { x: 320, y: 368 }, mesa = mesaAhora();
+      const fichas = [{ y: aj.y, pinta() {
+        const ge = P.gesto(P.AJUSTE, 'reto');
+        fichaPlaza(gg, aj, P.AJUSTE, 'AJUSTE · ' + ZZ.tr(mesa ? mesa + ' zk' : 'GRATIS'), T.PAPEL, [ge[0], ge[1], '¡A ZAPEAR!', T.AMARILLO], A.t + 40);
+        zonaFicha('pzAjuste', aj, () => { publica({ est: 'menu', a: null, r: [] }); A.duelo = creaDuelo('casa'); ir('buscando'); });
+      } }, { y: z.y, pinta() {
+        fichaPlaza(gg, z, miPinta(), 'TÚ', T.AMARILLO, sl.reto ? ['reto', 'tension'] : A.t - z.gT < PZ.dura ? GESTOS[z.g] : null, A.t);
+      } }];
+      z.gente.forEach((f, i) => fichas.push({ y: f.y, pinta() {
+        const o = f.o, meReta = o.est === 'reto' && o.a === yo, leReto = sl.reto === o.peer;
+        const ge = meReta ? ['reto', 'tension', '¡Te reta!', T.AMARILLO] : A.t - f.gT < PZ.dura ? GESTOS[f.g] : null;
+        fichaPlaza(gg, f, P.conRopa(P.PINTAS[o.pinta], o.g ? P.ROPA[o.g - 1].id : null), o.alias, T.PAPEL, ge, A.t + 31 + i * 31);
+        if (leReto) T.marca(gg, f.x, f.y - 258 * escPlaza(f.y) - (ge ? 50 : 0), 0, 24);      // a quién he retado; por encima de su bocadillo
+        zonaFicha('pz' + o.peer, f, () => { if (leReto) { sl.reto = null; publica({ est: 'sala', a: null }); } else reta(o.peer); });
+      } }));
+      fichas.sort((a, b) => a.y - b.y).forEach(f => f.pinta());
+      // arriba, lo que pasa; abajo, los gestos
+      if (yo && red.gente().some(o => o.est === 'reto' && o.a === yo && o.r.length !== 4)) {
+        boton(gg, 'pzRetan', 190, 6, 260, 44, '¡TE RETAN!', T.AMARILLO, () => ir('sala'), { tam: 25, ctxt: T.TINTA });      // me reta alguien que no está en la plaza
+      } else {
+        T.texto(gg, sl.reto ? 'Esperando su respuesta…' : 'Toca el suelo para moverte y a alguien para retarle', 320, 22, 19, ui(T.PAPEL, { peso: 700 }));
+        if (!z.gente.length && red.estado !== 'no') T.texto(gg, red.modo === 'web' ? 'Aquí sale quien ha abierto el enlace de tu sala' : 'Aquí sale quien tiene la página abierta ahora mismo', 320, 46, 17, ui(T.AMARILLO, { peso: 700 }));
+      }
+      boton(gg, 'pzG1', 24, 752, 176, 62, '¡HOLA!', T.MENTA, () => gestoPlaza(1), { tam: 28 });
+      boton(gg, 'pzG2', 212, 752, 236, 62, '¡A QUE NO!', T.AMARILLO, () => gestoPlaza(2), { tam: 26, ctxt: T.TINTA });
+      boton(gg, 'volver', 460, 752, 156, 62, 'VOLVER', T.TINTA, () => ir('titulo'), { tam: 24 });
     },
     fuera(gg, L) { miPlaca(gg, L, false); },
   };
