@@ -45,7 +45,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.8';
+  ZZ.VERSION = '1.10';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.6';
@@ -6377,9 +6377,15 @@
       'OTRO NOMBRE': 'NEW NAME',
 
       // --- la plaza -----------------------------------------------------------------------------------------
-      'Toca el suelo para moverte y a alguien para retarle': 'Tap the floor to move, or someone to duel them',
+      'Toca donde quieras ir: el suelo, una puerta o a alguien': 'Tap where to go: the floor, a door or someone',
+      'Aquí sale quien está en la plaza ahora mismo': 'Whoever is in the plaza now shows up here',
+      'ESTUDIOS': 'STUDIOS',
+      'DE LA CASA': 'HOUSE BOT',
       '¡HOLA!': 'HI!',
       '¡A QUE NO!': 'TRY ME!',
+      '¡TOMA!': 'YES!',
+      '¡BAH!': 'MEH!',
+      '¡OH, NO!': 'OH NO!',
 
       // --- resultado del duelo ------------------------------------------------------------------------------
       '¡GANA EL 2!': 'P2 WINS!',
@@ -6914,9 +6920,9 @@
   R.aliasNuevo = () => NOMBRES[(Math.random() * NOMBRES.length) | 0] + ' ' + (10 + ((Math.random() * 90) | 0));
 
   // --- sala de mentira, solo en este equipo -------------------------------------------
-  function salaLocal() {
+  function salaLocal(nombre) {
     const yo = 'p' + Math.random().toString(36).slice(2, 10);
-    const canal = new BroadcastChannel('zz-sala');
+    const canal = new BroadcastChannel(nombre || 'zz-sala');
     const otros = new Map();
     let mio = {};
     const manda = () => canal.postMessage({ peer: yo, presence: mio });
@@ -6925,9 +6931,12 @@
       if (!m || !m.peer || m.peer === yo) return;
       if (m.adios) otros.delete(m.peer); else otros.set(m.peer, { presence: m.presence || {}, visto: Date.now() });
     };
-    setInterval(manda, 400);
-    window.addEventListener('pagehide', () => canal.postMessage({ peer: yo, adios: true }));
+    let cerrada = false;
+    const reloj = setInterval(manda, 400);
+    const adios = () => { if (!cerrada) canal.postMessage({ peer: yo, adios: true }); };
+    window.addEventListener('pagehide', adios);
     return {
+      cierra() { clearInterval(reloj); adios(); cerrada = true; canal.close(); },
       presence(patch) {
         const n = Object.assign({}, mio);
         for (const k in patch) { if (patch[k] === null) delete n[k]; else n[k] = patch[k]; }
@@ -6949,9 +6958,8 @@
 
   // --- sala por el tiempo real de Supabase: para la página alojada fuera de claude.ai ---------
   // Un solo canal para todos. Cada móvil repite su estado entero por él; quien calla unos segundos, se da por ido.
-  function salaSupabase(cfg) {
-    const yo = 'p' + Math.random().toString(36).slice(2, 12);
-    // Sala privada: su nombre va en el enlace (#sala-xxxx). Solo se ven quienes abren ese mismo enlace.
+  // Sala privada: su nombre va en el enlace (#sala-xxxx). Solo se ven quienes abren ese mismo enlace.
+  function nombrePrivada() {
     let cod = (/^#sala-([a-z0-9]{8,24})$/.exec(location.hash) || [])[1];
     try { if (!cod) cod = localStorage.getItem('zz-sala'); } catch (e) { /* nada */ }
     if (!cod || !/^[a-z0-9]{8,24}$/.test(cod)) {
@@ -6961,12 +6969,17 @@
     try { localStorage.setItem('zz-sala', cod); } catch (e) { /* nada */ }
     try { history.replaceState(null, '', '#sala-' + cod); } catch (e) { location.hash = 'sala-' + cod; }
     R.codigoSala = cod;
-    const tema = 'realtime:zz-' + cod;
+    return 'zz-' + cod;
+  }
+  function salaSupabase(cfg, nombre) {
+    const yo = 'p' + Math.random().toString(36).slice(2, 12);
+    const tema = 'realtime:' + nombre;
     const otros = new Map();
-    let mio = {}, ws = null, ref = 0, unido = false, pendiente = false, ultimoEnvio = 0;
+    let mio = {}, ws = null, ref = 0, unido = false, pendiente = false, ultimoEnvio = 0, cerrada = false;
     const manda = (topic, event, payload) => { try { ws.send(JSON.stringify({ topic, event, payload, ref: String(++ref) })); } catch (e) { /* nada */ } };
     const emite = datos => { ultimoEnvio = Date.now(); manda(tema, 'broadcast', { type: 'broadcast', event: 'e', payload: datos || { peer: yo, presence: mio } }); };
     function abre() {
+      if (cerrada) return;      // un reintento que quedó pendiente al cerrar la sala
       unido = false;
       try { ws = new WebSocket(cfg.url.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(cfg.clave) + '&vsn=1.0.0'); } catch (e) { return; }
       ws.onopen = () => manda(tema, 'phx_join', { config: { broadcast: { ack: false, self: false }, presence: { key: '' }, postgres_changes: [], private: false } });
@@ -6983,13 +6996,14 @@
           else otros.set(quien, { presence: d.presence && typeof d.presence === 'object' ? d.presence : {}, visto: Date.now() });
         }
       };
-      ws.onclose = () => { unido = false; setTimeout(abre, 2000); };
+      ws.onclose = () => { unido = false; if (!cerrada) setTimeout(abre, 2000); };
     }
     abre();
-    setInterval(() => { if (ws && ws.readyState === 1) manda('phoenix', 'heartbeat', {}); }, 25000);
-    setInterval(() => { if (unido && (pendiente || Date.now() - ultimoEnvio > 900)) { pendiente = false; emite(); } }, 150);
+    const latido = setInterval(() => { if (ws && ws.readyState === 1) manda('phoenix', 'heartbeat', {}); }, 25000);
+    const repite = setInterval(() => { if (unido && (pendiente || Date.now() - ultimoEnvio > 900)) { pendiente = false; emite(); } }, 150);
     window.addEventListener('pagehide', () => { if (unido) emite({ peer: yo, adios: true }); });
     return {
+      cierra() { cerrada = true; clearInterval(latido); clearInterval(repite); if (unido) emite({ peer: yo, adios: true }); unido = false; try { ws.close(); } catch (e) { /* nada */ } },
       presence(patch) {
         const n = Object.assign({}, mio);
         for (const k in patch) { if (patch[k] === null) delete n[k]; else n[k] = patch[k]; }
@@ -7018,7 +7032,7 @@
       const enCasa = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
       const sb = ZZ.CONFIG && ZZ.CONFIG.supabase;
       // fuera de claude.ai, la sala es el tiempo real del servidor; en este equipo, entre pestañas (salvo que se pida el servidor)
-      if (sb && sb.url && window.WebSocket && (!enCasa || /[?&]red=supabase/.test(location.search))) { R.modo = 'web'; lista(salaSupabase(sb)); }
+      if (sb && sb.url && window.WebSocket && (!enCasa || /[?&]red=supabase/.test(location.search))) { R.modo = 'web'; lista(salaSupabase(sb, nombrePrivada())); }
       else if (enCasa && window.BroadcastChannel) lista(salaLocal());
       else R.estado = 'no';
       return;
@@ -7029,6 +7043,34 @@
       try { sala.onConnection(() => {}, () => { R.estado = 'no'; R.sala = null; }); } catch (e) { /* nada */ }
       lista(sala);
     }, () => { R.estado = 'no'; });
+  };
+
+  // --- la calle pública de la plaza (decisión 10 del dueño, 11-dic-2026) ------------------
+  // Fuera de claude.ai, quien entra en la plaza deja de hablar por su sala privada y pasa a una calle común a todos, conocidos o no:
+  // una docena por calle y, si está llena, a la siguiente. El formato de la plaza va en el nombre: versiones que no se entienden
+  // no comparten calle. Al salir se vuelve a la sala privada, que sigue abierta entretanto.
+  // shortcut: cada móvil repite su estado cada 0,9 s por cada sala que tiene abierta; el plan gratuito de Supabase (100 mensajes por segundo, 200 conexiones) da para unas 90 personas con el juego abierto, o unas 45 si están todas en la plaza (ahí cada una tiene dos salas abiertas: la privada y la calle). Para más, repetir más despacio o plan de pago.
+  const AFORO = 12, CALLES = 8;
+  let privada = null, relojCalle = 0;
+  R.enCalle = () => !!privada;
+  R.calle = function (dentro, formato) {
+    if (!dentro) {
+      if (!privada) return;
+      clearTimeout(relojCalle);
+      try { R.sala.cierra(); } catch (e) { /* nada */ }
+      R.sala = privada; privada = null; ultimo = ''; R.pon({});
+      return;
+    }
+    if (privada || !R.sala || !R.sala.cierra) return;      // ya está en la calle, o aquí no hay calles (dentro de claude.ai)
+    R.pon({ est: 'menu', a: null, d: null, r: [] });      // lo último que ve de mí la sala privada
+    privada = R.sala;
+    const abre = n => {
+      const nombre = 'zz-calle-' + formato + '-' + n;
+      const s = R.modo === 'web' ? salaSupabase(ZZ.CONFIG.supabase, nombre) : salaLocal(nombre);
+      R.sala = s; R.calleN = n; ultimo = ''; R.pon({});
+      relojCalle = setTimeout(() => { if (R.sala === s && n < CALLES && s.peers().length > AFORO) { s.cierra(); abre(n + 1); } }, 1600);
+    };
+    abre(1);
   };
 
   // --- mi estado: siempre entero, nunca a trozos ---------------------------------------
@@ -7046,6 +7088,9 @@
   };
 
   // --- los demás: se limpia todo lo que llega -----------------------------------------
+  // En la calle pública solo se enseñan nombres de la casa (uno de la lista y dos cifras): lo demás, «ALGUIEN».
+  const DE_CASA = new RegExp('^(' + NOMBRES.join('|') + ') [1-9][0-9]$');
+  console.assert(DE_CASA.test(R.aliasNuevo()) && !DE_CASA.test('PEPE 10') && !DE_CASA.test('MANDO 7'), 'red: nombres de la casa');
   const limpia = s => (typeof s === 'string' ? s : '').toUpperCase().replace(/[^A-ZÁÉÍÓÚÜÑ0-9 ]/g, '').slice(0, 14) || 'ALGUIEN';
   const ent = (v, a, b, def) => (Number.isInteger(v) && v >= a && v <= b ? v : def);
   const tiene = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
@@ -7062,6 +7107,7 @@
       r: Array.isArray(q.r) ? q.r.slice(0, 5).map(v => ent(v, 0, 1000, 0)) : [],
       d: null,
     };
+    if (privada && !DE_CASA.test(o.alias)) o.alias = 'ALGUIEN';
     const d = q.d;
     if (d && Number.isInteger(d.s) && Array.isArray(d.r) && (d.r.length === 3 || d.r.length === 5) &&
         d.r.every(x => Array.isArray(x) && tiene(ZZ.canales, x[0]) && ent(x[1], 1, 3, 0))) {
@@ -7357,6 +7403,7 @@
 
   function ir(est) {
     A.est = est; A.te = 0; A.pulsado = null;
+    if (est === 'titulo' || est === 'sala' || est === 'vestuario' || est === 'ensayo') red.calle(false);      // de la calle de la plaza se sale; un duelo en directo empezado en ella sigue por ella
     if (EST[est].entra) EST[est].entra();
   }
 
@@ -7746,7 +7793,7 @@
     T.texto(gg, 'zkcoins de prueba', x + 85, y + 60, 16, ui(T.PAPEL, { al: 'left' }));
   }
   EST.titulo = {
-    entra() { A.color = T.VIOLETA; A.duelo = null; A.ronda = null; sincroniza(); publica({ est: 'menu', a: null, d: null, i: 0, f: 'espera', p: 0, r: [], m: [0, 0] }); },
+    entra() { A.color = T.VIOLETA; A.duelo = null; A.ronda = null; A.vuelve = null; sincroniza(); publica({ est: 'menu', a: null, d: null, i: 0, f: 'espera', p: 0, r: [], m: [0, 0] }); },
     pinta(gg) {
       fondoPantalla(gg, T.VIOLETA, 320, 250);
       logo(gg, 316, 204, 0.74, A.t);
@@ -7839,7 +7886,7 @@
         }, { tam: 21 });
       });
       if (A.aviso && A.t - A.aviso.t < 150) T.texto(gg, A.aviso.txt, 320, 420, 24, ui(T.AMARILLO));
-      boton(gg, 'volver', 220, 736, 200, 62, 'VOLVER', T.TINTA, () => ir('titulo'), { tam: 26 });
+      boton(gg, 'volver', 220, 736, 200, 62, 'VOLVER', T.TINTA, () => ir(A.vuelve || 'titulo'), { tam: 26 });
     },
     fuera(gg, L) { miPlaca(gg, L, false); },
   };
@@ -7878,7 +7925,7 @@
         T.rr(gg, 610, ty, 8, th, 4); T.pinta(gg, T.AMARILLO, 0);
         T.texto(gg, 'DESLIZA', 570, 704, 16, ui(T.PAPEL, { al: 'right' }));
       }
-      boton(gg, 'volver', 210, 732, 220, 76, 'VOLVER', T.TINTA, () => ir('titulo'), { tam: 32 });
+      boton(gg, 'volver', 210, 732, 220, 76, 'VOLVER', T.TINTA, () => ir(A.vuelve || 'titulo'), { tam: 32 });
     },
     fuera(gg, L) { miPlaca(gg, L, false); },
   };
@@ -8345,25 +8392,41 @@
     fuera(gg, L) { miPlaca(gg, L, false); },
   };
 
-  // --- la plaza: la prueba pequeña de la ciudad ---------------------------------------------------------
-  // Delante de los estudios. Quien está en la sala en directo y entra aquí se ve como ficha: se toca el suelo para
-  // moverse, a Ajuste para zapear contra la casa y a otra persona para retarla (el reto es el mismo de la sala).
+  // --- la plaza: el paso A de la ciudad ------------------------------------------------------------------
+  // Una calle más ancha que la pantalla, delante de tres edificios de la casa: se camina tocando y la vista sigue a la ficha.
+  // A un edificio se entra andando hasta su puerta. Quien está en la sala en directo y entra aquí se ve como ficha, y se le
+  // reta tocándolo (el reto es el mismo de la sala). Los de la casa pasean, saludan y contestan: no son personas, y se avisa.
   // shortcut: el sitio y el gesto viajan en `r`, que fuera del duelo va vacío, porque red.js no se toca sin encargo; si la plaza se queda, campos propios.
-  const PZ = { x0: 56, x1: 584, y0: 388, y1: 716, v: 5, dura: 100 };
-  const GESTOS = [null, ['saludo', 'contento', '¡HOLA!'], ['reto', 'tension', '¡A QUE NO!']];
+  const PZ = { fmt: 1, W: 1920, x0: 56, x1: 1864, y0: 388, y1: 716, v: 5, dura: 100 };
+  const GESTOS = [null, ['saludo', 'contento', '¡HOLA!'], ['reto', 'tension', '¡A QUE NO!'], ['dosArriba', 'euforico', '¡TOMA!'],
+    ['palma', 'triste', '¡UF!'], ['cruzado', 'enfadado', '¡BAH!'], ['manosCabeza', 'susto', '¡OH, NO!']];
+  const CONTESTA = [0, 1, 5, 3, 6, 2, 4];      // con qué gesto contesta uno de la casa a cada gesto
+  const menuRed = { est: 'menu', a: null, r: [] };      // al salir de la plaza se deja de publicar el sitio
+  const EDIF = [
+    { x: 280, rotulo: 'VESTUARIO', pared: T.ROJO, cartel: T.VIOLETA, entra() { publica(menuRed); A.vuelve = 'plaza'; ir('vestuario'); } },
+    { x: 840, rotulo: 'ESTUDIOS', pared: T.VIOLETA, cartel: T.ROJO, entra() { publica(menuRed); A.duelo = creaDuelo('casa'); ir('buscando'); } },
+    { x: 1400, rotulo: 'CANALES', pared: T.AZUL, cartel: T.MENTA, entra() { publica(menuRed); A.vuelve = 'plaza'; ir('ensayo'); } },
+  ];
   const escPlaza = y => 0.5 + (y - 360) / 2400;      // un poco más grande cuanto más cerca
   // Lo que llega de otro móvil no se fía: el sitio, dentro de la plaza, y el gesto, uno de los que hay.
-  const sitioDe = r => [ZZ.lim(r[0], PZ.x0, PZ.x1), ZZ.lim(r[1], PZ.y0, PZ.y1), GESTOS[r[2]] ? r[2] : 0, r[3]];
+  // La x viaja partida por dos, porque red.js no deja pasar números de más de 1000.
+  const sitioDe = r => [ZZ.lim(r[0] * 2, PZ.x0, PZ.x1), ZZ.lim(r[1], PZ.y0, PZ.y1), GESTOS[r[2]] ? r[2] : 0, r[3]];
   console.assert(String(sitioDe([1000, 0, 9, 4])) === String([PZ.x1, PZ.y0, 0, 4]), 'plaza: sitioDe');
-  function acerca(f, dx, dy) {
+  // El quinto número separa esta plaza de la de la 1.8 (que manda cuatro): no se entienden y no se ven.
+  const sitioMio = z => [Math.round(z.dx / 2), z.dy, z.g, z.sq, PZ.fmt];
+  const publicaSitio = () => publica({ r: sitioMio(A.plaza) });
+  function acerca(f, dx, dy, v) {
+    v = v || PZ.v;
     const ax = dx - f.x, ay = dy - f.y, h = Math.hypot(ax, ay);
-    f.mov = h > PZ.v;
-    if (f.mov) { f.x += ax / h * PZ.v; f.y += ay / h * PZ.v; } else { f.x = dx; f.y = dy; }
+    f.mov = h > v;
+    if (f.mov) { f.x += ax / h * v; f.y += ay / h * v; } else { f.x = dx; f.y = dy; }
   }
-  const publicaSitio = () => { const z = A.plaza; publica({ r: [z.dx, z.dy, z.g, z.sq] }); };
-  function gestoPlaza(n) { const z = A.plaza; z.g = n; z.sq = z.sq % 999 + 1; z.gT = A.t; son.cara(); publicaSitio(); }
+  function gestoPlaza(n) {
+    const z = A.plaza; z.g = n; z.sq = z.sq % 999 + 1; z.gT = A.t; son.cara(); publicaSitio();
+    z.casa.forEach((c, i) => { if (Math.abs(c.x - z.x) < 320) c.resp = [A.t + 30 + i * 14, CONTESTA[n]]; });
+  }
   function bocadillo(gg, x, y, txt, color) {
-    const an = T.ancho(gg, txt, 17, T.F_UI, 900) + 24, bx = ZZ.lim(x - an / 2, 6, PW - 6 - an);
+    const an = T.ancho(gg, txt, 17, T.F_UI, 900) + 24, cam = Math.round(A.plaza.cam), bx = ZZ.lim(x - an / 2, cam + 6, cam + PW - 6 - an);
     T.poli(gg, [[x - 9, y - 13], [x + 9, y - 13], [x, y]]); T.pinta(gg, color, 5);
     T.rr(gg, bx, y - 45, an, 34, 13); T.pinta(gg, color, 5);
     gg.fillStyle = color; gg.fillRect(x - 6, y - 15, 12, 7);
@@ -8381,20 +8444,42 @@
     T.texto(gg, nombre, f.x, f.y + 17, 15, ui(color, { w: 5 }));
     if (ge[2]) bocadillo(gg, f.x, f.y - 258 * s, ge[2], ge[3] || T.PAPEL);
   }
+  // Un edificio de la casa: el rótulo en la azotea, la fachada con dos ventanales y la puerta, por la que se entra.
+  function edificioPlaza(gg, e) {
+    const x = e.x;
+    for (const d of [-106, 106]) { gg.beginPath(); gg.moveTo(x + d, 150); gg.lineTo(x + d, 172); T.linea(gg, 10); }
+    T.rr(gg, x - 144, 74, 300, 86, 20); T.pinta(gg, T.TINTA, 0);
+    T.vol(gg, c => T.rr(c, x - 150, 66, 300, 86, 20), e.cartel);
+    for (let i = 0; i < 9; i++) { T.circ(gg, x - 130 + i * 32.5, 78, 5); T.pinta(gg, (i + (A.t >> 4)) % 2 ? T.AMARILLO : T.PAPEL, 3); }
+    T.texto(gg, e.rotulo, x, 116, Math.min(58, 58 * 258 / T.ancho(gg, e.rotulo, 58)), { color: T.AMARILLO, w: 11 });
+    T.vol(gg, c => T.rr(c, x - 222, 168, 444, 190, 14), e.pared);
+    T.rr(gg, x - 234, 160, 468, 26, 10); T.pinta(gg, T.PAPEL, 6);
+    for (const d of [-184, 74]) {
+      T.rr(gg, x + d, 214, 110, 84, 18); T.pinta(gg, T.AMARILLO, 6);
+      gg.save(); T.rr(gg, x + d, 214, 110, 84, 18); gg.clip(); gg.fillStyle = T.trama(gg, '#E0A21A', 11, 2.4); gg.fillRect(x + d, 214, 110, 84); gg.restore();
+    }
+    T.rr(gg, x - 70, 206, 140, 160, 16); T.pinta(gg, T.PAPEL, 6);
+    T.rr(gg, x - 56, 220, 112, 140, 8); T.pinta(gg, '#2B2536', 5);
+  }
   EST.plaza = {
     entra() {
-      A.color = T.AZUL; A.duelo = null; A.ronda = null; A.sala = { reto: null, desde: 0 };
-      const z = A.plaza = A.plaza || { x: 320, y: 620, dx: 320, dy: 620, g: 0, sq: 0, gT: -999 };
-      z.otros = new Map(); z.gente = [];
+      A.color = T.AZUL; A.duelo = null; A.ronda = null; A.vuelve = null; A.sala = { reto: null, desde: 0 };
+      const z = A.plaza = A.plaza || { x: 840, y: 600, dx: 840, dy: 600, g: 0, sq: 0, gT: -999,
+        // los de la casa: como Ajuste, con cabeza de tele, para que se vea que no son personas
+        casa: [['NIEVE', T.MENTA, 420], ['BARRAS', T.AMARILLO, 1100], ['MOSCA', T.AZUL, 1620]].map((c, i) => ({ nombre: c[0], a: Object.assign({}, P.AJUSTE, { chaqueta: c[1] }),
+          x: c[2], y: 470 + i * 90, dx: c[2], dy: 470 + i * 90, pausa: 90 * i, g: 0, gT: -999, hola: -9999 })) };
+      z.otros = new Map(); z.gente = []; z.va = null; z.cam = ZZ.lim(z.x - 320, 0, PZ.W - PW);
       red.inicia();
-      publica({ est: 'sala', a: null, d: null, i: 0, f: 'espera', p: 0, m: [0, 0], r: [z.dx, z.dy, z.g, z.sq] });
+      red.calle(true, PZ.fmt);      // en la página pública, la plaza es una calle común: se ve a quien esté, conocido o no
+      publica({ est: 'sala', a: null, d: null, i: 0, f: 'espera', p: 0, m: [0, 0], r: sitioMio(z) });
     },
     tic() {
       const z = A.plaza;
       acerca(z, z.dx, z.dy);
+      z.cam += (ZZ.lim(z.x - 320, 0, PZ.W - PW) - z.cam) * 0.14;
       z.gente = [];
       for (const o of red.gente()) {
-        if ((o.est !== 'sala' && o.est !== 'reto') || o.r.length !== 4 || z.gente.length >= 12) continue;
+        if ((o.est !== 'sala' && o.est !== 'reto') || o.r.length !== 5 || z.gente.length >= 12) continue;
         const s = sitioDe(o.r);
         let f = z.otros.get(o.peer);
         if (!f) { f = { x: s[0], y: s[1], sq: s[3], g: 0, gT: -999 }; z.otros.set(o.peer, f); }
@@ -8402,75 +8487,92 @@
         acerca(f, s[0], s[1]); f.o = o;
         z.gente.push(f);
       }
+      // los de la casa pasean, saludan a quien se les acerca y contestan a los gestos; para hacerlo, se paran
+      for (const c of z.casa) {
+        acerca(c, c.dx, c.dy, 2.2);
+        if (!c.mov && --c.pausa < 0) {
+          c.dx = Math.round(PZ.x0 + 40 + Math.random() * (PZ.x1 - PZ.x0 - 80)); c.dy = Math.round(PZ.y0 + 30 + Math.random() * (PZ.y1 - PZ.y0 - 30));
+          c.pausa = 150 + Math.random() * 300;
+        }
+        if (Math.abs(c.x - z.x) < 150 && Math.abs(c.y - z.y) < 110 && A.t - c.hola > 1200) { c.hola = A.t; c.resp = [A.t + 10, 1]; }
+        if (c.resp && A.t >= c.resp[0]) { c.g = c.resp[1]; c.gT = A.t; c.resp = null; c.dx = c.x; c.dy = c.y; c.pausa = 140; }
+      }
       EST.sala.tic();      // retarse y empezar el duelo en directo, como en la sala
+      if (A.est === 'plaza' && z.va && !z.mov) { const e = z.va; z.va = null; e.entra(); }      // ha llegado a la puerta
     },
     toca(p) {
       const z = A.plaza, x = p.x - A.L.px, y = p.y - A.L.py;
       if (x < 0 || x > PW || y < 0 || y > 740) return;
-      z.dx = Math.round(ZZ.lim(x, PZ.x0, PZ.x1)); z.dy = Math.round(ZZ.lim(y, PZ.y0, PZ.y1));
+      z.va = null;
+      z.dx = Math.round(ZZ.lim(x + z.cam, PZ.x0, PZ.x1)); z.dy = Math.round(ZZ.lim(y, PZ.y0, PZ.y1));
       publicaSitio();
     },
     pinta(gg) {
-      const z = A.plaza, sl = A.sala, yo = red.miPeer(), L = A.L;
-      // el cielo, con los dos focos del estreno cruzándose detrás del rótulo
+      const z = A.plaza, sl = A.sala, yo = red.miPeer(), L = A.L, cam = Math.round(z.cam);
+      // una zona que se toca, dicha en sitios de la calle y recortada a la pantalla de la tele
+      const zonaCalle = (id, x, y, w, h, accion) => { const a = Math.max(x - cam, 0), b = Math.min(x - cam + w, PW); if (b - a > 8) zona(id, L.px + a, L.py + y, b - a, h, accion); };
+      const seVe = (x, margen) => Math.abs(x - cam - 320) < 320 + margen;
       fondoPantalla(gg, T.AZUL, 320, 150);
+      gg.save(); gg.translate(-cam, 0);
+      // los dos focos del estreno, cruzándose detrás de los estudios
       gg.save(); gg.globalAlpha = 0.2; gg.fillStyle = T.AMARILLO;
-      for (const sg of [-1, 1]) { const cx = 320 - sg * 60 + Math.sin(A.t * 0.02 + sg) * 70; T.poli(gg, [[320 + sg * 288, 352], [cx - 60, 0], [cx + 60, 0]]); gg.fill(); }
+      for (const sg of [-1, 1]) { const cx = 840 - sg * 60 + Math.sin(A.t * 0.02 + sg) * 70; T.poli(gg, [[840 + sg * 262, 352], [cx - 60, 0], [cx + 60, 0]]); gg.fill(); }
       gg.restore();
-      // los estudios: el rótulo en la azotea, la fachada con dos ventanales y la puerta
-      for (const x of [214, 426]) { gg.beginPath(); gg.moveTo(x, 150); gg.lineTo(x, 172); T.linea(gg, 10); }
-      T.rr(gg, 176, 74, 300, 86, 20); T.pinta(gg, T.TINTA, 0);
-      T.vol(gg, c => T.rr(c, 170, 66, 300, 86, 20), T.ROJO);
-      for (let i = 0; i < 9; i++) { T.circ(gg, 190 + i * 32.5, 78, 5); T.pinta(gg, (i + (A.t >> 4)) % 2 ? T.AMARILLO : T.PAPEL, 3); }
-      T.texto(gg, 'PLAZA', 320, 116, 58, { color: T.AMARILLO, w: 11 });
-      T.vol(gg, c => T.rr(c, 66, 168, 508, 190, 14), T.VIOLETA);
-      T.rr(gg, 54, 160, 532, 26, 10); T.pinta(gg, T.PAPEL, 6);
-      for (const x of [104, 426]) {
-        T.rr(gg, x, 214, 110, 84, 18); T.pinta(gg, T.AMARILLO, 6);
-        gg.save(); T.rr(gg, x, 214, 110, 84, 18); gg.clip(); gg.fillStyle = T.trama(gg, '#E0A21A', 11, 2.4); gg.fillRect(x, 214, 110, 84); gg.restore();
-      }
-      T.rr(gg, 250, 206, 140, 160, 16); T.pinta(gg, T.PAPEL, 6);
-      T.rr(gg, 264, 220, 112, 140, 8); T.pinta(gg, '#2B2536', 5);
-      // el suelo y la alfombra roja, de la puerta hacia quien mira
-      gg.fillStyle = '#2B2536'; gg.fillRect(0, 352, PW, PH - 352);
-      gg.fillStyle = T.trama(gg, '#463E62', 14, 3); gg.fillRect(0, 352, PW, PH - 352);
-      gg.fillStyle = T.TINTA; gg.fillRect(0, 349, PW, 6);
-      T.vol(gg, c => T.poli(c, [[258, 352], [382, 352], [450, 842], [190, 842]]), T.ROJO, { dx: -10, dy: 0 });
-      // los focos, a los lados de la fachada
+      EDIF.forEach((e, i) => {
+        if (!seVe(e.x, 240)) return;
+        edificioPlaza(gg, e);
+        zonaCalle('pzEd' + i, e.x - 222, 66, 444, 306, () => { z.va = e; z.dx = e.x; z.dy = PZ.y0; publicaSitio(); });
+      });
+      // el solar del final de la calle: sitio para lo que venga, con su valla y nada construido
+      for (let x = 1690; x <= 1890; x += 50) { T.rr(gg, x - 7, 292, 14, 64, 5); T.pinta(gg, T.PAPEL, 5); }
+      for (const y of [306, 330]) { T.rr(gg, 1678, y, 224, 12, 5); T.pinta(gg, T.PAPEL, 5); }
+      // el suelo y la alfombra roja de los estudios
+      gg.fillStyle = '#2B2536'; gg.fillRect(cam, 352, PW, PH - 352);
+      gg.fillStyle = T.trama(gg, '#463E62', 14, 3); gg.fillRect(cam, 352, PW, PH - 352);
+      gg.fillStyle = T.TINTA; gg.fillRect(cam, 349, PW, 6);
+      T.vol(gg, c => T.poli(c, [[778, 352], [902, 352], [970, 842], [710, 842]]), T.ROJO, { dx: -10, dy: 0 });
       for (const sg of [-1, 1]) {
-        const x = 320 + sg * 288;
+        const x = 840 + sg * 262;
         gg.beginPath(); gg.moveTo(x - 16, 384); gg.lineTo(x, 352); gg.lineTo(x + 16, 384); T.linea(gg, 7);
         T.vol(gg, c => T.rr(c, x - 21, 318, 42, 36, 12), T.AMARILLO, { w: 5 });
       }
       if (z.mov) { T.elip(gg, z.dx, z.dy, 24, 9); T.linea(gg, 5, T.AMARILLO); }
-      // las fichas, de atrás adelante; las que se pueden tocar dejan su zona
-      const zonaFicha = (id, f, accion) => { const h = 250 * escPlaza(f.y); zona(id, L.px + f.x - h / 3, L.py + f.y - h, h / 1.5, h + 14, accion); };
-      const aj = { x: 320, y: 368 }, mesa = mesaAhora();
-      const fichas = [{ y: aj.y, pinta() {
-        const ge = P.gesto(P.AJUSTE, 'reto');
-        fichaPlaza(gg, aj, P.AJUSTE, 'AJUSTE · ' + ZZ.tr(mesa ? mesa + ' zk' : 'GRATIS'), T.PAPEL, [ge[0], ge[1], '¡A ZAPEAR!', T.AMARILLO], A.t + 40);
-        zonaFicha('pzAjuste', aj, () => { publica({ est: 'menu', a: null, r: [] }); A.duelo = creaDuelo('casa'); ir('buscando'); });
-      } }, { y: z.y, pinta() {
-        fichaPlaza(gg, z, miPinta(), 'TÚ', T.AMARILLO, sl.reto ? ['reto', 'tension'] : A.t - z.gT < PZ.dura ? GESTOS[z.g] : null, A.t);
-      } }];
-      z.gente.forEach((f, i) => fichas.push({ y: f.y, pinta() {
-        const o = f.o, meReta = o.est === 'reto' && o.a === yo, leReto = sl.reto === o.peer;
+      // las fichas que se ven, de atrás adelante; las personas dejan su zona para tocarlas
+      const fichas = [], pon = (f, pinta) => { if (seVe(f.x, 80)) fichas.push({ y: f.y, pinta }); };
+      const mesa = mesaAhora(), aj = { x: 840, y: 368 }, ga = P.gesto(P.AJUSTE, 'reto');
+      pon(aj, () => fichaPlaza(gg, aj, P.AJUSTE, 'AJUSTE · ' + ZZ.tr(mesa ? mesa + ' zk' : 'GRATIS'), T.MENTA, [ga[0], ga[1], '¡A ZAPEAR!', T.AMARILLO], A.t + 40));
+      z.casa.forEach((c, i) => pon(c, () => fichaPlaza(gg, c, c.a, c.nombre + ' · ' + ZZ.tr('DE LA CASA'), T.MENTA, A.t - c.gT < PZ.dura ? GESTOS[c.g] : null, A.t + 60 + i * 23)));
+      pon(z, () => fichaPlaza(gg, z, miPinta(), 'TÚ', T.AMARILLO, sl.reto ? ['reto', 'tension'] : A.t - z.gT < PZ.dura ? GESTOS[z.g] : null, A.t));
+      z.gente.forEach((f, i) => pon(f, () => {
+        const o = f.o, meReta = o.est === 'reto' && o.a === yo, leReto = sl.reto === o.peer, h = 250 * escPlaza(f.y);
         const ge = meReta ? ['reto', 'tension', '¡Te reta!', T.AMARILLO] : A.t - f.gT < PZ.dura ? GESTOS[f.g] : null;
         fichaPlaza(gg, f, P.conRopa(P.PINTAS[o.pinta], o.g ? P.ROPA[o.g - 1].id : null), o.alias, T.PAPEL, ge, A.t + 31 + i * 31);
         if (leReto) T.marca(gg, f.x, f.y - 258 * escPlaza(f.y) - (ge ? 50 : 0), 0, 24);      // a quién he retado; por encima de su bocadillo
-        zonaFicha('pz' + o.peer, f, () => { if (leReto) { sl.reto = null; publica({ est: 'sala', a: null }); } else reta(o.peer); });
-      } }));
+        zonaCalle('pz' + o.peer, f.x - h / 3, f.y - h, h / 1.5, h + 14, () => { if (leReto) { sl.reto = null; publica({ est: 'sala', a: null }); } else reta(o.peer); });
+      }));
       fichas.sort((a, b) => a.y - b.y).forEach(f => f.pinta());
-      // arriba, lo que pasa; abajo, los gestos
-      if (yo && red.gente().some(o => o.est === 'reto' && o.a === yo && o.r.length !== 4)) {
+      gg.restore();
+      // la calle sigue hacia donde apunta la flecha
+      const late = Math.sin(A.t * 0.12) * 4;
+      if (cam > 8) T.marca(gg, 12 - late, 560, Math.PI / 2, 26);
+      if (cam < PZ.W - PW - 8) T.marca(gg, PW - 12 + late, 560, -Math.PI / 2, 26);
+      // arriba, lo que pasa; abajo, los gestos (con la cara que ponen) y volver
+      if (yo && red.gente().some(o => o.est === 'reto' && o.a === yo && o.r.length !== 5)) {
         boton(gg, 'pzRetan', 190, 6, 260, 44, '¡TE RETAN!', T.AMARILLO, () => ir('sala'), { tam: 25, ctxt: T.TINTA });      // me reta alguien que no está en la plaza
       } else {
-        T.texto(gg, sl.reto ? 'Esperando su respuesta…' : 'Toca el suelo para moverte y a alguien para retarle', 320, 22, 19, ui(T.PAPEL, { peso: 700 }));
-        if (!z.gente.length && red.estado !== 'no') T.texto(gg, red.modo === 'web' ? 'Aquí sale quien ha abierto el enlace de tu sala' : 'Aquí sale quien tiene la página abierta ahora mismo', 320, 46, 17, ui(T.AMARILLO, { peso: 700 }));
+        T.texto(gg, sl.reto ? 'Esperando su respuesta…' : 'Toca donde quieras ir: el suelo, una puerta o a alguien', 320, 22, 19, ui(T.PAPEL, { peso: 700 }));
+        if (!z.gente.length && red.estado !== 'no') T.texto(gg, red.enCalle() ? 'Aquí sale quien está en la plaza ahora mismo' : 'Aquí sale quien tiene la página abierta ahora mismo', 320, 46, 17, ui(T.AMARILLO, { peso: 700 }));
       }
-      boton(gg, 'pzG1', 24, 752, 176, 62, '¡HOLA!', T.MENTA, () => gestoPlaza(1), { tam: 28 });
-      boton(gg, 'pzG2', 212, 752, 236, 62, '¡A QUE NO!', T.AMARILLO, () => gestoPlaza(2), { tam: 26, ctxt: T.TINTA });
-      boton(gg, 'volver', 460, 752, 156, 62, 'VOLVER', T.TINTA, () => ir('titulo'), { tam: 24 });
+      GESTOS.forEach((ge, i) => {
+        if (!ge) return;
+        const cx = 48 + (i - 1) * 74, cy = 788, id = 'pzG' + i, r = A.pulsado === id ? 29 : 33;
+        T.circ(gg, cx + 3, cy + 6, 33); T.pinta(gg, T.TINTA, 0);
+        gg.save(); T.circ(gg, cx, cy, r); gg.fillStyle = T.AZUL; gg.fill(); gg.clip();
+        P.busto(gg, cx, cy + 9, 0.46, miPinta(), ge[1], A.t + i * 17);
+        gg.restore(); T.circ(gg, cx, cy, r); T.linea(gg, 5);
+        zona(id, L.px + cx - 36, L.py + cy - 36, 72, 72, () => gestoPlaza(i));
+      });
+      boton(gg, 'volver', 482, 758, 146, 58, 'VOLVER', T.TINTA, () => ir('titulo'), { tam: 22 });
     },
     fuera(gg, L) { miPlaca(gg, L, false); },
   };
