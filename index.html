@@ -45,7 +45,10 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.5';
+  ZZ.VERSION = '1.7';
+  // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
+  // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
+  ZZ.NUCLEO = '1.6';
   ZZ.HZ = 60;          // pasos de lógica por segundo
   ZZ.PASOS = 300;      // cinco segundos: lo que dura un canal si no dice otra cosa
   ZZ.PW = 640;         // tamaño lógico de la pantalla de la tele
@@ -700,6 +703,18 @@
     espacio: {
       bajo: [45, 45, 48, 48, 50, 50, 52, 52, 57, 57], galope: true, onda: 'square',
       mel: [69, 72, 76, 81, 72, 76, 79, 84, 74, 77, 81, 86, 76, 79, 84, 88, 81, 84, 88, 93],
+    },
+    verano: {
+      bajo: [45, 52, 45, 52, 43, 50, 43, 50, 45, 52], onda: 'triangle',
+      mel: [69, 0, 72, 71, 69, 0, 64, 0, 67, 0, 71, 69, 67, 0, 62, 0, 64, 67, 69, 0],
+    },
+    recetas: {
+      bajo: [48, 52, 55, 52, 53, 57, 55, 59, 48, 55], onda: 'square',
+      mel: [72, 76, 79, 76, 77, 81, 79, 0, 76, 79, 84, 79, 77, 74, 71, 0, 72, 76, 79, 84],
+    },
+    charca: {
+      bajo: [50, 50, 55, 55, 52, 52, 57, 57, 50, 50], galope: true, onda: 'triangle',
+      mel: [74, 0, 78, 0, 81, 0, 78, 74, 76, 0, 79, 0, 83, 0, 79, 76, 74, 78, 81, 86],
     },
     musical: {
       bajo: [45, 45, 45, 45, 48, 48, 43, 43, 45, 45], onda: 'square',
@@ -5539,6 +5554,679 @@
 //# sourceURL=zz/canales/espacio.js
 </script>
 <script>
+/* ZikZak · canal 18 · Verano · ¡ZAS!
+   Dura diez segundos. Sobremesa en la terraza: las moscas dan vueltas y se posan en la mesa.
+   Se les da con el matamoscas mientras están posadas; si se tarda, se van volando.
+   Mide la paciencia y los reflejos: cuenta cada mosca y lo pronto que se le da.
+   Dar a una que aún vuela o a la mesa vacía resta. */
+(function () {
+  'use strict';
+  const ZZ = window.ZZ, T = ZZ.tinta, P = ZZ.personaje;
+
+  const TOTAL = 600;
+  const MESA = [320, 632, 236, 150];   // centro y radios de la parte de la mesa donde se posan
+  const IDA = 46;                      // pasos que tarda en perderse de vista al irse
+  const NIV = [null,
+    { n: 5, posa: 70, hueco: 100, r: 36 },
+    { n: 7, posa: 52, hueco: 68, r: 34 },
+    { n: 9, posa: 40, hueco: 50, r: 32 }];
+
+  const C = {
+    cielo: '#2FA8D5', mar: '#1F78B4', pretil: '#FBF4E6', pretilS: '#E0D3B8', maceta: '#C9683A',
+    suelo: '#E59A62', sueloS: '#D4844C', mesa: '#A6E3CC', mesaS: '#74C7AA',
+    mosca: '#8394D6', moscaS: '#5E6DB0', pala: '#FF3B4E', palaS: '#C92A3F', mango: '#FFC928',
+  };
+
+  // --- lógica ---------------------------------------------------------------
+  function hazMosca(rng, N, s0, otras) {
+    let x = 0, y = 0;
+    for (let k = 0; k < 12; k++) {       // un sitio de la mesa que no pise a las tres anteriores
+      const a = rng.entre(0, 6.283), d = Math.sqrt(rng());
+      x = Math.round(MESA[0] + Math.cos(a) * d * MESA[2]); y = Math.round(MESA[1] + Math.sin(a) * d * MESA[3]);
+      if (otras.slice(-3).every(o => Math.hypot(o.x - x, o.y - y) > 110)) break;
+    }
+    const lado = rng() < 0.5 ? -1 : 1, s1 = s0 + rng.entero(56, 78);
+    return { s0, s1, s2: s1 + N.posa + rng.entero(-4, 4), x, y, r: N.r,
+      x0: 320 + lado * 380, y0: rng.entre(120, 380), amp: rng.entre(46, 90),
+      f1: rng.entre(0.09, 0.15), f2: rng.entre(0.06, 0.11), fase: rng.entre(0, 6.283), dada: -1, ida: false };
+  }
+  const posada = (o, n) => o.dada < 0 && n >= o.s1 && n < o.s2;
+  const volando = (o, n) => o.dada < 0 && ((n >= o.s0 && n < o.s1) || (n >= o.s2 && n < o.s2 + IDA));
+  // Dónde está la mosca en el paso n y lo lejos que anda de la mesa (0 posada, 1 fuera de la pantalla).
+  function donde(o, n) {
+    if (n >= o.s1 && n < o.s2) return [o.x, o.y, 0];
+    let k, bx, by;
+    if (n < o.s1) { k = 1 - (n - o.s0) / (o.s1 - o.s0); bx = o.x0; by = o.y0; }      // llega
+    else { k = Math.min(1, (n - o.s2) / IDA); bx = 640 - o.x0; by = o.y0 - 60; }     // se va por el otro lado
+    const s = k * k * (3 - 2 * k), t = n - o.s0, v = Math.min(1, k * 2.2);
+    return [ZZ.mix(o.x, bx, s) + Math.sin(t * o.f1 + o.fase) * o.amp * v,
+      ZZ.mix(o.y, by, s) + Math.cos(t * o.f2 + o.fase * 1.7) * o.amp * 0.7 * v - 72 * Math.sin(k * Math.PI), k];
+  }
+
+  function init(semilla, nivel) {
+    const rng = ZZ.azar(semilla), N = NIV[nivel], moscas = [];
+    for (let i = 0; i < N.n; i++) moscas.push(hazMosca(rng, N, 16 + i * N.hueco + rng.entero(-8, 8), moscas));
+    return { semilla, nivel, moscas, total: N.n, suma: 0, fallos: 0, dadas: 0, espera: 0, hecho: false, ev: [] };
+  }
+
+  function paso(e, entradas, n) {
+    for (let i = 0; i < e.moscas.length; i++) if (e.moscas[i].s1 === n) e.ev.push({ t: 'posa', i });
+    for (const en of entradas) {
+      if (en.t !== 'd') continue;
+      let j = -1, mejor = 1e9, aire = false;
+      for (let i = 0; i < e.moscas.length; i++) {
+        const o = e.moscas[i], enMesa = posada(o, n);
+        if (!enMesa && !volando(o, n)) continue;
+        const p = donde(o, n), d = Math.hypot(p[0] - en.x, p[1] - en.y);
+        if (d > o.r + 14) continue;
+        if (!enMesa) aire = true;
+        else if (d < mejor) { mejor = d; j = i; }
+      }
+      if (j < 0) { e.fallos++; e.ev.push({ t: 'falla', x: en.x, y: en.y, aire }); continue; }
+      const o = e.moscas[j], pronto = 1 - (n - o.s1) / (o.s2 - o.s1), pts = Math.round(50 + 50 * pronto);
+      o.dada = n; e.dadas++; e.suma += pts;
+      e.ev.push({ t: 'zas', i: j, x: o.x, y: o.y, pts, rayo: pronto > 0.7 });
+    }
+    let quedan = 0;
+    for (let i = 0; i < e.moscas.length; i++) {
+      const o = e.moscas[i];
+      if (o.dada < 0 && !o.ida && n >= o.s2) { o.ida = true; e.ev.push({ t: 'seva', i }); }
+      if (o.dada < 0 && !o.ida) quedan++;
+    }
+    if (quedan === 0) {
+      if (++e.espera === 1) e.ev.push({ t: 'fin', todas: e.dadas === e.total });
+      if (e.espera > 30) e.hecho = true;
+    }
+  }
+
+  function puntuacion(e) {
+    return ZZ.lim(Math.round((e.suma - 12 * e.fallos) * 10 / e.total), 0, 1000);
+  }
+
+  // Jugador de la casa: tarda en ver que se ha posado, apunta con más o menos tino y, si es flojo,
+  // a veces se precipita y da cuando aún vuela, o llega cuando ya se ha ido.
+  function casa(e, mem, rng, d, n) {
+    if (!mem.plan) {
+      mem.plan = [];
+      e.moscas.forEach((o, i) => {
+        if (rng() < ZZ.mix(0.4, 0.03, d)) mem.plan.push({ i, pronto: true, paso: o.s1 - rng.entero(5, 22) });
+        mem.plan.push({ i, pronto: false, paso: o.s1 + Math.max(5, Math.round(ZZ.mix(52, 17, d) + rng.campana() * ZZ.mix(13, 4, d))) });
+      });
+    }
+    const out = [];
+    for (const p of mem.plan) {
+      if (p.hecho || n < p.paso) continue;
+      p.hecho = true;
+      const o = e.moscas[p.i];
+      if (o.dada >= 0 || (!p.pronto && !posada(o, n) && rng() < d)) continue;      // el bueno ve que ya no está y no da
+      const q = donde(o, n), sig = ZZ.mix(34, 6, d);
+      out.push({ t: 'd', x: Math.round(ZZ.lim(q[0] + rng.campana() * sig, 0, ZZ.PW)), y: Math.round(ZZ.lim(q[1] + rng.campana() * sig, 0, ZZ.PH)) });
+    }
+    return out;
+  }
+
+  // --- dibujo -----------------------------------------------------------------
+  function fondo(g) {
+    g.fillStyle = C.cielo; g.fillRect(0, 0, 640, 270);
+    g.fillStyle = T.trama(g, T.claro(C.cielo, 0.3), 11, 2.6); g.fillRect(0, 150, 640, 80);
+    T.vol(g, c => T.circ(c, 330, 186, 60), '#FFF3C4', { sombra: '#FFE08A', dx: -6, dy: -7, w: 6 });       // el sol
+    g.fillStyle = C.mar; g.fillRect(0, 262, 640, 70);
+    g.fillStyle = T.trama(g, T.claro(C.mar, 0.35), 12, 2.4); g.fillRect(0, 262, 640, 26);
+    // el pretil de la terraza, con dos macetas de geranios
+    for (const x of [96, 548]) {
+      T.vol(g, c => T.circ(c, x, 272, 34), '#3FA35F', { sombra: '#1E5C39', dx: -5, dy: -6, w: 6 });
+      for (const [dx, dy] of [[-15, -8], [13, -15], [2, 6]]) { T.circ(g, x + dx, 272 + dy, 8); T.pinta(g, T.ROJO, 4); }
+      T.vol(g, c => T.poli(c, [[x - 32, 294], [x + 32, 294], [x + 23, 338], [x - 23, 338]]), C.maceta, { dx: -6, dy: 0, w: 6 });
+    }
+    T.vol(g, c => T.rr(c, -10, 326, 660, 70, 6), C.pretil, { sombra: C.pretilS, dx: 0, dy: -12, w: 6 });
+    g.fillStyle = C.suelo; g.fillRect(0, 394, 640, 446);
+    g.fillStyle = T.trama(g, C.sueloS, 16, 3); g.fillRect(0, 394, 640, 446);
+    g.beginPath(); g.moveTo(0, 394); g.lineTo(640, 394); T.linea(g, 6);
+    // la mesa, con su sombra, y la merienda al fondo
+    T.elip(g, 334, 672, 312, 226); g.fillStyle = 'rgba(23,20,31,0.25)'; g.fill();
+    T.vol(g, c => T.elip(c, 320, 646, 306, 220), C.mesa, { sombra: C.mesaS, dx: 0, dy: -14, w: 7 });
+    T.elip(g, 320, 640, 268, 186); T.linea(g, 4, C.mesaS);
+    T.vol(g, c => { c.beginPath(); c.arc(150, 452, 56, 0, Math.PI); c.closePath(); }, '#3FA35F', { dx: 0, dy: -6, w: 6 });   // la sandía
+    g.beginPath(); g.arc(150, 452, 43, 0, Math.PI); g.closePath(); g.fillStyle = '#FF5A6E'; g.fill();
+    g.fillStyle = T.TINTA; for (const [x, y] of [[128, 466], [150, 476], [172, 466]]) { T.elip(g, x, y, 4, 6); g.fill(); }
+    g.beginPath(); g.moveTo(506, 432); g.lineTo(530, 380); T.linea(g, 13); g.beginPath(); g.moveTo(506, 432); g.lineTo(530, 380); T.linea(g, 6, T.ROJO);   // la pajita
+    T.vol(g, c => T.poli(c, [[468, 426], [532, 426], [523, 506], [477, 506]]), '#FFE873', { sombra: '#F2C230', dx: -8, dy: 0, w: 6 });    // la limonada
+    // el fleco de la sombrilla
+    for (let i = 0; i < 9; i++) T.vol(g, c => T.circ(c, i * 80, 4, 50), i % 2 ? T.PAPEL : T.AMARILLO, { dx: 0, dy: -8, w: 6 });
+  }
+
+  // Una mosca con cara. alto: 0 posada, más de 0 batiendo las alas. r es el radio que cuenta para acertar.
+  function mosca(g, r, alto, expr, t) {
+    const abre = alto > 0.02 ? 1.0 + Math.sin(t * 1.9) * 0.45 : 0.42;
+    for (const s of [-1, 1]) {
+      g.save(); g.rotate(s * abre);
+      T.elip(g, 0, -r * 0.78, r * 0.3, r * 0.6); g.globalAlpha = 0.88; T.pinta(g, '#FFFFFF', 4);
+      g.restore();
+    }
+    T.vol(g, c => T.elip(c, 0, 0, r * 0.76, r * 0.68), C.mosca, { sombra: C.moscaS, dx: -r * 0.14, dy: -r * 0.16, w: 5 });
+    g.save(); g.scale(r / 60, r / 60); P.cara(g, expr, t, { ex: 17, ey: -7, by: 15, piel: C.mosca }); g.restore();
+  }
+  // El matamoscas cae donde se toca: el mango viene de abajo y la pala llega grande y se asienta.
+  function matamoscas(g, x, y, hace) {
+    const k = Math.min(1, hace / 3), px = ZZ.mix(x, 320, 0.35);
+    g.save(); g.globalAlpha = hace > 9 ? Math.max(0, 1 - (hace - 9) / 7) : 1;
+    for (const [w, col] of [[16, T.TINTA], [7, C.mango]]) { g.beginPath(); g.moveTo(px, 860); g.lineTo(x, y + 34); T.linea(g, w, col); }
+    g.translate(x, y); g.scale(1.5 - k * 0.5, 1.5 - k * 0.5);
+    T.vol(g, c => T.rr(c, -46, -50, 92, 92, 18), C.pala, { sombra: C.palaS, dx: -6, dy: -6, w: 6 });
+    g.fillStyle = C.palaS;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { T.circ(g, i * 24, -4 + j * 24, 6); g.fill(); }
+    g.restore();
+  }
+
+  function dibuja(g, e, vis) {
+    const n = vis.n, t = vis.t;
+    T.capa(g, vis, 'verano', fondo);
+    vis.ch.dibuja(g, 0);
+    for (const o of e.moscas) {
+      if (o.dada >= 0 || n < o.s0 || n >= o.s2 + IDA) continue;
+      const p = donde(o, n), enMesa = p[2] === 0, inquieta = enMesa && n > o.s2 - 14;     // avisa de que se va
+      g.save(); g.translate(p[0], p[1]);
+      if (enMesa) { g.fillStyle = 'rgba(23,20,31,0.22)'; T.elip(g, 0, o.r * 0.7, o.r * 0.74, o.r * 0.2); g.fill(); }
+      else g.scale(1.12, 1.12);
+      mosca(g, o.r, inquieta ? 1 : p[2], enMesa ? (inquieta ? 'susto' : 'contento') : 'neutro', t + o.s0);
+      g.restore();
+    }
+    if (vis.zas && t - vis.zas.t < 16) matamoscas(g, vis.zas.x, vis.zas.y, t - vis.zas.t);
+    vis.ch.dibuja(g, 1);
+  }
+
+  function efectos(e, vis, ev, son) {
+    for (const x of ev) {
+      if (x.t === 'zas') {
+        const r = e.moscas[x.i].r;
+        vis.zas = { x: x.x, y: x.y, t: vis.t };
+        vis.ch.mas({ tipo: 'dib', x: x.x, y: x.y, vida: 46, capa: 0,       // la mosca, hecha una oblea
+          dib: (c, p, k) => { c.globalAlpha = k > 0.7 ? (1 - k) * 3.3 : 1; c.scale(1.3, 0.42); mosca(c, r, 0, 'susto', 0); } });
+        T.estrellas(vis.ch, x.x, x.y, x.rayo ? 8 : 5, T.AMARILLO, 9, x.rayo ? 20 : 14, 1);
+        T.palabra(vis.ch, x.rayo ? '¡QUÉ VISTA!' : '¡PLAF!', ZZ.lim(x.x, 170, 470), 170, x.rayo ? T.AMARILLO : T.PAPEL, x.rayo ? 52 : 56, 1, true);
+        vis.temblor = 7; vis.parada = 2;
+        son && son.tiro();
+      } else if (x.t === 'falla') {
+        vis.zas = { x: x.x, y: x.y, t: vis.t };
+        T.polvo(vis.ch, x.x, x.y, 5, T.PAPEL, 3, 11, 1);
+        T.palabra(vis.ch, x.aire ? '¡AÚN NO!' : '¡NADA!', ZZ.lim(x.x, 170, 470), 170, T.PAPEL, 46, 1, true);
+        son && son.fallo();
+      } else if (x.t === 'seva') {
+        T.palabra(vis.ch, '¡SE VA!', ZZ.lim(e.moscas[x.i].x, 170, 470), 170, T.ROJO, 46, 1, true);
+        son && son.soplo();
+      } else if (x.t === 'posa') {
+        son && son.tic();
+      } else if (x.t === 'fin' && x.todas) {
+        T.confeti(vis.ch, 320, 300, 30, [T.AMARILLO, T.ROJO, T.MENTA, T.PAPEL], 12, 1);
+        T.palabra(vis.ch, '¡NI UNA!', 320, 170, T.AMARILLO, 56, 1, true);
+        son && son.sol();
+      }
+    }
+  }
+
+  ZZ.canales.verano = {
+    id: 'verano', num: 18, nombre: 'VERANO', orden: '¡ZAS!',
+    pista: 'Dale a la mosca cuando se pose',
+    rotulo: 'TARDE DE VERANO: «LA SIESTA IMPOSIBLE»',
+    color: C.cielo, color2: C.pala, color3: T.AMARILLO,
+    pasos: TOTAL,      // diez segundos
+    animo: x => (x.t === 'zas' ? 1 : x.t === 'falla' || x.t === 'seva' ? -1 : 0),
+    init, paso, puntuacion, casa, dibuja, efectos,
+  };
+})();
+//# sourceURL=zz/canales/verano.js
+</script>
+<script>
+/* ZikZak · canal 19 · Recetas · ¡COCINA!
+   Dura diez segundos como mucho: acaba en cuanto el plato está hecho. La comanda enseña con dibujos lo que
+   lleva la receta; se tocan esos ingredientes en la balda y saltan a la sartén, y luego se menea la sartén
+   arrastrando a un lado y a otro hasta que el reloj de cocina da la vuelta entera.
+   Mide la vista y la prisa: cuenta acertar con los ingredientes y acabar pronto. Coger uno que no toca resta. */
+(function () {
+  'use strict';
+  const ZZ = window.ZZ, T = ZZ.tinta, P = ZZ.personaje;
+
+  const TOTAL = 600;
+  const SX = 320, SY = 712;      // la sartén en reposo
+  const RANGO = 130;             // lo que se deja mover a cada lado
+  const TOQUE = 58;              // radio de cada ingrediente de la balda
+  const NIV = [null,
+    { tipos: 6, pide: 3, cols: 3, meta: 900 },
+    { tipos: 8, pide: 4, cols: 4, meta: 1150 },
+    { tipos: 9, pide: 4, cols: 3, meta: 1400 }];      // con los nueve salen los parecidos: redondos, ovalados y largos
+
+  const C = {
+    pared: '#FFE9B8', paredS: '#F5D58E', balda: '#B5773C', baldaS: '#8A5527',
+    encimera: '#5BB8A6', encimeraS: '#3F9483', fogon: '#3B3550',
+    sarten: '#4A5470', sartenS: '#2F3650', dentro: '#6B7696', mango: '#E0483C',
+  };
+  const VERDE = '#3FA35F';
+
+  // Cada ingrediente: su dibujo en un recuadro de ±46, el color de su piel y dónde lleva la cara (x, y, tamaño).
+  const ING = [
+    { piel: '#FF4B3E', cara: [0, 9, 0.6], dib: g => {        // tomate
+      T.vol(g, c => T.circ(c, 0, 6, 38), '#FF4B3E');
+      T.estrella(g, 0, -28, 17, 7, 5, -1.57); T.pinta(g, VERDE, 5); } },
+    { piel: '#FFFBF0', cara: [0, 5, 0.52], dib: g => {       // huevo
+      T.vol(g, c => T.elip(c, 0, 0, 30, 40), '#FFFBF0', { sombra: '#E3D9C3' }); } },
+    { piel: '#FFC928', cara: [16, 10, 0.4], dib: g => {      // queso
+      T.vol(g, c => T.poli(c, [[-44, 30], [44, 30], [44, -30]]), '#FFC928', { sombra: '#E09A1A' });
+      for (const [x, y, r] of [[-14, 20, 5], [30, -8, 5]]) { T.circ(g, x, y, r); T.pinta(g, '#E09A1A', 4); } } },
+    { piel: '#C58A4A', cara: [0, -16, 0.5], dib: g => {      // seta
+      T.vol(g, c => T.rr(c, -13, 0, 26, 42, 10), '#FFF1D6', { sombra: '#E3CFA3' });
+      T.vol(g, c => { c.beginPath(); c.arc(0, 4, 44, Math.PI, 0); c.closePath(); }, '#C58A4A'); } },
+    { piel: '#FF8A2A', cara: [0, -6, 0.42], dib: g => {      // zanahoria
+      T.poli(g, [[-14, -24], [0, -48], [14, -24]]); T.pinta(g, VERDE, 5);
+      T.vol(g, c => T.poli(c, [[-22, -24], [22, -24], [0, 46]]), '#FF8A2A'); } },
+    { piel: VERDE, cara: [0, 10, 0.6], dib: g => {           // pimiento
+      T.rr(g, -6, -44, 12, 24, 4); T.pinta(g, '#2F7D4F', 5);
+      T.vol(g, c => T.rr(c, -32, -26, 64, 68, 26), VERDE); } },
+    { piel: '#C08BE8', cara: [0, 11, 0.58], dib: g => {      // cebolla
+      T.poli(g, [[-9, -22], [0, -48], [9, -22]]); T.pinta(g, '#C08BE8', 5);
+      T.vol(g, c => T.circ(c, 0, 8, 36), '#C08BE8'); } },
+    { piel: '#FFE14D', cara: [0, 3, 0.5], dib: g => {        // limón
+      for (const s of [-1, 1]) { T.circ(g, s * 42, 0, 8); T.pinta(g, '#FFE14D', 5); }
+      T.vol(g, c => T.elip(c, 0, 0, 42, 29), '#FFE14D', { sombra: '#E8B923' }); } },
+    { piel: '#7C4DB8', cara: [0, 14, 0.42], dib: g => {      // berenjena
+      T.vol(g, c => T.elip(c, 0, 8, 24, 40), '#7C4DB8');
+      T.poli(g, [[-17, -22], [0, -47], [17, -22]]); T.pinta(g, VERDE, 5); } },
+  ];
+
+  // --- lógica ---------------------------------------------------------------
+  const filasDe = N => Math.ceil(N.tipos / N.cols);
+  function sitio(i, N) {
+    const tres = filasDe(N) === 3, f = Math.floor(i / N.cols), c = i % N.cols;
+    return [Math.round(320 + (c - (N.cols - 1) / 2) * (N.cols === 4 ? 146 : 178)), (tres ? 236 : 290) + f * (tres ? 130 : 160)];
+  }
+  function baraja(rng, l) {
+    for (let i = l.length - 1; i > 0; i--) { const j = rng.entero(0, i), x = l[i]; l[i] = l[j]; l[j] = x; }
+    return l;
+  }
+
+  function init(semilla, nivel) {
+    const rng = ZZ.azar(semilla), N = NIV[nivel], tipos = [];
+    for (let i = 0; i < N.tipos; i++) tipos.push(i);
+    const balda = baraja(rng, tipos.slice()), pide = baraja(rng, tipos.slice()).slice(0, N.pide);
+    // fase 0: coger los ingredientes · 1: menear la sartén · 2: hecho
+    return { semilla, nivel, balda, pide, cogido: [], fallos: 0, fase: 0, x: SX, ag: false, ux: 0, calor: 0, meta: N.meta, fin: -1, espera: 0, hecho: false, ev: [] };
+  }
+
+  function paso(e, entradas, n) {
+    const N = NIV[e.nivel];
+    for (const en of entradas) {
+      if (e.fase === 0) {
+        if (en.t !== 'd') continue;
+        for (let i = 0; i < e.balda.length; i++) {
+          const p = sitio(i, N), tipo = e.balda[i];
+          if (Math.hypot(p[0] - en.x, p[1] - en.y) > TOQUE || e.cogido.indexOf(tipo) >= 0) continue;
+          if (e.pide.indexOf(tipo) < 0) { e.fallos++; e.ev.push({ t: 'mal', i }); }
+          else {
+            e.cogido.push(tipo); e.ev.push({ t: 'coge', i, tipo, k: e.cogido.length - 1 });
+            if (e.cogido.length === e.pide.length) { e.fase = 1; e.ev.push({ t: 'listos' }); }
+          }
+          break;
+        }
+      } else if (e.fase === 1) {
+        if (en.t === 'u') e.ag = false;
+        else if (!e.ag) { e.ag = true; e.ux = en.x; }          // vale empezar a arrastrar desde cualquier sitio
+        else if (en.t === 'm') {
+          const x = ZZ.lim(e.x + en.x - e.ux, SX - RANGO, SX + RANGO), antes = Math.floor(e.calor / 160);
+          e.calor += Math.abs(x - e.x); e.x = x; e.ux = en.x;
+          if (e.calor >= e.meta) { e.fase = 2; e.fin = n; e.ag = false; e.ev.push({ t: 'hecho' }); }
+          else if (Math.floor(e.calor / 160) > antes) e.ev.push({ t: 'menea' });
+        }
+      }
+    }
+    if (e.fase === 2 && ++e.espera > 34) e.hecho = true;
+  }
+
+  function puntuacion(e) {
+    const prisa = e.fin < 0 ? 0 : ZZ.lim(1 - (e.fin - 80) / 420, 0, 1);
+    return ZZ.lim(Math.round(300 * e.cogido.length / e.pide.length + 100 * Math.min(1, e.calor / e.meta) + 600 * prisa - 70 * e.fallos), 0, 1000);
+  }
+
+  // Jugador de la casa: lee la comanda, busca cada ingrediente (tarda más cuantos más hay en la balda;
+  // si es flojo se confunde) y menea la sartén más o menos deprisa.
+  function casa(e, mem, rng, d, n) {
+    const N = NIV[e.nivel], busca = 0.4 + 0.1 * N.tipos;
+    if (mem.sig === undefined) mem.sig = Math.round((ZZ.mix(80, 30, d) + rng.entre(0, 16)) * busca);
+    if (e.fase === 0) {
+      if (n < mem.sig) return [];
+      mem.sig = n + Math.round((ZZ.mix(84, 24, d) + rng.entre(0, 14)) * busca);
+      let tipo = e.pide.filter(t => e.cogido.indexOf(t) < 0)[0];
+      if (rng() < ZZ.mix(0.42, 0.03, d) * [0, 0.7, 1, 1.5][e.nivel]) tipo = rng.elige(e.balda.filter(t => e.pide.indexOf(t) < 0));
+      const p = sitio(e.balda.indexOf(tipo), N);
+      return [{ t: 'd', x: p[0] + rng.entero(-12, 12), y: p[1] + rng.entero(-12, 12) }];
+    }
+    if (e.fase === 1) {
+      if (mem.dir === undefined) { mem.dir = 1; mem.fx = e.x; mem.sig = n + Math.round(ZZ.mix(30, 10, d)); }
+      if (n < mem.sig) return [];
+      if (!e.ag) return [{ t: 'd', x: Math.round(mem.fx), y: SY }];
+      mem.fx += mem.dir * (ZZ.mix(7, 24, d) + rng.entre(-2, 2));
+      if (mem.fx > SX + RANGO) { mem.fx = SX + RANGO; mem.dir = -1; } else if (mem.fx < SX - RANGO) { mem.fx = SX - RANGO; mem.dir = 1; }
+      return [{ t: 'm', x: Math.round(mem.fx), y: SY }];
+    }
+    return [];
+  }
+
+  // --- dibujo -----------------------------------------------------------------
+  function ingr(g, tipo, expr, t) {
+    const o = ING[tipo];
+    o.dib(g);
+    if (!expr) return;
+    g.save(); g.translate(o.cara[0], o.cara[1]); g.scale(o.cara[2], o.cara[2]);
+    P.cara(g, expr, t, { ex: 15, ey: -6, by: 17, piel: o.piel });
+    g.restore();
+  }
+  const fondo = filas => g => {
+    g.fillStyle = C.pared; g.fillRect(0, 0, 640, 630);
+    g.fillStyle = T.trama(g, C.paredS, 20, 3); g.fillRect(0, 0, 640, 630);
+    for (const [w, col] of [[13, T.TINTA], [5, '#C9D6F5']]) { g.beginPath(); g.moveTo(236, 30); g.lineTo(650, 30); T.linea(g, w, col); }   // la barra de las comandas
+    for (let f = 0; f < filas; f++) {
+      const y = (filas === 3 ? 236 : 290) + f * (filas === 3 ? 130 : 160) + 50;
+      T.vol(g, c => T.rr(c, 14, y, 612, 24, 8), C.balda, { sombra: C.baldaS, dx: 0, dy: -8 });
+    }
+    T.vol(g, c => T.rr(c, -10, 620, 660, 240, 6), C.encimera, { sombra: C.encimeraS, dx: 0, dy: -14 });
+    T.vol(g, c => T.rr(c, 150, 748, 340, 70, 18), C.fogon, { dx: 0, dy: -10 });
+    for (const x of [-70, 0, 70]) { T.poli(g, [[SX + x - 22, 760], [SX + x, 722], [SX + x + 22, 760]]); T.pinta(g, T.AZUL, 5); }      // el fuego
+  };
+  // La comanda: lo que pide la receta, en dibujos. Lo que ya está en la sartén queda tachado.
+  function comanda(g, e) {
+    const m = e.pide.length, w = 60 + m * 70;
+    g.save(); g.translate(612 - w / 2, 30); g.rotate(-0.03);
+    T.vol(g, c => T.rr(c, -w / 2, 0, w, 118, 8), T.PAPEL, { sombra: '#E0D3B8', dx: 0, dy: -8 });
+    T.vol(g, c => T.circ(c, 0, 4, 11), T.ROJO, { dx: -2, dy: -3, w: 5 });
+    e.pide.forEach((tipo, k) => {
+      const x = (k - (m - 1) / 2) * 70, ya = e.cogido.indexOf(tipo) >= 0;
+      g.save(); g.translate(x, 68); g.scale(0.62, 0.62); g.globalAlpha = ya ? 0.3 : 1; ingr(g, tipo, null, 0); g.restore();
+      if (ya) for (const [lw, col] of [[14, T.TINTA], [6, T.MENTA]]) { g.beginPath(); g.moveTo(x - 17, 68); g.lineTo(x - 4, 82); g.lineTo(x + 19, 52); T.linea(g, lw, col); }
+    });
+    g.restore();
+  }
+  // El reloj de cocina: lo que lleva hecho el plato (k de 0 a 1).
+  function reloj(g, k, hecho, t) {
+    g.save(); g.translate(78, 138); g.scale(0.84, 0.84); if (hecho) g.rotate(Math.sin(t * 1.2) * 0.14);
+    T.vol(g, c => T.rr(c, -12, -70, 24, 22, 6), T.AMARILLO, { dx: 0, dy: -4, w: 5 });
+    T.vol(g, c => T.circ(c, 0, 0, 52), T.PAPEL, { sombra: '#E0D3B8' });
+    if (k > 0) { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 40, -1.5708, -1.5708 + 6.2832 * k); g.closePath(); g.fillStyle = hecho ? T.MENTA : T.ROJO; g.fill(); }
+    T.circ(g, 0, 0, 40); T.linea(g, 4);
+    g.restore();
+  }
+  function sarten(g, e, vis, t) {
+    const salto = vis.salto === undefined ? 0 : Math.max(0, 1 - (t - vis.salto) / 14);
+    g.save(); g.translate(e.x, SY);
+    for (const [w, col] of [[32, T.TINTA], [20, C.mango]]) { g.beginPath(); g.moveTo(100, 16); g.lineTo(240, 62); T.linea(g, w, col); }
+    T.vol(g, c => T.elip(c, 0, 10, 132, 46), C.sarten, { sombra: C.sartenS, dx: 0, dy: -12, w: 7 });
+    T.elip(g, 0, 2, 112, 32); T.pinta(g, C.dentro, 5);
+    e.cogido.forEach((tipo, k) => {          // lo que ya ha caído dentro, que salta al menear
+      if (vis.llega && vis.llega[k] > t) return;
+      const sube = Math.sin(salto * Math.PI) * (34 + 16 * (k % 3));
+      g.save(); g.translate((k - (e.pide.length - 1) / 2) * 50, -8 - sube); g.rotate(salto * (k % 2 ? 1.3 : -1.3)); g.scale(0.5, 0.5);
+      ingr(g, tipo, null, t); g.restore();
+    });
+    g.restore();
+  }
+
+  function dibuja(g, e, vis) {
+    const t = vis.t, N = NIV[e.nivel];
+    T.capa(g, vis, 'recetas' + filasDe(N), fondo(filasDe(N)));
+    comanda(g, e);
+    reloj(g, Math.min(1, e.calor / e.meta), e.fase === 2, t);
+    vis.ch.dibuja(g, 0);
+    for (let i = 0; i < e.balda.length; i++) {
+      const tipo = e.balda[i];
+      if (e.cogido.indexOf(tipo) >= 0) continue;
+      const p = sitio(i, N), mal = vis.mal && vis.mal.i === i && t - vis.mal.t < 22;
+      g.save(); g.translate(p[0] + (mal ? Math.sin((t - vis.mal.t) * 1.4) * 7 : 0), p[1] + Math.sin(t * 0.07 + i * 1.9) * 2);
+      if (e.fase > 0) g.globalAlpha = 0.45;
+      ingr(g, tipo, mal ? 'enfadado' : e.fase > 0 ? 'neutro' : 'contento', t + i * 9);
+      g.restore();
+    }
+    if (e.fase === 1 && !e.ag) {          // dos flechas sobre la sartén: ahora se menea
+      const d = 6 + Math.sin(t * 0.3) * 6;
+      for (const s of [-1, 1]) { T.poli(g, [[e.x + s * (70 + d), SY - 106], [e.x + s * (112 + d), SY - 80], [e.x + s * (70 + d), SY - 54]]); T.pinta(g, T.AMARILLO, 6); }
+    }
+    sarten(g, e, vis, t);
+    vis.ch.dibuja(g, 1);
+  }
+
+  function efectos(e, vis, ev, son) {
+    const N = NIV[e.nivel];
+    for (const x of ev) {
+      if (x.t === 'coge') {
+        const p = sitio(x.i, N), V = 16, gr = 1.1;       // salta de la balda a la sartén
+        (vis.llega = vis.llega || [])[x.k] = vis.t + V;
+        vis.ch.mas({ tipo: 'dib', x: p[0], y: p[1], vx: (e.x - p[0]) / V, vy: (SY - 20 - p[1]) / V - gr * V / 2, g: gr, vr: 0.3, vida: V, capa: 1,
+          dib: c => { c.scale(0.8, 0.8); ingr(c, x.tipo, 'euforico', 0); } });
+        T.estrellas(vis.ch, p[0], p[1], 4, T.AMARILLO, 7, 12, 1);
+        son && son.acierto();
+      } else if (x.t === 'mal') {
+        vis.mal = { i: x.i, t: vis.t };
+        T.palabra(vis.ch, '¡ESE NO!', ZZ.lim(sitio(x.i, N)[0], 170, 470), 572, T.ROJO, 46, 1, true);
+        son && son.fallo();
+      } else if (x.t === 'listos') {
+        T.palabra(vis.ch, '¡A LA SARTÉN!', 320, 572, T.PAPEL, 44, 1, true);
+        son && son.hecho();
+      } else if (x.t === 'menea') {
+        vis.salto = vis.t;
+        T.polvo(vis.ch, e.x + (Math.random() - 0.5) * 120, SY - 30, 2, T.PAPEL, 3, 12, 1);
+        son && son.corte();
+      } else if (x.t === 'hecho') {
+        vis.salto = vis.t;
+        T.confeti(vis.ch, 320, 420, 30, [T.AMARILLO, T.ROJO, T.MENTA, T.PAPEL], 12, 1);
+        T.palabra(vis.ch, '¡AL PUNTO!', 320, 572, T.AMARILLO, 56, 1, true);
+        vis.temblor = 7;
+        son && son.sol();
+      }
+    }
+  }
+
+  ZZ.canales.recetas = {
+    id: 'recetas', num: 19, nombre: 'RECETAS', orden: '¡COCINA!',
+    pista: 'Coge lo que pide la comanda y menea la sartén',
+    rotulo: 'RECETAS DE AUTOR: «LO QUE HAYA EN LA BALDA»',
+    color: '#E8734A', color2: C.encimera, color3: T.AMARILLO,
+    pasos: TOTAL,      // diez segundos como mucho
+    arrastra: true,
+    animo: x => (x.t === 'coge' || x.t === 'hecho' ? 1 : x.t === 'mal' ? -1 : 0),
+    init, paso, puntuacion, casa, dibuja, efectos,
+  };
+})();
+//# sourceURL=zz/canales/recetas.js
+</script>
+<script>
+/* ZikZak · canal 20 · Charca · ¡AL AGUA!
+   Dura diez segundos. Los patos de goma cruzan volando sobre la charca, cada uno a su altura y a su paso.
+   Se toca encima y caen al agua. Mide la puntería con blancos que no paran: cuenta acertar,
+   acertar en el centro y hacerlo pronto. Tocar el aire resta. */
+(function () {
+  'use strict';
+  const ZZ = window.ZZ, T = ZZ.tinta;
+
+  const TOTAL = 600;
+  const AGUA = 640;            // donde empieza la charca
+  const NIV = [null,
+    { n: 7, r: 44, v: [3.2, 4.4], amp: 0, hueco: 54 },       // rectos
+    { n: 9, r: 40, v: [4.0, 5.6], amp: 30, hueco: 46 },      // con vaivén
+    { n: 11, r: 36, v: [5.0, 7.2], amp: 52, hueco: 40 }];
+
+  const C = {
+    cielo: ['#3FA9E0', '#7CCBF0', '#C8ECF7'], monte: '#5DBB63', monteS: '#3F9A4E',
+    agua: '#2B7FBF', aguaS: '#1F5F99', junco: '#2F7D4F', espadana: '#8A5527',
+    pato: '#FFD23F', patoS: '#F0A830', pico: '#FF7A2A',
+  };
+
+  // --- lógica ---------------------------------------------------------------
+  function hazPato(rng, N, s0) {
+    const dir = rng() < 0.5 ? -1 : 1, v = rng.entre(N.v[0], N.v[1]);
+    return { s0, dir, v, x0: dir > 0 ? -N.r - 10 : 650 + N.r, y0: rng.entre(190, 500),
+      amp: N.amp * rng.entre(0.5, 1), f: rng.entre(0.045, 0.085), fase: rng.entre(0, 6.283),
+      dura: Math.ceil((660 + 2 * N.r) / v), r: N.r, dado: -1, ido: false };
+  }
+  function donde(o, n) {
+    const t = n - o.s0;
+    return [o.x0 + o.dir * o.v * t, o.y0 + Math.sin(t * o.f + o.fase) * o.amp];
+  }
+  const vuela = (o, n) => o.dado < 0 && !o.ido && n >= o.s0 && n < o.s0 + o.dura;
+
+  function init(semilla, nivel) {
+    const rng = ZZ.azar(semilla), N = NIV[nivel], patos = [];
+    for (let i = 0; i < N.n; i++) patos.push(hazPato(rng, N, 14 + i * N.hueco + rng.entero(-6, 6)));
+    return { semilla, nivel, patos, total: N.n, suma: 0, fallos: 0, caidos: 0, espera: 0, hecho: false, ev: [] };
+  }
+
+  function paso(e, entradas, n) {
+    for (const en of entradas) {
+      if (en.t !== 'd') continue;
+      let j = -1, mejor = 1e9;
+      for (let i = 0; i < e.patos.length; i++) {
+        const o = e.patos[i];
+        if (!vuela(o, n)) continue;
+        const p = donde(o, n), d = Math.hypot(p[0] - en.x, p[1] - en.y);
+        if (d <= o.r + 10 && d < mejor) { mejor = d; j = i; }
+      }
+      if (j < 0) { e.fallos++; e.ev.push({ t: 'aire', x: en.x, y: en.y }); continue; }
+      const o = e.patos[j], p = donde(o, n);
+      const centro = 1 - mejor / (o.r + 10), pronto = 1 - (n - o.s0) / o.dura, pts = Math.round(50 + 30 * centro + 20 * pronto);
+      o.dado = n; e.caidos++; e.suma += pts;
+      e.ev.push({ t: 'pato', i: j, x: p[0], y: p[1], pts, pleno: centro > 0.72 });
+    }
+    let quedan = 0;
+    for (let i = 0; i < e.patos.length; i++) {
+      const o = e.patos[i];
+      if (o.dado < 0 && !o.ido && n >= o.s0 + o.dura) { o.ido = true; e.ev.push({ t: 'huye', i }); }
+      if (o.dado < 0 && !o.ido) quedan++;
+    }
+    if (quedan === 0) {
+      if (++e.espera === 1) e.ev.push({ t: 'fin', todos: e.caidos === e.total });
+      if (e.espera > 30) e.hecho = true;
+    }
+  }
+
+  function puntuacion(e) {
+    return ZZ.lim(Math.round((e.suma - 10 * e.fallos) * 10 / e.total), 0, 1000);
+  }
+
+  // Jugador de la casa: tarda en reaccionar, apunta con más o menos tino y, si es flojo,
+  // toca donde el pato estaba hace un momento.
+  function casa(e, mem, rng, d, n) {
+    if (!mem.plan) {
+      mem.plan = e.patos.map((o, i) => ({ i, otra: rng() < ZZ.mix(0.3, 0.9, d),
+        paso: o.s0 + ZZ.lim(Math.round(ZZ.mix(84, 34, d) + rng.campana() * ZZ.mix(14, 5, d)), 16, o.dura - 12) }));
+    }
+    const out = [];
+    for (const p of mem.plan) {
+      if (p.hecho || n < p.paso) continue;
+      p.hecho = true;
+      const o = e.patos[p.i];
+      if (!vuela(o, n)) continue;
+      const q = donde(o, n - Math.round(ZZ.mix(7, 0, d))), sig = ZZ.mix(36, 9, d);
+      if (p.otra) mem.plan.push({ i: p.i, otra: false, paso: n + Math.round(ZZ.mix(34, 14, d)) });
+      out.push({ t: 'd', x: Math.round(ZZ.lim(q[0] + rng.campana() * sig, 0, ZZ.PW)), y: Math.round(ZZ.lim(q[1] + rng.campana() * sig, 0, ZZ.PH)) });
+    }
+    return out;
+  }
+
+  // --- dibujo -----------------------------------------------------------------
+  function fondo(g) {
+    g.fillStyle = C.cielo[0]; g.fillRect(0, 0, 640, 260);
+    g.fillStyle = C.cielo[1]; g.fillRect(0, 260, 640, 200);
+    g.fillStyle = T.trama(g, C.cielo[0], 11, 3); g.fillRect(0, 260, 640, 30);
+    g.fillStyle = C.cielo[2]; g.fillRect(0, 460, 640, 200);
+    g.fillStyle = T.trama(g, C.cielo[1], 11, 3); g.fillRect(0, 460, 640, 30);
+    for (const [x, y, w] of [[70, 150, 170], [410, 96, 190], [280, 330, 130]]) {       // nubes
+      T.vol(g, c => T.rr(c, x, y, w, 40, 20), '#FFFFFF', { sombra: '#D6EEF9', dx: 0, dy: -8 });
+      T.vol(g, c => T.circ(c, x + w * 0.42, y + 2, 26), '#FFFFFF', { sombra: '#D6EEF9', dx: 0, dy: -8 });
+      g.fillStyle = '#FFFFFF'; g.fillRect(x + w * 0.42 - 22, y + 6, 44, 22);
+    }
+    // la orilla de enfrente, con sus juncos
+    T.vol(g, c => { c.beginPath(); c.moveTo(-10, 628); c.quadraticCurveTo(160, 566, 330, 612); c.quadraticCurveTo(480, 570, 650, 618); c.lineTo(650, 700); c.lineTo(-10, 700); c.closePath(); }, C.monte, { sombra: C.monteS, dx: 0, dy: 12, w: 7 });
+    for (const [x, h] of [[44, 92], [84, 64], [560, 84], [604, 58], [300, 50]]) {
+      g.beginPath(); g.moveTo(x, 640); g.lineTo(x + 4, 640 - h); T.linea(g, 7, C.junco);
+      T.vol(g, c => T.rr(c, x - 5, 628 - h, 18, 34, 9), C.espadana, { dx: -4, dy: 0, w: 5 });
+    }
+    // la charca
+    T.vol(g, c => T.rr(c, -10, AGUA, 660, 220, 6), C.agua, { sombra: C.aguaS, dx: 0, dy: -16 });
+    g.beginPath();
+    for (const [x, y, w] of [[70, 690, 70], [250, 742, 90], [430, 700, 60], [520, 782, 80], [120, 796, 60]]) { g.moveTo(x, y); g.lineTo(x + w, y); }
+    T.linea(g, 5, T.claro(C.agua, 0.45));
+    for (const [x, y] of [[190, 716], [560, 728]]) {       // nenúfares
+      T.vol(g, c => T.elip(c, x, y, 46, 18), '#5DBB63', { sombra: C.monteS, dx: 0, dy: -5 });
+      T.circ(g, x + 14, y - 8, 9); T.pinta(g, '#FF8FB1', 4);
+    }
+  }
+
+  // Un pato de goma con alitas, mirando a la derecha. r es el radio que cuenta para acertar.
+  function pato(g, r, t, cae) {
+    const s = r / 44;
+    g.save(); g.scale(s, s);
+    T.vol(g, c => T.poli(c, [[-46, -4], [-22, -2], [-26, 16]]), C.pato, { sombra: C.patoS, w: 5 });      // la cola
+    T.vol(g, c => T.elip(c, -4, 12, 34, 24), C.pato, { sombra: C.patoS, dx: -5, dy: -6 });               // el cuerpo
+    T.vol(g, c => T.circ(c, 16, -14, 24), C.pato, { sombra: C.patoS, dx: -4, dy: -5 });                  // la cabeza
+    T.vol(g, c => T.rr(c, 34, -14, 22, 13, 5), C.pico, { dx: 0, dy: -3, w: 5 });                         // el pico
+    if (cae) { g.beginPath(); g.moveTo(14, -26); g.lineTo(28, -12); g.moveTo(28, -26); g.lineTo(14, -12); T.linea(g, 5); }
+    else { T.circ(g, 21, -19, 8); T.pinta(g, '#FFFFFF', 4); T.circ(g, 23, -19, 3.5); g.fillStyle = T.TINTA; g.fill(); }
+    g.translate(-8, 8); g.rotate(cae ? -1.3 : Math.sin(t * 0.6) * 0.7);                                  // el ala
+    T.vol(g, c => T.elip(c, -13, 0, 19, 10), C.pato, { sombra: C.patoS, dx: -3, dy: -3, w: 5 });
+    g.restore();
+  }
+
+  function dibuja(g, e, vis) {
+    const n = vis.n, t = vis.t;
+    T.capa(g, vis, 'charca', fondo);
+    vis.ch.dibuja(g, 0);
+    for (const o of e.patos) {
+      if (!vuela(o, n)) continue;
+      const p = donde(o, n);
+      g.save(); g.translate(p[0], p[1]); g.scale(o.dir, 1); g.rotate(Math.cos((n - o.s0) * o.f + o.fase) * (o.amp ? 0.18 : 0.05));
+      pato(g, o.r, t + o.s0, false);
+      g.restore();
+    }
+    vis.ch.dibuja(g, 1);
+  }
+
+  function efectos(e, vis, ev, son) {
+    for (const x of ev) {
+      if (x.t === 'pato') {
+        const o = e.patos[x.i], gr = 0.9, vy = -7;
+        // cae dando vueltas y, al llegar al agua, salpica
+        const cae = Math.ceil((-vy + Math.sqrt(vy * vy + 2 * gr * (AGUA + 26 - x.y))) / gr);
+        vis.ch.mas({ tipo: 'dib', x: x.x, y: x.y, vx: o.dir * o.v * 0.5, vy, g: gr, vr: o.dir * 0.22, vida: cae, capa: 0,
+          dib: c => { c.scale(o.dir, 1); pato(c, o.r, 0, true); } });
+        for (const R of [60, 100]) vis.ch.mas({ tipo: 'anillo', x: x.x + o.dir * o.v * 0.5 * cae, y: AGUA + 30, r: 12, R, w: 9, color: '#FFFFFF', vida: 16, capa: 0, espera: cae });
+        T.estrellas(vis.ch, x.x, x.y, x.pleno ? 8 : 5, T.PAPEL, 9, x.pleno ? 20 : 14, 1);
+        vis.ch.mas({ tipo: 'anillo', x: x.x, y: x.y, r: 20, R: x.pleno ? 130 : 80, w: 12, color: x.pleno ? T.AMARILLO : '#FFFFFF', vida: 14, capa: 1 });
+        T.palabra(vis.ch, x.pleno ? '¡PLENO!' : '¡CHOF!', ZZ.lim(x.x, 170, 470), 150, x.pleno ? T.AMARILLO : T.PAPEL, x.pleno ? 58 : 54, 1, true);
+        vis.temblor = 6; vis.parada = 2;
+        son && son.cara(); son && son.acierto();
+      } else if (x.t === 'aire') {
+        vis.ch.mas({ tipo: 'anillo', x: x.x, y: x.y, r: 8, R: 44, w: 8, color: T.PAPEL, vida: 10, capa: 1 });
+        T.palabra(vis.ch, '¡AL AIRE!', ZZ.lim(x.x, 170, 470), 150, T.PAPEL, 46, 1, true);
+        son && son.fallo();
+      } else if (x.t === 'huye') {
+        T.palabra(vis.ch, '¡SE ESCAPA!', e.patos[x.i].dir > 0 ? 440 : 200, 150, T.ROJO, 46, 1, true);
+        son && son.soplo();
+      } else if (x.t === 'fin' && x.todos) {
+        T.confeti(vis.ch, 320, 300, 30, [T.AMARILLO, T.ROJO, T.MENTA, T.PAPEL], 12, 1);
+        T.palabra(vis.ch, '¡TODOS AL AGUA!', 320, 150, T.AMARILLO, 50, 1, true);
+        son && son.sol();
+      }
+    }
+  }
+
+  ZZ.canales.charca = {
+    id: 'charca', num: 20, nombre: 'CHARCA', orden: '¡AL AGUA!',
+    pista: 'Toca los patos que cruzan volando',
+    rotulo: 'LA CHARCA: «PATOS DE GOMA AL VUELO»',
+    color: C.cielo[0], color2: C.pato, color3: T.PAPEL,
+    pasos: TOTAL,      // diez segundos
+    animo: x => (x.t === 'pato' ? 1 : x.t === 'aire' || x.t === 'huye' ? -1 : 0),
+    init, paso, puntuacion, casa, dibuja, efectos,
+  };
+})();
+//# sourceURL=zz/canales/charca.js
+</script>
+<script>
 /* ZikZak · inglés
    El diccionario del idioma: la clave es el texto en castellano tal como está en el código.
      exactos   texto entero → traducción
@@ -5559,6 +6247,9 @@
       'GRATIS': 'FREE',
       'Hoy ya no quedan duelos con apuesta': 'No bet duels left for today',
       'No te llega para esa mesa': 'Not enough for that table',
+      'Sin conexión: solo duelos gratis': 'Offline: free duels only',
+      'Sin conexión: la tienda está cerrada': 'Offline: the shop is closed',
+      'Ahora no se puede comprar': 'Cannot buy right now',
       '¡A ZAPEAR!': "LET'S ZAP!",
       '¡TE RETAN!': 'CHALLENGE!',
       'CON UN AMIGO': 'VS A FRIEND',
@@ -5790,6 +6481,30 @@
       'Toca muy deprisa para subir': 'Tap fast to climb',
       'CIENCIA FICCIÓN: «UN COHETE CON PRISA»': 'SCI-FI: “ROCKET IN A HURRY”',
       '¡EN ÓRBITA!': 'IN ORBIT!',
+
+      'VERANO': 'SUMMER',
+      '¡ZAS!': 'SWAT!',
+      'Dale a la mosca cuando se pose': 'Swat the fly once it lands',
+      'TARDE DE VERANO: «LA SIESTA IMPOSIBLE»': 'SUMMER AFTERNOON: “NO NAP TODAY”',
+      '¡QUÉ VISTA!': 'SHARP EYE!',
+      '¡AÚN NO!': 'NOT YET!',
+      '¡NADA!': 'MISS!',
+      '¡NI UNA!': 'CLEAN!',
+
+      'RECETAS': 'RECIPES',
+      '¡COCINA!': 'COOK!',
+      'Coge lo que pide la comanda y menea la sartén': 'Grab what the ticket shows, then shake',
+      'RECETAS DE AUTOR: «LO QUE HAYA EN LA BALDA»': 'CHEF RECIPES: “WHATEVER IS ON THE SHELF”',
+      '¡ESE NO!': 'NOT THAT',
+      '¡A LA SARTÉN!': 'IN THE PAN!',
+      '¡AL PUNTO!': 'WELL DONE!',
+
+      'CHARCA': 'POND',
+      '¡AL AGUA!': 'SPLASH!',
+      'Toca los patos que cruzan volando': 'Tap the ducks as they fly across',
+      'LA CHARCA: «PATOS DE GOMA AL VUELO»': 'THE POND: “RUBBER DUCKS ALOFT”',
+      '¡CHOF!': 'PLOP!',
+      '¡TODOS AL AGUA!': 'ALL IN THE POND',
 
       // --- lo que hay escrito en los decorados -----------------------------------------------------------------
       'SE BUSCA': 'WANTED',
@@ -6366,6 +7081,65 @@
 //# sourceURL=zz/red.js
 </script>
 <script>
+/* ZikZak · servidor: la sesión anónima del jugador y las llamadas a la función «duelo» de Supabase.
+   El monedero y la cuota viven allí (servidor/LEEME.md); aquí solo se pide y se devuelve lo que contesta.
+   En este equipo (localhost) no se usa salvo que la dirección lleve ?red=supabase, igual que la sala en directo:
+   así las pruebas no crean jugadores ni gastan zkcoins. Dentro de claude.ai tampoco: allí no se sale a la red. */
+(function () {
+  'use strict';
+  const ZZ = window.ZZ, S = ZZ.servidor = {};
+  const sb = ZZ.CONFIG && ZZ.CONFIG.supabase;
+  const enCasa = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  S.hay = !!(sb && sb.url && window.fetch && !(window.claude && window.claude.use) && (!enCasa || /[?&]red=supabase/.test(location.search)));
+
+  const CLAVE = 'zz1_sesion', PLAZO = 6000;
+  const lee = () => { try { return JSON.parse(localStorage.getItem(CLAVE) || 'null'); } catch (e) { return null; } };
+  const pon = s => { try { if (s) localStorage.setItem(CLAVE, JSON.stringify(s)); else localStorage.removeItem(CLAVE); } catch (e) { /* sin sitio: la sesión dura lo que la página */ } };
+
+  // POST con plazo. Nunca lanza: estado 0 quiere decir que no se ha llegado al servidor.
+  async function post(ruta, cuerpo, token) {
+    const ab = window.AbortController ? new AbortController() : null, tm = ab && setTimeout(() => ab.abort(), PLAZO);
+    try {
+      const h = { apikey: sb.clave, 'Content-Type': 'application/json' };
+      if (token) h.Authorization = 'Bearer ' + token;
+      const r = await fetch(sb.url + ruta, { method: 'POST', headers: h, body: JSON.stringify(cuerpo), signal: ab ? ab.signal : undefined });
+      let j = {};
+      try { j = await r.json(); } catch (e) { /* respuesta sin cuerpo */ }
+      return { estado: r.status, j: j && typeof j === 'object' ? j : {} };
+    } catch (e) { return { estado: 0, j: {} }; } finally { clearTimeout(tm); }
+  }
+
+  // La sesión de este móvil: la guardada, renovada si está a punto de caducar; si no hay ninguna, una anónima nueva (D-013).
+  // Solo se pide otra cuando el servidor dice que la guardada ya no vale, nunca por un fallo de red: con ella va el monedero.
+  async function sesion() {
+    let s = lee();
+    if (s && s.caduca - Date.now() > 60000) return s.a;
+    let r = s ? await post('/auth/v1/token?grant_type=refresh_token', { refresh_token: s.r }) : null;
+    if (r && r.estado >= 400 && r.estado < 404) { pon(null); s = null; }
+    if (!s) r = await post('/auth/v1/signup', { data: {} });
+    if (r.estado !== 200 || !r.j.access_token) return null;
+    pon({ a: r.j.access_token, r: r.j.refresh_token, caduca: Date.now() + r.j.expires_in * 1000 });
+    return r.j.access_token;
+  }
+
+  async function una(cuerpo) {
+    if (!S.hay) return { error: 'red' };
+    const t = await sesion();
+    if (!t) return { error: 'red' };
+    const r = await post('/functions/v1/duelo', cuerpo, t);
+    if (r.estado === 0 || r.estado >= 500) return { error: 'red' };
+    if (r.j.error === 'sesion') { const s = lee(); if (s) { s.caduca = 0; pon(s); } return { error: 'red' }; }      // la próxima llamada la renueva
+    return r.j;
+  }
+
+  // Llama a la función «duelo». Devuelve lo que conteste, o { error: 'red' } si no hay manera de llegar.
+  // Las llamadas van de una en una y en orden: un duelo no se abre mientras el anterior se está cerrando.
+  let cola = Promise.resolve();
+  S.llama = cuerpo => (cola = cola.then(() => una(cuerpo)));
+})();
+//# sourceURL=zz/servidor.js
+</script>
+<script>
 /* ZikZak · código de reto
    Una partida entera cabe en un texto corto: la semilla y lo que tocó quien jugó.
    Quien pega ese texto en su ZikZak juega contra esa partida, repetida paso a paso en su móvil.
@@ -6374,7 +7148,7 @@
 (function () {
   'use strict';
   const ZZ = window.ZZ, C = ZZ.codigo = {};
-  const IDS = ['cocina', 'tiempo', 'western', 'concurso', 'teletienda', 'bricolaje', 'documental', 'musical', 'noticias', 'magia', 'deportes', 'terror', 'dibujos', 'noches', 'caza', 'pesca', 'espacio'];      // este orden va dentro de los códigos: no se cambia
+  const IDS = ['cocina', 'tiempo', 'western', 'concurso', 'teletienda', 'bricolaje', 'documental', 'musical', 'noticias', 'magia', 'deportes', 'terror', 'dibujos', 'noches', 'caza', 'pesca', 'espacio', 'verano', 'recetas', 'charca'];      // este orden va dentro de los códigos: no se cambia
   const TIPOS = ['d', 'm', 'u'];
   const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
@@ -6490,15 +7264,36 @@
   if (!Array.isArray(perfil.ropa)) perfil.ropa = [];
   if (!perfil.idioma) perfil.idioma = /^es/i.test(navigator.language || 'es') ? 'es' : 'en';
   ZZ.ponIdioma(perfil.idioma);
-  // Monedero de prueba: zkcoins que solo viven en este móvil y no valen nada. 300 de bienvenida y 100 cada día.
+  // Monedero: zkcoins de prueba, que no valen nada. Viven en el servidor (300 de bienvenida y 100 cada día, con su reloj);
+  // aquí solo se guarda lo último que dijo, para enseñarlo. Sin conexión se juega igual, pero sin apuesta y sin tienda.
   const MESAS = [0, 10, 50], COMISION = 0.05, APUESTAS_DIA = 10;
-  function bonoDiario() {
-    const hoy = new Date().toISOString().slice(0, 10);
-    if (perfil.zkDia === hoy) return;
-    if (perfil.zkDia) { perfil.zk += 100; A.bono = A.t; }
-    perfil.zkDia = hoy; perfil.apN = 0;
-    guardaPerfil();
+  const srv = ZZ.servidor;
+  let enLinea = false;
+  // Lo que contesta el servidor sobre el jugador. Devuelve si era una ficha.
+  function ponFicha(f) {
+    if (!f || typeof f.saldo !== 'number') { if (f && f.error === 'red') enLinea = false; return false; }
+    if (perfil.srv && f.dia && perfil.zkDia && f.dia !== perfil.zkDia) A.bono = A.t;      // día nuevo en el servidor: ha caído el regalo
+    if (f.dia) perfil.zkDia = f.dia;
+    perfil.zk = f.saldo; perfil.cuota = f.cuota; perfil.apN = f.apuestasHoy; perfil.srv = true;
+    for (const id of f.ropa || []) if (perfil.ropa.indexOf(id) < 0) perfil.ropa.push(id);
+    enLinea = true; guardaPerfil();
+    return true;
   }
+  // Un duelo acabado que el servidor aún no ha cerrado. Se guarda hasta que conteste: si se corta la red, se manda al volver.
+  // shortcut: si tampoco llega antes de abrir el duelo siguiente o de 15 minutos, el servidor lo da por perdido; hará falta un plazo más largo si pasa.
+  function cierraPendiente() {
+    const p = guarda.lee('cierre', null);
+    if (!p) return Promise.resolve(null);
+    return srv.llama({ accion: 'acaba', partida: p.partida, grabs: p.grabs }).then(f => {
+      const q = guarda.lee('cierre', null);
+      // ha contestado: está cerrado, o ya no se puede cerrar (caducó, o lo estaba)
+      if (f.error !== 'red' && q && q.partida === p.partida) guarda.pon('cierre', null);
+      ponFicha(f);
+      return f;
+    });
+  }
+  // Al volver al título: se cierra lo pendiente y se pide la ficha (saldo, cuota y regalo del día).
+  function sincroniza() { cierraPendiente().then(() => srv.llama({ accion: 'perfil' })).then(ponFicha); }
   const guardaPerfil = () => guarda.pon('perfil', perfil);
   son.pon(perfil.mudo);
   // lo que los demás ven de mí en la sala: un nombre de la casa (sin datos personales) y mi pinta
@@ -6703,9 +7498,19 @@
     }
     d.i = 0; d.res = []; d.pts = [];
     d.fijo = idFijo || null; d.apuesta = 0;
-    // la apuesta sale del monedero al empezar: quien se va a medias, la pierde
-    if (d.tipo === 'casa' && perfil.mesa > 0 && perfil.zk >= perfil.mesa && perfil.apN < APUESTAS_DIA) {
-      d.apuesta = perfil.mesa; perfil.zk -= d.apuesta; perfil.apN++; guardaPerfil();
+    // Contra la casa manda el servidor: reparte él (semilla, canales, niveles y destreza de la casa) y cobra la apuesta al empezar;
+    // quien se va a medias, la pierde. Mientras contesta se ve «buscando». Si no contesta, se juega el duelo de arriba, sin apuesta.
+    if (d.tipo === 'casa' && enLinea) {
+      const mesa = perfil.mesa > 0 && perfil.zk >= perfil.mesa && perfil.apN < APUESTAS_DIA ? perfil.mesa : 0;
+      d.apuesta = mesa; d.srv = 'pide';
+      cierraPendiente().then(() => srv.llama({ accion: 'empieza', version: ZZ.NUCLEO, apuesta: mesa, rondas: perfil.rondas, canal: idFijo || undefined })).then(f => {
+        if (A.duelo !== d || A.est !== 'buscando') return;
+        if (!f.partida || !Array.isArray(f.rondas) || f.rondas.some(r => !ZZ.canales[r.id])) { d.srv = 'no'; d.apuesta = 0; ponFicha(f); return; }
+        d.partida = f.partida; d.semilla = f.semilla; d.apuesta = f.apuesta;
+        d.rondas = f.rondas.map(r => ({ id: r.id, nivel: r.nivel, semilla: r.semilla, grab: ZZ.grabaCasa(ZZ.canales[r.id], r.semilla, r.nivel, r.destreza).grab }));
+        if (f.apuesta) { perfil.zk -= f.apuesta; perfil.apN++; guardaPerfil(); }
+        d.srv = 'ok';
+      });
     }
     return d;
   }
@@ -6824,6 +7629,11 @@
       }
       guardaPerfil();
       guarda.pon('ultimo', { semilla: d.semilla, pinta: perfil.pinta, rondas: d.rondas.map(r => ({ id: r.id, nivel: r.nivel, semilla: r.semilla, grab: r.mia })) });
+      if (d.partida) {
+        // el servidor vuelve a jugar el duelo con mis entradas y es quien paga: lo de arriba solo adelanta la cifra en pantalla
+        guarda.pon('cierre', { partida: d.partida, grabs: d.rondas.map(r => r.mia) });
+        cierraPendiente();
+      }
     }
     A.final = { gana, mias, suyas, tot, antes, ahora: perfil.cuota, zk: zkNeto, apuesta: d.apuesta || 0 };
     ir('final');
@@ -6929,7 +7739,7 @@
     T.texto(gg, 'zkcoins de prueba', x + 85, y + 60, 16, ui(T.PAPEL, { al: 'left' }));
   }
   EST.titulo = {
-    entra() { A.color = T.VIOLETA; A.duelo = null; A.ronda = null; bonoDiario(); publica({ est: 'menu', a: null, d: null, i: 0, f: 'espera', p: 0, r: [], m: [0, 0] }); },
+    entra() { A.color = T.VIOLETA; A.duelo = null; A.ronda = null; sincroniza(); publica({ est: 'menu', a: null, d: null, i: 0, f: 'espera', p: 0, r: [], m: [0, 0] }); },
     pinta(gg) {
       fondoPantalla(gg, T.VIOLETA, 320, 250);
       logo(gg, 316, 204, 0.74, A.t);
@@ -6942,10 +7752,10 @@
       // la mesa: cuánto se apuesta contra la casa, con zkcoins de prueba
       const sinCupo = perfil.apN >= APUESTAS_DIA;
       MESAS.forEach((m, i) => {
-        const puede = m === 0 || (perfil.zk >= m && !sinCupo), sel = perfil.mesa === m && puede;
-        if (perfil.mesa === m && !puede) perfil.mesa = 0;
+        const puede = m === 0 || (enLinea && perfil.zk >= m && !sinCupo), sel = enLinea ? perfil.mesa === m && puede : m === 0;
+        if (perfil.mesa === m && !puede && enLinea) perfil.mesa = 0;      // sin conexión no se pierde la mesa elegida
         boton(gg, 'mesa' + m, 100 + i * 150, 436, 140, 54, m ? m + ' zk' : 'GRATIS', sel ? T.AMARILLO : T.mezcla(T.PAPEL, T.TINTA, puede ? 0.4 : 0.62),
-          () => { if (puede) { perfil.mesa = m; guardaPerfil(); } else { A.aviso = { txt: sinCupo ? 'Hoy ya no quedan duelos con apuesta' : 'No te llega para esa mesa', t: A.t }; son.fallo(); } },
+          () => { if (puede) { perfil.mesa = m; guardaPerfil(); } else { A.aviso = { txt: !enLinea ? 'Sin conexión: solo duelos gratis' : sinCupo ? 'Hoy ya no quedan duelos con apuesta' : 'No te llega para esa mesa', t: A.t }; son.fallo(); } },
           { tam: 21, ctxt: T.TINTA, fuente: T.F_UI, peso: 900 });
       });
       boton(gg, 'duelo', 100, 502, 440, 88, '¡A ZAPEAR!', T.ROJO, () => { A.duelo = creaDuelo('casa'); ir('buscando'); }, { tam: 50 });
@@ -7008,7 +7818,14 @@
         boton(gg, 'ropa' + i, x + 122, y + 52, 142, 50, puesta ? 'QUITAR' : mia ? 'PONER' : r.precio + ' zk', puesta ? T.TINTA : mia ? T.MENTA : perfil.zk >= r.precio ? T.ROJO : T.mezcla(T.PAPEL, T.TINTA, 0.45), () => {
           if (puesta) perfil.puesto = null;
           else if (mia) perfil.puesto = r.id;
-          else if (perfil.zk >= r.precio) { perfil.zk -= r.precio; perfil.ropa.push(r.id); perfil.puesto = r.id; son.gana(); animo('yo', 1); }
+          else if (!enLinea) { A.aviso = { txt: 'Sin conexión: la tienda está cerrada', t: A.t }; son.fallo(); }
+          else if (perfil.zk >= r.precio) {
+            // cobra el servidor: la prenda se pone cuando contesta (si ya era mía allí, no la cobra dos veces)
+            srv.llama({ accion: 'compra', prenda: r.id, precio: r.precio }).then(f => {
+              if (ponFicha(f)) { if (perfil.ropa.indexOf(r.id) < 0) perfil.ropa.push(r.id); perfil.puesto = r.id; son.gana(); animo('yo', 1); guardaPerfil(); publica({}); }
+              else { A.aviso = { txt: 'Ahora no se puede comprar', t: A.t }; son.fallo(); }
+            });
+          }
           else { A.aviso = { txt: 'Te faltan ' + (r.precio - perfil.zk) + ' zkcoins', t: A.t }; son.fallo(); }
           guardaPerfil(); publica({});
         }, { tam: 21 });
@@ -7063,6 +7880,7 @@
   EST.buscando = {
     entra() { A.color = T.VIOLETA; if (A.duelo.tipo === 'yo' || A.duelo.tipo === 'vivo' || A.duelo.tipo === 'retado') A.te = F_VS; },
     tic() {
+      if (A.duelo.srv === 'pide' && A.te >= F_VS - 1) A.te = F_VS - 2;      // el servidor aún no ha repartido: se sigue buscando
       if (A.te === F_NADIE) son.fallo();
       if (A.te === F_VS) { son.orden(); A.temblor = 8; }
       const d = A.duelo;
