@@ -45,7 +45,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.17';
+  ZZ.VERSION = '1.18';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.6';
@@ -8466,6 +8466,7 @@
   const SOLARES = [[300, 960, 1.05], [330, 1400, 0.95, 1], [1660, 960, 0.75], [1640, 1400, 0.8], [560, 1760, 0.9], [980, 1600, 1.1, 1], [1400, 1760, 0.75], [660, 1300, 0.9]]
     .map((c, i) => ({ k: i + 1, x: c[0], y: c[1], s: c[2], alta: c[3] ? 104 : 0, an: 116, al: 246 + (c[3] ? 104 : 0) }));
   const FUENTE = { x: 980, y: 1010, s: 1, an: 110, al: 170 };
+  const FAROLAS = [[700, 800], [1260, 800], [520, 1070], [1440, 1070], [1250, 1300], [980, 1790]].map(c => ({ x: c[0], y: c[1] }));      // finas: no estorban el paso
   // Lo que no se atraviesa. x, y: el centro de la puerta, en el suelo; an: medio ancho; al: alto del dibujo (los dos a tamaño 1).
   // La caja es el suelo que ocupa, con el margen de la ficha: llega tan atrás que a quien pasa por detrás se le ve la cabeza.
   const MAPA = EDIF.concat(SOLARES, [FUENTE]);
@@ -8479,6 +8480,7 @@
   const fuera = (x, y) => { const e = tapa(x, y); return e ? [x, e.caja[3] + 2] : [x, y]; };      // un sitio de dentro de un edificio se queda delante de él
   console.assert(MAPA.every(e => !tapa(e.x, e.caja[3] + 2) && e.caja[3] + 2 <= PZ.y1 && e.caja[0] > 0 && e.caja[1] < PZ.W
     && MAPA.every(o => o === e || o.caja[0] > e.caja[1] || o.caja[1] < e.caja[0] || o.caja[2] > e.caja[3] + 4 || o.caja[3] + 4 < e.caja[2])), 'plaza: los edificios no se pisan');
+  console.assert(FAROLAS.every(q => !tapa(q.x, q.y) && !tapa(q.x - 34, q.y + 8)), 'plaza: las farolas, fuera de los edificios');
   // Lo que llega de otro móvil no se fía: el sitio, dentro de la plaza y fuera de los edificios, y el gesto, uno de los que hay.
   // El sitio viaja partido por PZ.k, porque red.js no deja pasar números de más de 1000.
   const sitioDe = r => fuera(ZZ.lim(r[0] * PZ.k, PZ.x0, PZ.x1), ZZ.lim(r[1] * PZ.k, PZ.y0, PZ.y1)).concat(GESTOS[r[2] % 50] ? r[2] % 50 : 0, r[3]);
@@ -8551,16 +8553,33 @@
     T.rr(gg, x - 70, 206, 140, 160, 16); T.pinta(gg, T.PAPEL, 6);
     T.rr(gg, x - 56, 220, 112, 140, 8); T.pinta(gg, '#2B2536', 5);
   }
-  // La fuente del centro. De momento es de adorno.
+  // Cosas que tocar en la plaza (cada uno las ve en su móvil: no viajan por la red).
+  // La fuente: quien la toca va hasta ella y salpica un rato.
   function fuentePlaza(gg) {
-    const x = FUENTE.x, y = FUENTE.y;
+    const x = FUENTE.x, y = FUENTE.y, hace = A.t - A.plaza.fu, sube = hace < 160 ? 46 : 0;
     T.vol(gg, c => { c.beginPath(); c.ellipse(x, y - 30, 110, 42, 0, 0, 7); }, T.PAPEL);
     T.elip(gg, x, y - 37, 90, 29); T.pinta(gg, T.AZUL, 5);
     for (const sg of [-1, 1]) {      // los dos chorros
-      gg.beginPath(); gg.moveTo(x, y - 124); gg.quadraticCurveTo(x + sg * 44, y - 176 - Math.sin(A.t * 0.2 + sg) * 7, x + sg * 60, y - 42);
+      gg.beginPath(); gg.moveTo(x, y - 124); gg.quadraticCurveTo(x + sg * (44 + sube * 0.4), y - 176 - sube * 1.6 - Math.sin(A.t * 0.2 + sg) * 7, x + sg * (60 + sube * 0.5), y - 42);
       T.linea(gg, 13); T.linea(gg, 6, T.PAPEL);
     }
     T.vol(gg, c => T.rr(c, x - 16, y - 126, 32, 96, 10), T.PAPEL, { w: 5 });
+    if (sube) for (let i = 0; i < 6; i++) { const u = (hace / 34 + i / 6) % 1; T.circ(gg, x + (i - 2.5) * 36, y - 50 - Math.sin(u * Math.PI) * 130, 6); T.pinta(gg, T.PAPEL, 4); }
+  }
+  // Una farola: se enciende y se apaga al tocarla.
+  function farolaPlaza(gg, q, on) {
+    T.rr(gg, q.x - 13, q.y - 10, 26, 13, 5); T.pinta(gg, T.PAPEL, 5);
+    T.rr(gg, q.x - 5, q.y - 106, 10, 100, 4); T.pinta(gg, T.PAPEL, 5);
+    T.circ(gg, q.x, q.y - 122, 19); T.pinta(gg, on ? T.AMARILLO : '#463E62', 5);
+    T.rr(gg, q.x - 23, q.y - 150, 46, 13, 5); T.pinta(gg, T.PAPEL, 5);
+  }
+  // El balón: quien lo pisa andando le da una patada.
+  function balonPlaza(gg, b) {
+    gg.save(); gg.globalAlpha = 0.28; T.elip(gg, b.x, b.y + 2, 17, 6); gg.fillStyle = T.TINTA; gg.fill(); gg.restore();
+    T.circ(gg, b.x, b.y - 15, 15); T.pinta(gg, T.PAPEL, 5);
+    gg.save(); gg.translate(b.x, b.y - 15); gg.rotate(b.g);
+    for (const p of [[0, 0, 5], [10, 0, 3.5], [-5, 8.7, 3.5], [-5, -8.7, 3.5]]) { T.circ(gg, p[0], p[1], p[2]); T.pinta(gg, T.ROJO, 0); }
+    gg.restore();
   }
   const vendido = k => (A.ciudad && A.ciudad.vendidos.find(s => s.solar === k)) || null;
   // shortcut: la ciudad se pide al entrar en la plaza y al comprar; lo que compre otro mientras tanto no sale hasta volver a entrar. Con gente, pedirla cada cierto tiempo.
@@ -8611,6 +8630,7 @@
     entra() {
       A.color = T.AZUL; A.duelo = null; A.ronda = null; A.vuelve = null; A.sala = { reto: null, desde: 0 };
       const z = A.plaza = A.plaza || { x: 980, y: 600, dx: 980, dy: 600, g: 0, sq: 0, gT: -999,
+        fu: -999, luz: FAROLAS.map(() => true), bal: { x: 1150, y: 1090, vx: 0, vy: 0, g: 0 },      // la fuente, las farolas y el balón
         // los de la casa: como Ajuste, con cabeza de tele, para que se vea que no son personas
         casa: [['NIEVE', T.MENTA, 620, 760], ['BARRAS', T.AMARILLO, 1380, 780], ['MOSCA', T.AZUL, 1180, 1160]].map((c, i) => ({ nombre: c[0], a: Object.assign({}, P.AJUSTE, { chaqueta: c[1] }),
           x: c[2], y: c[3], dx: c[2], dy: c[3], pausa: 90 * i, g: 0, gT: -999, hola: -9999 })) };
@@ -8645,6 +8665,16 @@
         if (Math.abs(c.x - z.x) < 150 && Math.abs(c.y - z.y) < 110 && A.t - c.hola > 1200) { c.hola = A.t; c.resp = [A.t + 10, 1]; }
         if (c.resp && A.t >= c.resp[0]) { c.g = c.resp[1]; c.gT = A.t; c.resp = null; c.dx = c.x; c.dy = c.y; c.pausa = 140; }
       }
+      // el balón: la patada de quien lo pisa andando; rueda, rebota en los edificios y en los bordes, y se para solo
+      const b = z.bal;
+      for (const q of [z].concat(z.casa, z.gente)) {
+        const d = Math.hypot(b.x - q.x, b.y - q.y);
+        if (q.mov && d < 34 && d > 0) { b.vx = (b.x - q.x) / d * 13; b.vy = (b.y - q.y) / d * 13; if (q === z) son.golpe(); }
+      }
+      let bx = b.x + b.vx, by = b.y + b.vy;
+      if (bx < PZ.x0 || bx > PZ.x1 || tapa(bx, b.y)) { b.vx = -b.vx; bx = b.x; }
+      if (by < PZ.y0 || by > PZ.y1 || tapa(bx, by)) { b.vy = -b.vy; by = b.y; }
+      b.x = bx; b.y = by; b.g += b.vx * 0.06; b.vx *= 0.95; b.vy *= 0.95;
       EST.sala.tic();      // retarse y empezar el duelo en directo, como en la sala
       if (A.est === 'plaza' && z.va && !z.mov) { const e = z.va; z.va = null; e.entra(); }      // ha llegado a la puerta
     },
@@ -8681,6 +8711,9 @@
       T.elip(gg, FUENTE.x, FUENTE.y - 24, 350, 236); gg.fill();
       for (const e of MAPA) if (e !== FUENTE) { T.elip(gg, e.x, e.y + 10, 84 * e.s, 34 * e.s); gg.fill(); }
       T.vol(gg, c => T.poli(c, [[925, 444], [1035, 444], [1054, 772], [906, 772]]), T.ROJO, { dx: -10, dy: 0 });
+      gg.save(); gg.globalAlpha = 0.16; gg.fillStyle = T.AMARILLO;      // la luz de las farolas encendidas
+      FAROLAS.forEach((q, i) => { if (z.luz[i]) { T.elip(gg, q.x, q.y + 6, 124, 54); gg.fill(); } });
+      gg.restore();
       for (const sg of [-1, 1]) {
         const x = 980 + sg * 290;
         gg.beginPath(); gg.moveTo(x - 16, 482); gg.lineTo(x, 450); gg.lineTo(x + 16, 482); T.linea(gg, 7);
@@ -8699,10 +8732,23 @@
         enSitio(e, () => solarPlaza(gg, e));
         zonaCalle('pzSo' + e.k, e.x - 125 * e.s, e.y - e.al * e.s, 250 * e.s, (e.al + 7) * e.s, () => aPuerta(e, () => llegaSolar(e.k)));
       }
+      // cosas que tocar: la fuente salpica, las farolas se encienden y se apagan, y al balón se le da una patada pisándolo
       pon(FUENTE, () => fuentePlaza(gg));
+      zonaCalle('pzFu', FUENTE.x - 112, FUENTE.y - 180, 224, 190, () => aPuerta(FUENTE, () => { z.fu = A.t; gestoPlaza(3); }));
+      FAROLAS.forEach((q, i) => {
+        pon(q, () => farolaPlaza(gg, q, z.luz[i]));
+        zonaCalle('pzFa' + i, q.x - 30, q.y - 152, 60, 162, () => { z.va = { entra() { z.luz[i] = !z.luz[i]; son.boton(); } }; z.dx = q.x - 34; z.dy = q.y + 8; publicaSitio(); });
+      });
+      pon(z.bal, () => balonPlaza(gg, z.bal));
       const mesa = mesaAhora(), aj = { x: 980, y: 446 }, ga = P.gesto(P.AJUSTE, 'reto');
       pon(aj, () => fichaPlaza(gg, aj, P.AJUSTE, 'AJUSTE · ' + ZZ.tr(mesa ? mesa + ' zk' : 'GRATIS'), T.MENTA, [ga[0], ga[1], '¡A ZAPEAR!', T.AMARILLO], A.t + 40));
-      z.casa.forEach((c, i) => pon(c, () => fichaPlaza(gg, c, c.a, c.nombre + ' · ' + ZZ.tr('DE LA CASA'), T.MENTA, A.t - c.gT < PZ.dura ? GESTOS[c.g] : null, A.t + 60 + i * 23)));
+      z.casa.forEach((c, i) => pon(c, () => {
+        fichaPlaza(gg, c, c.a, c.nombre + ' · ' + ZZ.tr('DE LA CASA'), T.MENTA, A.t - c.gT < PZ.dura ? GESTOS[c.g] : null, A.t + 60 + i * 23);
+        zonaCalle('pzCa' + i, c.x - 48, c.y - 150, 96, 164, () => {      // tocarlo: voy a su lado, y él me espera y me saluda
+          const d = fuera(c.x + (z.x < c.x ? -74 : 74), c.y);
+          z.va = null; z.dx = d[0]; z.dy = d[1]; publicaSitio(); c.dx = c.x; c.dy = c.y; c.pausa = 220; c.resp = [A.t + 45, 1];
+        });
+      }));
       pon(z, () => fichaPlaza(gg, z, miPinta(), 'TÚ', T.AMARILLO, sl.reto ? ['reto', 'tension'] : A.t - z.gT < PZ.dura ? GESTOS[z.g] : null, A.t, tengoBicho()));
       z.gente.forEach((f, i) => pon(f, () => {
         const o = f.o, meReta = o.est === 'reto' && o.a === yo, leReto = sl.reto === o.peer, h = 250 * PZ.s;
