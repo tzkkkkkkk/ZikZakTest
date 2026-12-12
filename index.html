@@ -45,7 +45,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.15';
+  ZZ.VERSION = '1.16';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.6';
@@ -8459,10 +8459,12 @@
   const escPlaza = y => 0.5 + (y - 360) / 2400;      // un poco más grande cuanto más cerca
   // Lo que llega de otro móvil no se fía: el sitio, dentro de la plaza, y el gesto, uno de los que hay.
   // La x viaja partida por PZ.kx, porque red.js no deja pasar números de más de 1000.
-  const sitioDe = r => [ZZ.lim(r[0] * PZ.kx, PZ.x0, PZ.x1), ZZ.lim(r[1], PZ.y0, PZ.y1), GESTOS[r[2]] ? r[2] : 0, r[3]];
+  const sitioDe = r => [ZZ.lim(r[0] * PZ.kx, PZ.x0, PZ.x1), ZZ.lim(r[1], PZ.y0, PZ.y1), GESTOS[r[2] % 50] ? r[2] % 50 : 0, r[3]];
   console.assert(String(sitioDe([1000, 0, 9, 4])) === String([PZ.x1, PZ.y0, 0, 4]), 'plaza: sitioDe');
   // El quinto número es el formato de la plaza: quien manda otro (o solo cuatro números, como la 1.8) no se entiende con esta y no se ve.
-  const sitioMio = z => [Math.round(z.dx / PZ.kx), z.dy, z.g, z.sq, PZ.fmt];
+  // El gesto lleva 50 de más si al jugador le sigue su mascota: la red (src/red.js) no deja pasar campos nuevos, y este número es de la plaza.
+  // Una versión anterior no conoce ese gesto y no enseña ninguno; lo demás lo ve igual.
+  const sitioMio = z => [Math.round(z.dx / PZ.kx), z.dy, z.g + (tengoBicho() ? 50 : 0), z.sq, PZ.fmt];
   const enPlaza = o => o.r.length === 5 && o.r[4] === PZ.fmt;
   const publicaSitio = () => publica({ r: sitioMio(A.plaza) });
   function acerca(f, dx, dy, v) {
@@ -8484,9 +8486,10 @@
   }
   // Una ficha: el personaje entero, que se desliza balanceándose (sin piernas que animar), con su nombre a los pies.
   // `ge` es el gesto que hace: [pose, expresión, frase, color del bocadillo].
-  function fichaPlaza(gg, f, a, nombre, color, ge, tt) {
+  function fichaPlaza(gg, f, a, nombre, color, ge, tt, bicho) {
     const s = escPlaza(f.y);
     ge = ge || ['quieto', 'neutro'];
+    if (bicho) { gg.save(); gg.translate(f.x + 84 * s, f.y); gg.scale(0.75 * s, 0.75 * s); antenin(gg, 0, 0); gg.restore(); }      // su mascota, a su lado
     gg.save(); gg.translate(f.x, f.y);
     if (f.mov) { gg.rotate(Math.sin(A.t * 0.4) * 0.07); gg.scale(1, 1 + Math.sin(A.t * 0.8) * 0.04); }
     P.entero(gg, 0, 0, s, a, ge[1], tt, ge[0]);
@@ -8645,11 +8648,11 @@
       const mesa = mesaAhora(), aj = { x: 840, y: 368 }, ga = P.gesto(P.AJUSTE, 'reto');
       pon(aj, () => fichaPlaza(gg, aj, P.AJUSTE, 'AJUSTE · ' + ZZ.tr(mesa ? mesa + ' zk' : 'GRATIS'), T.MENTA, [ga[0], ga[1], '¡A ZAPEAR!', T.AMARILLO], A.t + 40));
       z.casa.forEach((c, i) => pon(c, () => fichaPlaza(gg, c, c.a, c.nombre + ' · ' + ZZ.tr('DE LA CASA'), T.MENTA, A.t - c.gT < PZ.dura ? GESTOS[c.g] : null, A.t + 60 + i * 23)));
-      pon(z, () => fichaPlaza(gg, z, miPinta(), 'TÚ', T.AMARILLO, sl.reto ? ['reto', 'tension'] : A.t - z.gT < PZ.dura ? GESTOS[z.g] : null, A.t));
+      pon(z, () => fichaPlaza(gg, z, miPinta(), 'TÚ', T.AMARILLO, sl.reto ? ['reto', 'tension'] : A.t - z.gT < PZ.dura ? GESTOS[z.g] : null, A.t, tengoBicho()));
       z.gente.forEach((f, i) => pon(f, () => {
         const o = f.o, meReta = o.est === 'reto' && o.a === yo, leReto = sl.reto === o.peer, h = 250 * escPlaza(f.y);
         const ge = meReta ? ['reto', 'tension', '¡Te reta!', T.AMARILLO] : A.t - f.gT < PZ.dura ? GESTOS[f.g] : null;
-        fichaPlaza(gg, f, P.conRopa(P.PINTAS[o.pinta], o.g ? P.ROPA[o.g - 1].id : null), o.alias, T.PAPEL, ge, A.t + 31 + i * 31);
+        fichaPlaza(gg, f, P.conRopa(P.PINTAS[o.pinta], o.g ? P.ROPA[o.g - 1].id : null), o.alias, T.PAPEL, ge, A.t + 31 + i * 31, o.r[2] >= 50);
         if (leReto) T.marca(gg, f.x, f.y - 258 * escPlaza(f.y) - (ge ? 50 : 0), 0, 24);      // a quién he retado; por encima de su bocadillo
         zonaCalle('pz' + o.peer, f.x - h / 3, f.y - h, h / 1.5, h + 14, () => { if (leReto) { sl.reto = null; publica({ est: 'sala', a: null }); } else reta(o.peer); });
       }));
@@ -8689,6 +8692,23 @@
     fuera(gg, L) { miPlaca(gg, L, false); },
   };
 
+  // La mascota (paso D): un bicho con antenas que da saltitos y parpadea. Se pinta con los pies en x, y0.
+  const tengoBicho = () => perfil.ropa.indexOf('antenin') >= 0;
+  function antenin(gg, x, y0) {
+    const s = Math.abs(Math.sin(A.t / 14)) * 10, y = y0 - s;
+    gg.save(); gg.globalAlpha *= 0.3; T.elip(gg, x, y0 + 3, 36 - s, 7); T.pinta(gg, T.TINTA, 0); gg.restore();
+    for (const d of [-1, 1]) {
+      gg.beginPath(); gg.moveTo(x + d * 14, y - 58); gg.lineTo(x + d * 26, y - 86); T.linea(gg, 6);
+      T.circ(gg, x + d * 26, y - 90, 8); T.pinta(gg, T.ROJO, 5);
+      T.elip(gg, x + d * 16, y - 2, 11, 7); T.pinta(gg, T.MENTA, 5);
+    }
+    T.elip(gg, x, y - 32, 38, 34); T.pinta(gg, T.MENTA, 6);
+    for (const d of [-1, 1]) {
+      if (A.t % 120 < 6) { gg.beginPath(); gg.moveTo(x + d * 14 - 7, y - 38); gg.lineTo(x + d * 14 + 7, y - 38); T.linea(gg, 5); }      // parpadea
+      else { T.circ(gg, x + d * 14, y - 38, 10); T.pinta(gg, T.PAPEL, 5); T.circ(gg, x + d * 14 + 2, y - 37, 4); T.pinta(gg, T.TINTA, 0); }
+    }
+    gg.beginPath(); gg.arc(x, y - 26, 9, 0.15 * Math.PI, 0.85 * Math.PI); T.linea(gg, 5);
+  }
   // Los muebles de la casa (paso D). Se cobran como la ropa (acción «compra») y el servidor los guarda con ella; x, y es donde va su precio.
   // shortcut: uno de cada y con sitio fijo; para colocarlos a mano habrá que guardar la habitación aparte de la ropa.
   const MUEBLES = [
@@ -8714,22 +8734,8 @@
       for (const [x, y, rot] of [[64, 522, -0.5], [104, 522, 0.5], [84, 508, 0]]) { T.elip(gg, x, y, 15, 42, rot); T.pinta(gg, T.MENTA, 5); }
       T.poli(gg, [[54, 552], [114, 552], [104, 612], [64, 612]]); T.pinta(gg, T.mezcla(T.ROJO, T.AMARILLO, 0.5), 6);
     } },
-    // la mascota: un bicho con antenas que da saltitos en la alfombra. Vive en la casa y se compra como un mueble más.
-    { id: 'antenin', x: 470, y: 566, pinta(gg) {
-      const s = Math.abs(Math.sin(A.t / 14)) * 10, x = 420, y = 598 - s;
-      gg.save(); gg.globalAlpha *= 0.3; T.elip(gg, x, 601, 36 - s, 7); T.pinta(gg, T.TINTA, 0); gg.restore();
-      for (const d of [-1, 1]) {
-        gg.beginPath(); gg.moveTo(x + d * 14, y - 58); gg.lineTo(x + d * 26, y - 86); T.linea(gg, 6);
-        T.circ(gg, x + d * 26, y - 90, 8); T.pinta(gg, T.ROJO, 5);
-        T.elip(gg, x + d * 16, y - 2, 11, 7); T.pinta(gg, T.MENTA, 5);
-      }
-      T.elip(gg, x, y - 32, 38, 34); T.pinta(gg, T.MENTA, 6);
-      for (const d of [-1, 1]) {
-        if (A.t % 120 < 6) { gg.beginPath(); gg.moveTo(x + d * 14 - 7, y - 38); gg.lineTo(x + d * 14 + 7, y - 38); T.linea(gg, 5); }      // parpadea
-        else { T.circ(gg, x + d * 14, y - 38, 10); T.pinta(gg, T.PAPEL, 5); T.circ(gg, x + d * 14 + 2, y - 37, 4); T.pinta(gg, T.TINTA, 0); }
-      }
-      gg.beginPath(); gg.arc(x, y - 26, 9, 0.15 * Math.PI, 0.85 * Math.PI); T.linea(gg, 5);
-    } },
+    // la mascota vive en la casa y se compra como un mueble más
+    { id: 'antenin', x: 470, y: 566, pinta(gg) { antenin(gg, 420, 598); } },
   ];
   function compraMueble(id, precio) {
     const di = txt => { A.aviso = { txt, t: A.t }; son.fallo(); };
