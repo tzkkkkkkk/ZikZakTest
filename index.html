@@ -45,7 +45,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.13';
+  ZZ.VERSION = '1.14';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.6';
@@ -8699,6 +8699,22 @@
     { id: 'planta', x: 30, y: 560, pinta(gg) {
       for (const [x, y, rot] of [[64, 522, -0.5], [104, 522, 0.5], [84, 508, 0]]) { T.elip(gg, x, y, 15, 42, rot); T.pinta(gg, T.MENTA, 5); }
       T.poli(gg, [[54, 552], [114, 552], [104, 612], [64, 612]]); T.pinta(gg, T.mezcla(T.ROJO, T.AMARILLO, 0.5), 6);
+    } },
+    // la mascota: un bicho con antenas que da saltitos en la alfombra. Vive en la casa y se compra como un mueble más.
+    { id: 'antenin', x: 470, y: 566, pinta(gg) {
+      const s = Math.abs(Math.sin(A.t / 14)) * 10, x = 420, y = 598 - s;
+      gg.save(); gg.globalAlpha *= 0.3; T.elip(gg, x, 601, 36 - s, 7); T.pinta(gg, T.TINTA, 0); gg.restore();
+      for (const d of [-1, 1]) {
+        gg.beginPath(); gg.moveTo(x + d * 14, y - 58); gg.lineTo(x + d * 26, y - 86); T.linea(gg, 6);
+        T.circ(gg, x + d * 26, y - 90, 8); T.pinta(gg, T.ROJO, 5);
+        T.elip(gg, x + d * 16, y - 2, 11, 7); T.pinta(gg, T.MENTA, 5);
+      }
+      T.elip(gg, x, y - 32, 38, 34); T.pinta(gg, T.MENTA, 6);
+      for (const d of [-1, 1]) {
+        if (A.t % 120 < 6) { gg.beginPath(); gg.moveTo(x + d * 14 - 7, y - 38); gg.lineTo(x + d * 14 + 7, y - 38); T.linea(gg, 5); }      // parpadea
+        else { T.circ(gg, x + d * 14, y - 38, 10); T.pinta(gg, T.PAPEL, 5); T.circ(gg, x + d * 14 + 2, y - 37, 4); T.pinta(gg, T.TINTA, 0); }
+      }
+      gg.beginPath(); gg.arc(x, y - 26, 9, 0.15 * Math.PI, 0.85 * Math.PI); T.linea(gg, 5);
     } },
   ];
   function compraMueble(id, precio) {
