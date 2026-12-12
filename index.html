@@ -45,7 +45,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.14';
+  ZZ.VERSION = '1.15';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.6';
@@ -6255,7 +6255,6 @@
       'CON UN AMIGO': 'VS A FRIEND',
       'CANALES': 'GUIDE',
       'CONTRA TI': 'VS MYSELF',
-      '+100 zkcoins de hoy': '+100 zkcoins today',
       'SONIDO': 'SOUND',
       'zkcoins de prueba': 'test zkcoins',
       'SÍ': 'ON',
@@ -6613,6 +6612,10 @@
       [/^(\d+) zkcoins de prueba$/, '$1 test zkcoins'],
       [/^A (\d) CANALES$/, '$1 CHANNELS'],
       [/^Te faltan (\d+) zkcoins$/, 'Need $1 more zkcoins'],
+      [/^\+(\d+) zkcoins de hoy$/, '+$1 zkcoins today'],
+      [/^Racha de (\d+) días? · Misión: (\d+)\/(\d+) duelos, \+(\d+) zk$/, '$1-day streak · Mission: $2/$3 duels, +$4 zk'],
+      [/^Racha de (\d+) días? · Misión de hoy cumplida$/, '$1-day streak · Today’s mission done'],
+      [/^¡Misión cumplida! \+(\d+) zkcoins$/, 'Mission done! +$1 zkcoins'],
       // canales y ensayo
       [/^MEJOR MARCA: (\d+)$/, 'BEST: $1'],
       [/^NIVEL (\d) · MEJOR MARCA: (\d+)$/, 'LEVEL $1 · BEST: $2'],
@@ -7345,7 +7348,10 @@
   // Lo que contesta el servidor sobre el jugador. Devuelve si era una ficha.
   function ponFicha(f) {
     if (!f || typeof f.saldo !== 'number') { if (f && f.error === 'red') enLinea = false; return false; }
-    if (perfil.srv && f.dia && perfil.zkDia && f.dia !== perfil.zkDia) A.bono = A.t;      // día nuevo en el servidor: ha caído el regalo
+    if (perfil.srv && f.dia && perfil.zkDia && f.dia !== perfil.zkDia) { A.bono = A.t; A.bonoZk = f.saldo - perfil.zk; }      // día nuevo en el servidor: ha caído el regalo
+    // la misión del día se acaba de cumplir: el título lo avisa al volver
+    if (perfil.mis && f.mision && f.dia === perfil.zkDia && perfil.mis.hechos < perfil.mis.de && f.mision.hechos >= f.mision.de) A.misionOk = true;
+    perfil.racha = f.racha; perfil.mis = f.mision;
     if (f.dia) perfil.zkDia = f.dia;
     perfil.zk = f.saldo; perfil.cuota = f.cuota; perfil.apN = f.apuestasHoy; perfil.srv = true;
     for (const id of f.ropa || []) if (perfil.ropa.indexOf(id) < 0) perfil.ropa.push(id);
@@ -7828,7 +7834,11 @@
     T.texto(gg, 'zkcoins de prueba', x + 85, y + 60, 16, ui(T.PAPEL, { al: 'left' }));
   }
   EST.titulo = {
-    entra() { A.color = T.VIOLETA; A.duelo = null; A.ronda = null; A.vuelve = null; sincroniza(); publica({ est: 'menu', a: null, d: null, i: 0, f: 'espera', p: 0, r: [], m: [0, 0] }); },
+    entra() {
+      A.color = T.VIOLETA; A.duelo = null; A.ronda = null; A.vuelve = null;
+      if (A.misionOk) { A.misionOk = false; A.aviso = { txt: '¡Misión cumplida! +' + perfil.mis.premio + ' zkcoins', t: A.t }; }
+      sincroniza(); publica({ est: 'menu', a: null, d: null, i: 0, f: 'espera', p: 0, r: [], m: [0, 0] });
+    },
     pinta(gg) {
       fondoPantalla(gg, T.VIOLETA, 320, 250);
       logo(gg, 316, 204, 0.74, A.t);
@@ -7859,8 +7869,12 @@
       } else {
         boton(gg, 'ensayo', 100, 710, 440, 70, 'CANALES', T.AZUL, () => ir('ensayo'), { tam: 32 });
       }
+      // la racha de días seguidos y la misión del día: las cuenta y las paga el servidor, y sus números vienen en la ficha
+      const mi = perfil.mis;
+      if (enLinea && perfil.racha > 0 && mi) T.texto(gg, 'Racha de ' + perfil.racha + (perfil.racha === 1 ? ' día' : ' días') + ' · '
+        + (mi.hechos < mi.de ? 'Misión: ' + mi.hechos + '/' + mi.de + ' duelos, +' + mi.premio + ' zk' : 'Misión de hoy cumplida'), 320, 813, 17, ui(T.PAPEL, { w: 5 }));
       // avisos: el regalo del día y los «no puedes»
-      const av = A.aviso && A.t - A.aviso.t < 150 ? A.aviso.txt : A.bono !== undefined && A.t - A.bono < 240 ? '+100 zkcoins de hoy' : null;
+      const av = A.aviso && A.t - A.aviso.t < 150 ? A.aviso.txt : A.bono !== undefined && A.t - A.bono < 240 ? '+' + (A.bonoZk > 0 ? A.bonoZk : 100) + ' zkcoins de hoy' : null;
       if (av) {
         const an = T.ancho(gg, av, 24, T.F_UI, 900) + 48;
         T.rr(gg, 320 - an / 2 + 4, 24, an, 50, 16); T.pinta(gg, T.TINTA, 0);
