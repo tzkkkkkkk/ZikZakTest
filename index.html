@@ -45,7 +45,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.11';
+  ZZ.VERSION = '1.12';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.6';
@@ -6385,8 +6385,20 @@
       'COMPRAR': 'BUY',
       'AHORA NO': 'NOT NOW',
       '¡Ya tienes casa!': 'Home bought!',
-      'Esta es tu casa': 'This is yours',
-      'Esta casa ya tiene dueño': 'This house is taken',
+      'Solo entran sus amigos': 'Friends only',
+      'Casa de un amigo': 'A friend’s home',
+      'Llamando a la puerta…': 'Knocking…',
+      'Ahora no se puede entrar': 'Can’t come in right now',
+      'Tus amigos juegan aquí contra tu último duelo': 'Friends play your last duel here',
+      'Juega contra la casa y tu duelo se queda aquí': 'Play the house: your duel stays here',
+      'Aún no ha dejado ningún duelo': 'No duel left here yet',
+      'INVITAR A UN AMIGO': 'INVITE A FRIEND',
+      'JUGAR SU DUELO': 'PLAY DUEL',
+      'Enlace copiado: mándaselo': 'Link copied: send it',
+      'No se pudo copiar el enlace': 'Could not copy the link',
+      '¡Ya sois amigos! Su casa está en la plaza': 'Friends now! Their home is in the plaza',
+      'Ese enlace es el de tu casa': 'That link is your own',
+      'Ese enlace de amistad ya no vale': 'That friend link is no good',
       'Ya tienes una casa': 'You have a house',
       'Ese solar ya tiene dueño': 'That plot is taken',
       'ESTUDIOS': 'STUDIOS',
@@ -7345,7 +7357,7 @@
   function cierraPendiente() {
     const p = guarda.lee('cierre', null);
     if (!p) return Promise.resolve(null);
-    return srv.llama({ accion: 'acaba', partida: p.partida, grabs: p.grabs }).then(f => {
+    return srv.llama({ accion: 'acaba', partida: p.partida, grabs: p.grabs, pinta: perfil.pinta }).then(f => {
       const q = guarda.lee('cierre', null);
       // ha contestado: está cerrado, o ya no se puede cerrar (caducó, o lo estaba)
       if (f.error !== 'red' && q && q.partida === p.partida) guarda.pon('cierre', null);
@@ -7354,7 +7366,20 @@
     });
   }
   // Al volver al título: se cierra lo pendiente y se pide la ficha (saldo, cuota y regalo del día).
-  function sincroniza() { cierraPendiente().then(() => srv.llama({ accion: 'perfil' })).then(ponFicha); }
+  function sincroniza() { cierraPendiente().then(() => srv.llama({ accion: 'perfil' })).then(ponFicha).then(haceAmigo); }
+  // Un enlace de amistad (#amigo-<llave de la casa de quien invita>) se guarda al abrirlo y se gasta en cuanto conteste el servidor.
+  { const m = /^#amigo-([0-9a-f]{16})$/.exec(location.hash); if (m) { guarda.pon('amigo', m[1]); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* nada */ } } }
+  function haceAmigo() {
+    const llave = guarda.lee('amigo', null);
+    if (!llave || !enLinea) return;
+    srv.llama({ accion: 'amigo', llave }).then(c => {
+      if (c.error === 'red') return;      // se intenta otra vez al volver al título
+      guarda.pon('amigo', null);
+      const bien = Array.isArray(c.vendidos);
+      if (bien) A.ciudad = c;
+      A.aviso = { txt: bien ? '¡Ya sois amigos! Su casa está en la plaza' : c.error === 'tuya' ? 'Ese enlace es el de tu casa' : 'Ese enlace de amistad ya no vale', t: A.t };
+    });
+  }
   const guardaPerfil = () => guarda.pon('perfil', perfil);
   son.pon(perfil.mudo);
   // lo que los demás ven de mí en la sala: un nombre de la casa (sin datos personales) y mi pinta
@@ -7413,7 +7438,7 @@
 
   function ir(est) {
     A.est = est; A.te = 0; A.pulsado = null;
-    if (est === 'titulo' || est === 'sala' || est === 'vestuario' || est === 'ensayo') red.calle(false);      // de la calle de la plaza se sale; un duelo en directo empezado en ella sigue por ella
+    if (est === 'titulo' || est === 'sala' || est === 'vestuario' || est === 'ensayo' || est === 'casa') red.calle(false);      // de la calle de la plaza se sale; un duelo en directo empezado en ella sigue por ella
     if (EST[est].entra) EST[est].entra();
   }
 
@@ -8489,6 +8514,7 @@
       T.rr(gg, x - 100, 212, 200, 34, 10); T.pinta(gg, T.PAPEL, 5);      // la placa, por encima de quien esté en la puerta
       const txt = ZZ.tr(v.mio ? 'TU CASA' : v.nombre);
       T.texto(gg, txt, x, 230, Math.min(19, 19 * 180 / T.ancho(gg, txt, 19, T.F_UI, 900)), ui(T.TINTA));
+      if (v.amigo) { gg.beginPath(); gg.moveTo(x, 116); gg.lineTo(x, 70); T.linea(gg, 7); T.poli(gg, [[x, 66], [x + 42, 79], [x, 92]]); T.pinta(gg, T.ROJO, 5); }      // el banderín: es de un amigo y se puede entrar
       return;
     }
     for (let d = -100; d <= 100; d += 50) { T.rr(gg, x + d - 7, 292, 14, 64, 5); T.pinta(gg, T.PAPEL, 5); }
@@ -8503,7 +8529,8 @@
   function llegaSolar(k) {
     const c = A.ciudad, v = vendido(k), di = txt => { A.aviso = { txt, t: A.t }; son.fallo(); };
     if (!enLinea || !c) di('Sin conexión: la tienda está cerrada');
-    else if (v) A.aviso = { txt: v.mio ? 'Esta es tu casa' : 'Esta casa ya tiene dueño', t: A.t };
+    else if (v && (v.mio || v.amigo)) { publica(menuRed); A.casa = { k, v, d: null }; ir('casa'); }      // en una casa entran su dueño y sus amigos
+    else if (v) A.aviso = { txt: 'Solo entran sus amigos', t: A.t };
     else if (c.vendidos.some(s => s.mio)) di('Ya tienes una casa');
     else if (perfil.zk < c.precio) di('Te faltan ' + (c.precio - perfil.zk) + ' zkcoins');
     else A.plaza.compra = k;      // sale el cartel de comprar
@@ -8644,6 +8671,45 @@
         zona(id, L.px + cx - 36, L.py + cy - 36, 72, 72, () => gestoPlaza(i));
       });
       boton(gg, 'volver', 482, 758, 146, 58, 'VOLVER', T.TINTA, () => { A.aviso = null; ir('titulo'); }, { tam: 22 });
+    },
+    fuera(gg, L) { miPlaca(gg, L, false); },
+  };
+
+  // --- dentro de una casa: la mía o la de un amigo (paso C). Dentro se juega contra el último duelo de su dueño, que guarda el servidor.
+  EST.casa = {
+    entra() {
+      A.color = T.VIOLETA; A.aviso = null;
+      const h = A.casa;
+      srv.llama({ accion: 'visita', solar: h.k }).then(d => { if (A.casa === h) h.d = d; });
+    },
+    pinta(gg) {
+      const h = A.casa, d = h.d, mio = h.v.mio;
+      // el duelo que hay dentro vale si es de estas mismas reglas y de canales que este móvil tiene
+      const r = d && d.reto && d.reto.version === ZZ.NUCLEO && Array.isArray(d.reto.rondas) && d.reto.rondas.length
+        && d.reto.rondas.every(x => x && ZZ.canales[x.id] && Array.isArray(x.grab)) ? d.reto : null;
+      T.texto(gg, mio ? 'TU CASA' : h.v.nombre, 320, 44, 34, ui(T.AMARILLO));
+      if (!mio) T.texto(gg, 'Casa de un amigo', 320, 78, 18, ui(T.PAPEL, { w: 5 }));
+      // la habitación: pared, ventana, suelo y alfombra
+      T.rr(gg, 30, 100, 580, 420, 18); T.pinta(gg, T.PAPEL, 6);
+      T.rr(gg, 392, 156, 156, 132, 12); T.pinta(gg, T.AZUL, 6);
+      gg.beginPath(); gg.moveTo(470, 156); gg.lineTo(470, 288); gg.moveTo(392, 222); gg.lineTo(548, 222); T.linea(gg, 6);
+      T.rr(gg, 30, 496, 580, 150, 18); T.pinta(gg, '#2B2536', 6);
+      T.elip(gg, 320, 584, 200, 40); T.pinta(gg, T.ROJO, 6);
+      if (mio || r) P.entero(gg, 220, 596, 1.5, mio ? miPinta() : P.PINTAS[(r.pinta | 0) % P.PINTAS.length], 'contento', A.t, 'saludo');
+      const di = txt => T.texto(gg, txt, 320, 676, 19, ui(T.PAPEL, { w: 5 }));
+      if (A.aviso && A.t - A.aviso.t < 150) T.texto(gg, A.aviso.txt, 320, 676, 21, ui(T.AMARILLO));
+      else if (!d) di('Llamando a la puerta…');
+      else if (d.error) di('Ahora no se puede entrar');
+      else if (mio) di(r ? 'Tus amigos juegan aquí contra tu último duelo' : 'Juega contra la casa y tu duelo se queda aquí');
+      else if (!r) di('Aún no ha dejado ningún duelo');
+      if (mio && A.ciudad && A.ciudad.llave) boton(gg, 'csInv', 60, 698, 400, 58, 'INVITAR A UN AMIGO', T.MENTA, () => {
+        const fin = ok => { A.aviso = { txt: ok ? 'Enlace copiado: mándaselo' : 'No se pudo copiar el enlace', t: A.t }; };
+        try { navigator.clipboard.writeText(location.origin + location.pathname + '#amigo-' + A.ciudad.llave).then(() => fin(true), () => fin(false)); } catch (e) { fin(false); }
+      }, { tam: 24 });
+      if (!mio && r) boton(gg, 'csJugar', 60, 698, 400, 58, 'JUGAR SU DUELO', T.ROJO, () => {
+        A.duelo = creaRetado({ alias: h.v.nombre, pinta: r.pinta | 0, semilla: r.semilla, rondas: r.rondas }); ir('buscando');
+      }, { tam: 28 });
+      boton(gg, 'volver', 482, 758, 146, 58, 'VOLVER', T.TINTA, () => ir('plaza'), { tam: 22 });
     },
     fuera(gg, L) { miPlaca(gg, L, false); },
   };
