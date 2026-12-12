@@ -45,7 +45,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.12';
+  ZZ.VERSION = '1.13';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.6';
@@ -8675,6 +8675,40 @@
     fuera(gg, L) { miPlaca(gg, L, false); },
   };
 
+  // Los muebles de la casa (paso D). Se cobran como la ropa (acción «compra») y el servidor los guarda con ella; x, y es donde va su precio.
+  // shortcut: uno de cada y con sitio fijo; para colocarlos a mano habrá que guardar la habitación aparte de la ropa.
+  const MUEBLES = [
+    { id: 'cuadro', x: 36, y: 208, pinta(gg) {
+      T.rr(gg, 40, 118, 112, 84, 8); T.pinta(gg, T.AMARILLO, 6);
+      gg.save(); T.rr(gg, 52, 130, 88, 60, 4); T.pinta(gg, T.AZUL, 0); gg.clip();
+      T.circ(gg, 120, 150, 10); T.pinta(gg, T.AMARILLO, 4);
+      T.poli(gg, [[46, 198], [78, 160], [100, 180], [118, 166], [146, 198]]); T.pinta(gg, T.MENTA, 4);
+      gg.restore(); T.rr(gg, 52, 130, 88, 60, 4); T.linea(gg, 5);
+    } },
+    { id: 'lampara', x: 506, y: 352, pinta(gg) {
+      T.elip(gg, 580, 530, 24, 8); T.pinta(gg, T.TINTA, 0);
+      gg.beginPath(); gg.moveTo(580, 528); gg.lineTo(580, 340); T.linea(gg, 8);
+      T.poli(gg, [[554, 344], [606, 344], [596, 290], [564, 290]]); T.pinta(gg, T.AMARILLO, 6);
+    } },
+    { id: 'sofa', x: 407, y: 448, pinta(gg) {
+      for (const x of [388, 516]) { T.rr(gg, x, 512, 14, 16, 4); T.pinta(gg, T.TINTA, 0); }
+      T.rr(gg, 390, 404, 138, 90, 20); T.pinta(gg, T.VIOLETA, 6);
+      T.rr(gg, 384, 456, 150, 54, 14); T.pinta(gg, T.mezcla(T.VIOLETA, T.PAPEL, 0.3), 6);
+      for (const x of [372, 510]) { T.rr(gg, x, 436, 36, 80, 14); T.pinta(gg, T.VIOLETA, 6); }
+    } },
+    { id: 'planta', x: 30, y: 560, pinta(gg) {
+      for (const [x, y, rot] of [[64, 522, -0.5], [104, 522, 0.5], [84, 508, 0]]) { T.elip(gg, x, y, 15, 42, rot); T.pinta(gg, T.MENTA, 5); }
+      T.poli(gg, [[54, 552], [114, 552], [104, 612], [64, 612]]); T.pinta(gg, T.mezcla(T.ROJO, T.AMARILLO, 0.5), 6);
+    } },
+  ];
+  function compraMueble(id, precio) {
+    const di = txt => { A.aviso = { txt, t: A.t }; son.fallo(); };
+    if (!enLinea) di('Sin conexión: la tienda está cerrada');
+    else if (perfil.zk < precio) di('Te faltan ' + (precio - perfil.zk) + ' zkcoins');
+    // cobra el servidor: el mueble sale cuando contesta, porque vuelve en la ficha con la ropa
+    else srv.llama({ accion: 'compra', prenda: id, precio }).then(f => { if (ponFicha(f)) son.gana(); else di('Ahora no se puede comprar'); });
+  }
+
   // --- dentro de una casa: la mía o la de un amigo (paso C). Dentro se juega contra el último duelo de su dueño, que guarda el servidor.
   EST.casa = {
     entra() {
@@ -8695,7 +8729,14 @@
       gg.beginPath(); gg.moveTo(470, 156); gg.lineTo(470, 288); gg.moveTo(392, 222); gg.lineTo(548, 222); T.linea(gg, 6);
       T.rr(gg, 30, 496, 580, 150, 18); T.pinta(gg, '#2B2536', 6);
       T.elip(gg, 320, 584, 200, 40); T.pinta(gg, T.ROJO, 6);
+      // los muebles del dueño; en mi casa, además, en fantasma y con su precio, los que aún no tengo (el precio lo dice el servidor)
+      const mios = mio ? perfil.ropa : d && Array.isArray(d.muebles) ? d.muebles : [], precios = mio && d && d.precios || {};
+      const falta = m => precios[m.id] > 0 && mios.indexOf(m.id) < 0;
+      for (const m of MUEBLES) if (mios.indexOf(m.id) >= 0 || falta(m)) { gg.save(); if (falta(m)) gg.globalAlpha = 0.3; m.pinta(gg); gg.restore(); }
       if (mio || r) P.entero(gg, 220, 596, 1.5, mio ? miPinta() : P.PINTAS[(r.pinta | 0) % P.PINTAS.length], 'contento', A.t, 'saludo');
+      MUEBLES.forEach((m, i) => {
+        if (falta(m)) boton(gg, 'csM' + i, m.x, m.y, 104, 44, precios[m.id] + ' zk', perfil.zk >= precios[m.id] ? T.ROJO : T.mezcla(T.PAPEL, T.TINTA, 0.45), () => compraMueble(m.id, precios[m.id]), { tam: 19 });
+      });
       const di = txt => T.texto(gg, txt, 320, 676, 19, ui(T.PAPEL, { w: 5 }));
       if (A.aviso && A.t - A.aviso.t < 150) T.texto(gg, A.aviso.txt, 320, 676, 21, ui(T.AMARILLO));
       else if (!d) di('Llamando a la puerta…');
