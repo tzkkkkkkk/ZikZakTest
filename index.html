@@ -45,7 +45,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.19';
+  ZZ.VERSION = '1.20';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.6';
@@ -6278,6 +6278,8 @@
       'LISTO': 'DONE',
       'Toca un mueble y luego dónde lo quieres': 'Tap a piece, then where it goes',
       'Casa guardada': 'House saved',
+      'Misión de grupo: te falta un amigo': 'Group mission: find a friend',
+      'Misión de grupo cumplida': 'Group mission done',
       'No se pudo guardar': 'Could not save',
 
       // --- canales (la lista) y ensayo --------------------------------------------------------
@@ -6627,6 +6629,9 @@
       [/^Racha de (\d+) días? · Misión: (\d+)\/(\d+) duelos, \+(\d+) zk$/, '$1-day streak · Mission: $2/$3 duels, +$4 zk'],
       [/^Racha de (\d+) días? · Misión de hoy cumplida$/, '$1-day streak · Today’s mission done'],
       [/^¡Misión cumplida! \+(\d+) zkcoins$/, 'Mission done! +$1 zkcoins'],
+      [/^Grupo: (\d+)\/(\d+) duelos entre amigos, \+(\d+) zk$/, 'Group: $1/$2 duels with friends, +$3 zk'],
+      [/^Grupo: juega un duelo y cobras \+(\d+) zk$/, 'Group: play a duel, get +$1 zk'],
+      [/^¡Misión de grupo! \+(\d+) zkcoins$/, 'Group mission! +$1 zkcoins'],
       // canales y ensayo
       [/^MEJOR MARCA: (\d+)$/, 'BEST: $1'],
       [/^NIVEL (\d) · MEJOR MARCA: (\d+)$/, 'LEVEL $1 · BEST: $2'],
@@ -7363,6 +7368,8 @@
     // la misión del día se acaba de cumplir: el título lo avisa al volver
     if (perfil.mis && f.mision && f.dia === perfil.zkDia && perfil.mis.hechos < perfil.mis.de && f.mision.hechos >= f.mision.de) A.misionOk = true;
     perfil.racha = f.racha; perfil.mis = f.mision;
+    // la misión de grupo solo viene al pedir la ficha y al cerrar un duelo; «paga» dice que se acaba de cobrar
+    if (f.grupo) { perfil.gru = f.grupo; if (f.grupo.paga) A.grupoOk = true; }
     if (f.dia) perfil.zkDia = f.dia;
     perfil.zk = f.saldo; perfil.cuota = f.cuota; perfil.apN = f.apuestasHoy; perfil.srv = true;
     for (const id of f.ropa || []) if (perfil.ropa.indexOf(id) < 0) perfil.ropa.push(id);
@@ -7883,7 +7890,13 @@
       // la racha de días seguidos y la misión del día: las cuenta y las paga el servidor, y sus números vienen en la ficha
       const mi = perfil.mis;
       if (enLinea && perfil.racha > 0 && mi) T.texto(gg, 'Racha de ' + perfil.racha + (perfil.racha === 1 ? ' día' : ' días') + ' · '
-        + (mi.hechos < mi.de ? 'Misión: ' + mi.hechos + '/' + mi.de + ' duelos, +' + mi.premio + ' zk' : 'Misión de hoy cumplida'), 320, 813, 17, ui(T.PAPEL, { w: 5 }));
+        + (mi.hechos < mi.de ? 'Misión: ' + mi.hechos + '/' + mi.de + ' duelos, +' + mi.premio + ' zk' : 'Misión de hoy cumplida'), 320, perfil.gru ? 801 : 813, perfil.gru ? 16 : 17, ui(T.PAPEL, { w: 5 }));
+      // la misión de grupo: entre mis amigos y yo, tantos duelos hoy. También la cuenta y la paga el servidor
+      const gr = perfil.gru;
+      if (enLinea && gr) T.texto(gg, !gr.amigos ? 'Misión de grupo: te falta un amigo' : gr.cobrada ? 'Misión de grupo cumplida'
+        : gr.hechos < gr.de ? 'Grupo: ' + gr.hechos + '/' + gr.de + ' duelos entre amigos, +' + gr.premio + ' zk' : 'Grupo: juega un duelo y cobras +' + gr.premio + ' zk', 320, 821, 16, ui(T.PAPEL, { w: 5 }));
+      // el aviso de que se ha cobrado espera a que acabe el que haya
+      if (A.grupoOk && !(A.aviso && A.t - A.aviso.t < 150)) { A.grupoOk = false; A.aviso = { txt: '¡Misión de grupo! +' + gr.premio + ' zkcoins', t: A.t }; }
       // avisos: el regalo del día y los «no puedes»
       const av = A.aviso && A.t - A.aviso.t < 150 ? A.aviso.txt : A.bono !== undefined && A.t - A.bono < 240 ? '+' + (A.bonoZk > 0 ? A.bonoZk : 100) + ' zkcoins de hoy' : null;
       if (av) {
