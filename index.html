@@ -45,7 +45,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.32';
+  ZZ.VERSION = '1.33';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.7';
@@ -8378,7 +8378,10 @@
         f.flash = A.t; son.golpe();
         const lienzo = document.createElement('canvas'); lienzo.width = 840; lienzo.height = 1040;
         const g2 = lienzo.getContext('2d'); g2.scale(2, 2); dibujaFoto(g2, 420, 520, f, A.t);
-        lienzo.toBlob(b => { if (b) manda(ZZ.tr('¡Mira mi foto en ZikZak!'), new File([b], 'zikzak.png', { type: 'image/png' })); }, 'image/png');
+        // la imagen se hace en el mismo toque (toDataURL, sin esperar): Safari solo deja abrir la hoja de compartir justo al tocar
+        const bin = atob(lienzo.toDataURL('image/png').split(',')[1]), u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        manda(ZZ.tr('¡Mira mi foto en ZikZak!'), new File([u8], 'zikzak.png', { type: 'image/png' }));
       }, { tam: 30 });
       boton(gg, 'volver', 430, 768, 180, 64, 'VOLVER', T.TINTA, () => ir(A.vuelve || 'plaza'), { tam: 24 });
     },
