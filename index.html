@@ -45,7 +45,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.22';
+  ZZ.VERSION = '1.23';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.6';
@@ -6405,6 +6405,7 @@
       'Juega contra la casa y tu duelo se queda aquí': 'Play the house: your duel stays here',
       'Aún no ha dejado ningún duelo': 'No duel left here yet',
       'INVITAR A UN AMIGO': 'INVITE A FRIEND',
+      'INVITAR': 'INVITE',
       'JUGAR SU DUELO': 'PLAY DUEL',
       'Enlace copiado: mándaselo': 'Link copied: send it',
       'RECOGIDO': 'TAKEN',
@@ -6417,8 +6418,8 @@
       'Juega conmigo a ZikZak: duelos de minijuegos de 10 segundos.': 'Play ZikZak with me: 10-second minigame duels.',
       'Toca para seguir': 'Tap to go on',
       'No se pudo copiar el enlace': 'Could not copy the link',
-      '¡Ya sois amigos! Su casa está en la plaza': 'Friends now! Their home is in the plaza',
-      'Ese enlace es el de tu casa': 'That link is your own',
+      '¡Ya sois amigos! Jugad la misión de grupo': 'Friends now! Play the group mission',
+      'Ese enlace es el tuyo': 'That link is yours',
       'Ese enlace de amistad ya no vale': 'That friend link is no good',
       'Ya tienes una casa': 'You have a house',
       'Ese solar ya tiene dueño': 'That plot is taken',
@@ -7394,6 +7395,7 @@
     if (f.grupo) { perfil.gru = f.grupo; if (f.grupo.paga) A.grupoOk = true; }
     // el premio por invitar solo viene al pedir la ficha: cómo van mis invitados y, en «paga», cuántos acaban de llegar a sus días
     if (f.invita) { perfil.inv = f.invita; if (f.invita.paga) A.invitaOk = f.invita.paga * f.invita.premio; }
+    if (f.llave) perfil.llave = f.llave;      // mi llave de invitar (1.23)
     if (f.dia) perfil.zkDia = f.dia;
     perfil.zk = f.saldo; perfil.cuota = f.cuota; perfil.apN = f.apuestasHoy; perfil.srv = true;
     for (const id of f.ropa || []) if (perfil.ropa.indexOf(id) < 0) perfil.ropa.push(id);
@@ -7415,7 +7417,7 @@
   }
   // Al volver al título: se cierra lo pendiente y se pide la ficha (saldo, cuota y regalo del día).
   function sincroniza() { cierraPendiente().then(() => srv.llama({ accion: 'perfil' })).then(ponFicha).then(haceAmigo); }
-  // Un enlace de amistad (#amigo-<llave de la casa de quien invita>) se guarda al abrirlo y se gasta en cuanto conteste el servidor.
+  // Un enlace de amistad (#amigo-<llave de quien invita, o la de su casa en los enlaces de antes>) se guarda al abrirlo y se gasta en cuanto conteste el servidor.
   { const m = /^#amigo-([0-9a-f]{16})$/.exec(location.hash); if (m) { guarda.pon('amigo', m[1]); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* nada */ } } }
   function haceAmigo() {
     const llave = guarda.lee('amigo', null);
@@ -7424,9 +7426,24 @@
       if (c.error === 'red') return;      // se intenta otra vez al volver al título
       guarda.pon('amigo', null);
       const bien = Array.isArray(c.vendidos);
-      if (bien) A.ciudad = c;
-      A.aviso = { txt: bien ? '¡Ya sois amigos! Su casa está en la plaza' : c.error === 'tuya' ? 'Ese enlace es el de tu casa' : 'Ese enlace de amistad ya no vale', t: A.t };
+      // con un amigo nuevo se pide la ficha otra vez: si no, el título sigue diciendo que te falta un amigo para la misión de grupo
+      if (bien) { A.ciudad = c; srv.llama({ accion: 'perfil' }).then(ponFicha); }
+      A.aviso = { txt: bien ? '¡Ya sois amigos! Jugad la misión de grupo' : c.error === 'tuya' ? 'Ese enlace es el tuyo' : 'Ese enlace de amistad ya no vale', t: A.t };
     });
+  }
+  // Invitar (1.23): el enlace lleva mi llave, la tenga o no casa; con un servidor de antes, la de mi casa.
+  const llaveMia = () => perfil.llave || (A.ciudad && A.ciudad.llave) || null;
+  function invita() {
+    const llave = llaveMia(), iv = perfil.inv;
+    if (!llave) return;
+    const fin = ok => { A.aviso = { txt: ok ? 'Enlace copiado: mándaselo' : 'No se pudo copiar el enlace', t: A.t }; };
+    // el mensaje dice a las claras que quien invita cobra: un premio que el invitado no conoce sería jugar sucio
+    const url = location.origin + location.pathname + '#amigo-' + llave;
+    const txt = ZZ.tr('Juega conmigo a ZikZak: duelos de minijuegos de 10 segundos.') + (iv && iv.de ? ' ' + ZZ.tr('Si juegas ' + iv.de + ' días, a mí me dan ' + iv.premio + ' zkcoins de prueba.') : '');
+    const copia = () => { try { navigator.clipboard.writeText(txt + ' ' + url).then(() => fin(true), () => fin(false)); } catch (e) { fin(false); } };
+    // en el móvil, la hoja de compartir: un toque y ya está en el chat. Si no la hay o falla, se copia; si se cierra sin elegir, nada
+    if (navigator.share) navigator.share({ title: 'ZikZak', text: txt, url }).catch(e => { if (!e || e.name !== 'AbortError') copia(); });
+    else copia();
   }
   const guardaPerfil = () => guarda.pon('perfil', perfil);
   son.pon(perfil.mudo);
@@ -7912,13 +7929,13 @@
       const yoPeer = red.miPeer(), meRetan = !!yoPeer && red.gente().some(o => o.est === 'reto' && o.a === yoPeer);
       boton(gg, 'amigo', 100, 612, 272, 76, meRetan ? '¡TE RETAN!' : 'CON UN AMIGO', meRetan ? T.AMARILLO : T.VIOLETA, () => ir(meRetan ? 'sala' : 'amigo'), { tam: 23, ctxt: meRetan ? T.TINTA : undefined });
       boton(gg, 'plaza', 384, 612, 156, 76, 'PLAZA', T.AZUL, () => ir('plaza'), { tam: 32 });
-      const hay = !!guarda.lee('ultimo', null);
-      if (hay) {
-        boton(gg, 'ensayo', 100, 710, 208, 70, 'CANALES', T.AZUL, () => ir('ensayo'), { tam: 28 });
-        boton(gg, 'contrati', 332, 710, 208, 70, 'CONTRA TI', T.MENTA, () => { A.duelo = creaDuelo('yo'); ir('buscando'); }, { tam: 24 });
-      } else {
-        boton(gg, 'ensayo', 100, 710, 440, 70, 'CANALES', T.AZUL, () => ir('ensayo'), { tam: 32 });
-      }
+      // abajo: los canales, el duelo contra ti (si ya has jugado alguno) e invitar (1.23: quien esté en línea y tenga su llave)
+      const hay = !!guarda.lee('ultimo', null), inv = enLinea && !!llaveMia();
+      const fila = [['ensayo', 'CANALES', T.AZUL, () => ir('ensayo')]];
+      if (hay) fila.push(['contrati', 'CONTRA TI', T.MENTA, () => { A.duelo = creaDuelo('yo'); ir('buscando'); }]);
+      if (inv) fila.push(['invita', 'INVITAR', T.ROJO, invita]);
+      const an = (440 - 12 * (fila.length - 1)) / fila.length;
+      fila.forEach((b, i) => boton(gg, b[0], 100 + i * (an + 12), 710, an, 70, b[1], b[2], b[3], { tam: fila.length === 3 ? (i === 1 ? 17 : 20) : fila.length === 2 ? (i === 1 && hay ? 24 : 28) : 32 }));
       // la racha de días seguidos y la misión del día: las cuenta y las paga el servidor, y sus números vienen en la ficha
       const mi = perfil.mis;
       if (enLinea && perfil.racha > 0 && mi) T.texto(gg, 'Racha de ' + perfil.racha + (perfil.racha === 1 ? ' día' : ' días') + ' · '
@@ -9022,16 +9039,7 @@
           : 'Cada amigo que juegue ' + iv.de + ' días te da +' + iv.premio + ' zk', 320, 686, 17, ui(T.AMARILLO, { w: 5 }));
       }
       else if (!r) di('Aún no ha dejado ningún duelo');
-      if (mio && !h.edita && A.ciudad && A.ciudad.llave) boton(gg, 'csInv', 60, 698, 400, 58, 'INVITAR A UN AMIGO', T.MENTA, () => {
-        const fin = ok => { A.aviso = { txt: ok ? 'Enlace copiado: mándaselo' : 'No se pudo copiar el enlace', t: A.t }; };
-        // el mensaje dice a las claras que quien invita cobra: un premio que el invitado no conoce sería jugar sucio
-        const url = location.origin + location.pathname + '#amigo-' + A.ciudad.llave;
-        const txt = ZZ.tr('Juega conmigo a ZikZak: duelos de minijuegos de 10 segundos.') + (iv ? ' ' + ZZ.tr('Si juegas ' + iv.de + ' días, a mí me dan ' + iv.premio + ' zkcoins de prueba.') : '');
-        const copia = () => { try { navigator.clipboard.writeText(txt + ' ' + url).then(() => fin(true), () => fin(false)); } catch (e) { fin(false); } };
-        // en el móvil, la hoja de compartir: un toque y ya está en el chat. Si no la hay o falla, se copia; si se cierra sin elegir, nada
-        if (navigator.share) navigator.share({ title: 'ZikZak', text: txt, url }).catch(e => { if (!e || e.name !== 'AbortError') copia(); });
-        else copia();
-      }, { tam: 24 });
+      if (mio && !h.edita && llaveMia()) boton(gg, 'csInv', 60, 698, 400, 58, 'INVITAR A UN AMIGO', T.MENTA, invita, { tam: 24 });
       if (hu && !h.edita) boton(gg, 'csHucha', 472, 698, 156, 58, hu.hoy ? 'RECOGIDO' : '+' + hu.zk + ' zk', hu.hoy ? T.mezcla(T.PAPEL, T.TINTA, 0.45) : T.AMARILLO,
         () => { if (hu.hoy) { A.aviso = { txt: 'Tu casa da más mañana', t: A.t }; son.fallo(); } else recoge('casa', v => { hu.hoy = v; }); }, { tam: hu.hoy ? 19 : 24, ctxt: T.TINTA });
       if (!mio && r) boton(gg, 'csJugar', 60, 698, 400, 58, 'JUGAR SU DUELO', T.ROJO, () => {
