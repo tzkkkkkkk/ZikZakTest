@@ -45,7 +45,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.20';
+  ZZ.VERSION = '1.22';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.6';
@@ -6407,6 +6407,15 @@
       'INVITAR A UN AMIGO': 'INVITE A FRIEND',
       'JUGAR SU DUELO': 'PLAY DUEL',
       'Enlace copiado: mándaselo': 'Link copied: send it',
+      'RECOGIDO': 'TAKEN',
+      'Tu casa da más mañana': 'More zk here tomorrow',
+      'La fuente da otra moneda mañana': 'Another fountain coin tomorrow',
+      'Ahora no se puede recoger': 'Can’t collect right now',
+      'Hoy la fuente tiene una moneda para ti': 'The fountain has a coin for you today',
+      'TU RACHA': 'STREAK',
+      '1 DÍA': '1 DAY',
+      'Juega conmigo a ZikZak: duelos de minijuegos de 10 segundos.': 'Play ZikZak with me: 10-second minigame duels.',
+      'Toca para seguir': 'Tap to go on',
       'No se pudo copiar el enlace': 'Could not copy the link',
       '¡Ya sois amigos! Su casa está en la plaza': 'Friends now! Their home is in the plaza',
       'Ese enlace es el de tu casa': 'That link is your own',
@@ -6632,6 +6641,18 @@
       [/^Grupo: (\d+)\/(\d+) duelos entre amigos, \+(\d+) zk$/, 'Group: $1/$2 duels with friends, +$3 zk'],
       [/^Grupo: juega un duelo y cobras \+(\d+) zk$/, 'Group: play a duel, get +$1 zk'],
       [/^¡Misión de grupo! \+(\d+) zkcoins$/, 'Group mission! +$1 zkcoins'],
+      [/^(\d+) DÍAS$/, '$1 DAYS'],
+      [/^\+(\d+) zkcoins de bienvenida$/, '+$1 welcome zkcoins'],
+      [/^Mañana: \+(\d+) zk$/, 'Tomorrow: +$1 zk'],
+      [/^Regalo al tope: \+(\d+) cada día seguido$/, 'Top gift: +$1 every day in a row'],
+      [/^Si un día no entras, el regalo vuelve a (\d+)$/, 'Miss a day and the gift goes back to $1'],
+      [/^Si juegas (\d+) días, a mí me dan (\d+) zkcoins de prueba\.$/, 'If you play $1 days, I get $2 test zkcoins.'],
+      [/^Premio por invitar: \+(\d+) zkcoins$/, 'Invite reward: +$1 zkcoins'],
+      [/^Tus invitados: (.+) días, \+(\d+) zk cada uno$/, 'Your guests: $1 days, +$2 zk each'],
+      [/^Cada amigo que juegue (\d+) días te da \+(\d+) zk$/, 'Each friend who plays $1 days: +$2 zk'],
+      [/^Tu casa da \+(\d+) zk al día y no se acumulan · más muebles, más$/, 'Your home gives +$1 zk a day, no saving up · more furniture, more'],
+      [/^Tu casa te da \+(\d+) zkcoins$/, 'Your home gives you +$1 zkcoins'],
+      [/^La fuente te da \+(\d+) zkcoins$/, 'The fountain gives you +$1 zkcoins'],
       // canales y ensayo
       [/^MEJOR MARCA: (\d+)$/, 'BEST: $1'],
       [/^NIVEL (\d) · MEJOR MARCA: (\d+)$/, 'LEVEL $1 · BEST: $2'],
@@ -7364,12 +7385,15 @@
   // Lo que contesta el servidor sobre el jugador. Devuelve si era una ficha.
   function ponFicha(f) {
     if (!f || typeof f.saldo !== 'number') { if (f && f.error === 'red') enLinea = false; return false; }
-    if (perfil.srv && f.dia && perfil.zkDia && f.dia !== perfil.zkDia) { A.bono = A.t; A.bonoZk = f.saldo - perfil.zk; }      // día nuevo en el servidor: ha caído el regalo
+    // primera vez del día en el servidor: ha caído el regalo y el título enseña la racha. «nuevo»: es su primer día, y lo que trae es la bienvenida
+    if (f.dia && f.dia !== perfil.zkDia && Array.isArray(f.regalos) && f.regalos.length) A.racha = { n: Math.max(1, f.racha | 0), regalos: f.regalos, nuevo: perfil.zkDia ? 0 : f.saldo };
     // la misión del día se acaba de cumplir: el título lo avisa al volver
     if (perfil.mis && f.mision && f.dia === perfil.zkDia && perfil.mis.hechos < perfil.mis.de && f.mision.hechos >= f.mision.de) A.misionOk = true;
     perfil.racha = f.racha; perfil.mis = f.mision;
     // la misión de grupo solo viene al pedir la ficha y al cerrar un duelo; «paga» dice que se acaba de cobrar
     if (f.grupo) { perfil.gru = f.grupo; if (f.grupo.paga) A.grupoOk = true; }
+    // el premio por invitar solo viene al pedir la ficha: cómo van mis invitados y, en «paga», cuántos acaban de llegar a sus días
+    if (f.invita) { perfil.inv = f.invita; if (f.invita.paga) A.invitaOk = f.invita.paga * f.invita.premio; }
     if (f.dia) perfil.zkDia = f.dia;
     perfil.zk = f.saldo; perfil.cuota = f.cuota; perfil.apN = f.apuestasHoy; perfil.srv = true;
     for (const id of f.ropa || []) if (perfil.ropa.indexOf(id) < 0) perfil.ropa.push(id);
@@ -7857,8 +7881,16 @@
       if (A.misionOk) { A.misionOk = false; A.aviso = { txt: '¡Misión cumplida! +' + perfil.mis.premio + ' zkcoins', t: A.t }; }
       sincroniza(); publica({ est: 'menu', a: null, d: null, i: 0, f: 'espera', p: 0, r: [], m: [0, 0] });
     },
+    tic() {      // la racha del día: a los dos tercios de segundo se enciende la bombilla de hoy, y se va sola
+      const r = A.racha;
+      if (r && r.t === undefined) r.t = A.t;
+      const t = r ? A.t - r.t : -1;
+      if (t === 40) { son.gana(); confetiPantalla(rachaX(r, Math.min(r.n, r.regalos.length) - 1), 560, 40); }
+      if (t > 420) A.racha = null;
+    },
     pinta(gg) {
       fondoPantalla(gg, T.VIOLETA, 320, 250);
+      if (A.racha) { pintaRacha(gg); return; }      // mientras se ve, el título espera detrás
       logo(gg, 316, 204, 0.74, A.t);
       P.busto(gg, 606, 396 + Math.sin(A.t * 0.05) * 4, 0.84, P.AJUSTE, 'contento', A.t, { ladeo: -0.3 });
       for (const nn of [3, 5]) {
@@ -7897,8 +7929,9 @@
         : gr.hechos < gr.de ? 'Grupo: ' + gr.hechos + '/' + gr.de + ' duelos entre amigos, +' + gr.premio + ' zk' : 'Grupo: juega un duelo y cobras +' + gr.premio + ' zk', 320, 821, 16, ui(T.PAPEL, { w: 5 }));
       // el aviso de que se ha cobrado espera a que acabe el que haya
       if (A.grupoOk && !(A.aviso && A.t - A.aviso.t < 150)) { A.grupoOk = false; A.aviso = { txt: '¡Misión de grupo! +' + gr.premio + ' zkcoins', t: A.t }; }
-      // avisos: el regalo del día y los «no puedes»
-      const av = A.aviso && A.t - A.aviso.t < 150 ? A.aviso.txt : A.bono !== undefined && A.t - A.bono < 240 ? '+' + (A.bonoZk > 0 ? A.bonoZk : 100) + ' zkcoins de hoy' : null;
+      if (A.invitaOk && !(A.aviso && A.t - A.aviso.t < 150)) { A.aviso = { txt: 'Premio por invitar: +' + A.invitaOk + ' zkcoins', t: A.t }; A.invitaOk = 0; son.gana(); }
+      // avisos: las misiones, el premio por invitar y los «no puedes»
+      const av = A.aviso && A.t - A.aviso.t < 150 ? A.aviso.txt : null;
       if (av) {
         const an = T.ancho(gg, av, 24, T.F_UI, 900) + 48;
         T.rr(gg, 320 - an / 2 + 4, 24, an, 50, 16); T.pinta(gg, T.TINTA, 0);
@@ -7917,6 +7950,28 @@
       miPlaca(gg, L, true);
     },
   };
+
+  // La racha al entrar por primera vez en el día (1.21): una bombilla por escalón del regalo diario, encendidas hasta el de hoy.
+  // Los escalones vienen en la ficha (el móvil no sabe cuánto es el regalo). Se quita sola o tocando.
+  const rachaX = (r, i) => 320 + (i - (r.regalos.length - 1) / 2) * 92;
+  function pintaRacha(gg) {
+    const r = A.racha, L = A.L, es = r.regalos, k = Math.min(r.n, es.length);
+    const t = r.t === undefined ? 0 : A.t - r.t, bote = 1 + Math.max(0, 1 - Math.abs(t - 46) / 12) * 0.4;      // la de hoy da un bote al encenderse
+    T.texto(gg, 'TU RACHA', 320, 96, 34, ui(T.PAPEL));
+    T.texto(gg, r.n + (r.n === 1 ? ' DÍA' : ' DÍAS'), 320, 164, 70, ui(T.AMARILLO));
+    P.busto(gg, 320, 370 + Math.sin(A.t * 0.05) * 4, 1.05, P.AJUSTE, 'contento', A.t);
+    es.forEach((z, i) => {
+      const hoy = i === k - 1, on = i < k - 1 || (hoy && t >= 40), e = hoy ? bote : 1;
+      T.circ(gg, rachaX(r, i), 560, 38 * e); T.pinta(gg, on ? T.AMARILLO : T.mezcla(T.PAPEL, T.TINTA, 0.62), 6);
+      T.texto(gg, String(z), rachaX(r, i), 562, 22 * e, ui(T.TINTA));
+    });
+    if (t >= 40) T.texto(gg, r.nuevo ? '+' + r.nuevo + ' zkcoins de bienvenida' : '+' + es[k - 1] + ' zkcoins de hoy', 320, 650, 36, ui(T.PAPEL));
+    // la regla, dicha sin apremiar: lo que toca mañana y que un día sin entrar la devuelve al principio
+    if (t >= 80) T.texto(gg, k < es.length ? 'Mañana: +' + es[k] + ' zk' : 'Regalo al tope: +' + es[k - 1] + ' cada día seguido', 320, 704, 24, ui(T.AMARILLO, { w: 5 }));
+    if (t >= 80) T.texto(gg, 'Si un día no entras, el regalo vuelve a ' + es[0], 320, 742, 18, ui(T.PAPEL, { w: 5, peso: 700 }));
+    if (t >= 80) T.texto(gg, 'Toca para seguir', 320, 790, 18, ui(T.PAPEL, { w: 5, peso: 700 }));
+    zona('racha', L.px, L.py, PW, PH, () => { A.racha = null; });
+  }
 
   // --- ensayo ------------------------------------------------------------------------------------
   // --- vestuario: la pinta y la primera ropa, que se compra con zkcoins de prueba ---------------------
@@ -8604,6 +8659,16 @@
   }
   const vendido = k => (A.ciudad && A.ciudad.vendidos.find(s => s.solar === k)) || null;
   // shortcut: la ciudad se pide al entrar en la plaza y al comprar; lo que compre otro mientras tanto no sale hasta volver a entrar. Con gente, pedirla cada cierto tiempo.
+  // Lo que dan cada día mi casa (la hucha) y la fuente de la plaza (1.21): lo dice y lo paga el servidor, una vez al día cada una.
+  // «pon» apunta que ya está recogido en cuanto se toca, para que dos toques seguidos no pidan dos veces; si falla, lo deshace.
+  function recoge(que, pon) {
+    pon(true);
+    srv.llama({ accion: 'recoge', que }).then(f => {
+      if (ponFicha(f)) { A.aviso = { txt: (que === 'casa' ? 'Tu casa te da +' : 'La fuente te da +') + f.recoge + ' zkcoins', t: A.t }; son.gana(); }
+      else if (f && f.error === 'hoy') A.aviso = { txt: que === 'casa' ? 'Tu casa da más mañana' : 'La fuente da otra moneda mañana', t: A.t };
+      else { pon(false); A.aviso = { txt: 'Ahora no se puede recoger', t: A.t }; son.fallo(); }
+    });
+  }
   function pideCiudad() { srv.llama({ accion: 'ciudad' }).then(c => { if (c && Array.isArray(c.vendidos)) A.ciudad = c; }); }
   function solarPlaza(gg, e) {
     const x = 0, k = e.k, up = e.alta, v = vendido(k);
@@ -8754,8 +8819,16 @@
         zonaCalle('pzSo' + e.k, e.x - 125 * e.s, e.y - e.al * e.s, 250 * e.s, (e.al + 7) * e.s, () => aPuerta(e, () => llegaSolar(e.k)));
       }
       // cosas que tocar: la fuente salpica, las farolas se encienden y se apagan, y al balón se le da una patada pisándolo
-      pon(FUENTE, () => fuentePlaza(gg));
-      zonaCalle('pzFu', FUENTE.x - 112, FUENTE.y - 180, 224, 190, () => aPuerta(FUENTE, () => { z.fu = A.t; gestoPlaza(3); }));
+      // la moneda del día está sobre la fuente hasta que se va a por ella: es para lo que sirve pasar por la plaza
+      const ciu = A.ciudad, moneda = enLinea && !!ciu && !!ciu.moneda;
+      pon(FUENTE, () => {
+        fuentePlaza(gg);
+        if (moneda) { const y = FUENTE.y - 212 + Math.sin(A.t * 0.1) * 8; T.circ(gg, FUENTE.x, y, 26); T.pinta(gg, T.AMARILLO, 6); T.texto(gg, 'zk', FUENTE.x, y + 2, 23, ui(T.TINTA)); }
+      }, 270);
+      zonaCalle('pzFu', FUENTE.x - 112, FUENTE.y - 180, 224, 190, () => aPuerta(FUENTE, () => {
+        z.fu = A.t; gestoPlaza(3);
+        if (moneda) recoge('fuente', v => { ciu.moneda = !v; }); else if (enLinea && ciu) A.aviso = { txt: 'La fuente da otra moneda mañana', t: A.t };
+      }));
       FAROLAS.forEach((q, i) => {
         pon(q, () => farolaPlaza(gg, q, z.luz[i]));
         zonaCalle('pzFa' + i, q.x - 30, q.y - 152, 60, 162, () => { z.va = { entra() { z.luz[i] = !z.luz[i]; son.boton(); } }; z.dx = q.x - 34; z.dy = q.y + 8; publicaSitio(); });
@@ -8793,7 +8866,8 @@
         T.texto(gg, A.aviso.txt, 320, 34, 24, ui(T.AMARILLO));
       } else {
         T.texto(gg, sl.reto ? 'Esperando su respuesta…' : 'Toca donde quieras ir: el suelo, una puerta o a alguien', 320, 22, 19, ui(T.PAPEL, { peso: 700 }));
-        if (!z.gente.length && red.estado !== 'no') T.texto(gg, red.enCalle() ? 'Aquí sale quien está en la plaza ahora mismo' : 'Aquí sale quien tiene la página abierta ahora mismo', 320, 46, 17, ui(T.AMARILLO, { peso: 700 }));
+        if (moneda) T.texto(gg, 'Hoy la fuente tiene una moneda para ti', 320, 46, 17, ui(T.AMARILLO, { peso: 700 }));
+        else if (!z.gente.length && red.estado !== 'no') T.texto(gg, red.enCalle() ? 'Aquí sale quien está en la plaza ahora mismo' : 'Aquí sale quien tiene la página abierta ahora mismo', 320, 46, 17, ui(T.AMARILLO, { peso: 700 }));
       }
       if (z.compra) {      // el cartel de comprar: mientras está, la calle no se toca
         T.rr(gg, 84, 300, 472, 196, 22); T.pinta(gg, T.PAPEL, 6);
@@ -8883,8 +8957,9 @@
     if (!enLinea) di('Sin conexión: la tienda está cerrada');
     else if (perfil.zk < precio) di('Te faltan ' + (precio - perfil.zk) + ' zkcoins');
     // cobra el servidor: el mueble sale cuando contesta, porque vuelve en la ficha con la ropa
-    else srv.llama({ accion: 'compra', prenda: id, precio }).then(f => { if (ponFicha(f)) son.gana(); else di('Ahora no se puede comprar'); });
+    else srv.llama({ accion: 'compra', prenda: id, precio }).then(f => { if (ponFicha(f)) { son.gana(); if (A.casa) pideCasa(A.casa); } else di('Ahora no se puede comprar'); });      // con un mueble más, la hucha da más
   }
+  const pideCasa = h => srv.llama({ accion: 'visita', solar: h.k }).then(d => { if (A.casa === h) { h.d = d; h.deco = decoDe(d && d.deco); } });
 
   // --- dentro de una casa: la mía o la de un amigo (paso C). Dentro se juega contra el último duelo de su dueño, que guarda el servidor.
   EST.casa = {
@@ -8892,7 +8967,7 @@
       A.color = T.VIOLETA; A.aviso = null;
       const h = A.casa;
       h.edita = false; h.sel = null;
-      srv.llama({ accion: 'visita', solar: h.k }).then(d => { if (A.casa === h) { h.d = d; h.deco = decoDe(d && d.deco); } });
+      pideCasa(h);
     },
     toca(p) {      // decorando: el mueble elegido va adonde se toca
       const h = A.casa, m = MUEBLES.find(q => q.id === h.sel), x = p.x - A.L.px, y = p.y - A.L.py;
@@ -8907,6 +8982,9 @@
         && d.reto.rondas.every(x => x && ZZ.canales[x.id] && Array.isArray(x.grab)) ? d.reto : null;
       T.texto(gg, mio ? 'TU CASA' : h.v.nombre, 320, 44, 34, ui(T.AMARILLO));
       if (!mio) T.texto(gg, 'Casa de un amigo', 320, 78, 18, ui(T.PAPEL, { w: 5 }));
+      // la hucha (1.21): lo que da la casa cada día a su dueño, más cuantos más muebles tenga. Lo dice y lo paga el servidor
+      const hu = mio && d && d.hucha ? d.hucha : null, iv = perfil.inv && Array.isArray(perfil.inv.van) ? perfil.inv : null;
+      if (hu) T.texto(gg, 'Tu casa da +' + hu.zk + ' zk al día y no se acumulan · más muebles, más', 320, 78, 18, ui(T.PAPEL, { w: 5 }));
       // la habitación: pared, ventana, suelo y alfombra
       T.rr(gg, 30, 100, 580, 420, 18); T.pinta(gg, DECO.pared[deco.pared], 6);
       T.rr(gg, 392, 156, 156, 132, 12); T.pinta(gg, T.AZUL, 6);
@@ -8937,12 +9015,25 @@
       else if (h.edita) di('Toca un mueble y luego dónde lo quieres');
       else if (!d) di('Llamando a la puerta…');
       else if (d.error) di('Ahora no se puede entrar');
-      else if (mio) di(r ? 'Tus amigos juegan aquí contra tu último duelo' : 'Juega contra la casa y tu duelo se queda aquí');
+      else if (mio) {
+        T.texto(gg, r ? 'Tus amigos juegan aquí contra tu último duelo' : 'Juega contra la casa y tu duelo se queda aquí', 320, iv ? 664 : 676, iv ? 17 : 19, ui(T.PAPEL, { w: 5 }));
+        // el premio por invitar: los días que lleva jugados cada invitado, de los que hacen falta
+        if (iv) T.texto(gg, iv.van.length ? 'Tus invitados: ' + iv.van.slice(0, 4).map(n => n + '/' + iv.de).join(' · ') + ' días, +' + iv.premio + ' zk cada uno'
+          : 'Cada amigo que juegue ' + iv.de + ' días te da +' + iv.premio + ' zk', 320, 686, 17, ui(T.AMARILLO, { w: 5 }));
+      }
       else if (!r) di('Aún no ha dejado ningún duelo');
       if (mio && !h.edita && A.ciudad && A.ciudad.llave) boton(gg, 'csInv', 60, 698, 400, 58, 'INVITAR A UN AMIGO', T.MENTA, () => {
         const fin = ok => { A.aviso = { txt: ok ? 'Enlace copiado: mándaselo' : 'No se pudo copiar el enlace', t: A.t }; };
-        try { navigator.clipboard.writeText(location.origin + location.pathname + '#amigo-' + A.ciudad.llave).then(() => fin(true), () => fin(false)); } catch (e) { fin(false); }
+        // el mensaje dice a las claras que quien invita cobra: un premio que el invitado no conoce sería jugar sucio
+        const url = location.origin + location.pathname + '#amigo-' + A.ciudad.llave;
+        const txt = ZZ.tr('Juega conmigo a ZikZak: duelos de minijuegos de 10 segundos.') + (iv ? ' ' + ZZ.tr('Si juegas ' + iv.de + ' días, a mí me dan ' + iv.premio + ' zkcoins de prueba.') : '');
+        const copia = () => { try { navigator.clipboard.writeText(txt + ' ' + url).then(() => fin(true), () => fin(false)); } catch (e) { fin(false); } };
+        // en el móvil, la hoja de compartir: un toque y ya está en el chat. Si no la hay o falla, se copia; si se cierra sin elegir, nada
+        if (navigator.share) navigator.share({ title: 'ZikZak', text: txt, url }).catch(e => { if (!e || e.name !== 'AbortError') copia(); });
+        else copia();
       }, { tam: 24 });
+      if (hu && !h.edita) boton(gg, 'csHucha', 472, 698, 156, 58, hu.hoy ? 'RECOGIDO' : '+' + hu.zk + ' zk', hu.hoy ? T.mezcla(T.PAPEL, T.TINTA, 0.45) : T.AMARILLO,
+        () => { if (hu.hoy) { A.aviso = { txt: 'Tu casa da más mañana', t: A.t }; son.fallo(); } else recoge('casa', v => { hu.hoy = v; }); }, { tam: hu.hoy ? 19 : 24, ctxt: T.TINTA });
       if (!mio && r) boton(gg, 'csJugar', 60, 698, 400, 58, 'JUGAR SU DUELO', T.ROJO, () => {
         A.duelo = creaRetado({ alias: h.v.nombre, pinta: r.pinta | 0, semilla: r.semilla, rondas: r.rondas }); ir('buscando');
       }, { tam: 28 });
