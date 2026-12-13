@@ -45,10 +45,10 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.30';
+  ZZ.VERSION = '1.31';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
-  ZZ.NUCLEO = '1.6';
+  ZZ.NUCLEO = '1.7';
   ZZ.HZ = 60;          // pasos de lógica por segundo
   ZZ.PASOS = 300;      // cinco segundos: lo que dura un canal si no dice otra cosa
   ZZ.PW = 640;         // tamaño lógico de la pantalla de la tele
@@ -1104,6 +1104,7 @@
     T.circ(g, -40, 40, 5); T.pinta(g, T.TINTA, 0);
     T.circ(g, -24, 40, 5); T.pinta(g, T.TINTA, 0);
     g.beginPath(); for (const x of [8, 20, 32, 44]) { g.moveTo(x, 36); g.lineTo(x, 44); } T.linea(g, 4);
+    if (EXTRA[a.gorro]) { g.save(); g.translate(0, -10); EXTRA[a.gorro](g); g.restore(); }      // los de la casa (1.31) llevan gorro encima de la tele
   }
 
   function cabeza(g, a, expr, t, mira) {
@@ -1295,7 +1296,9 @@
 <script>
 /* ZikZak · canal 1 · Cocina · ¡CORTA!
    Un chorizo pasa bajo el cuchillo. Se toca cuando una marca llega a la hoja.
-   Mide el ritmo: cada corte puntúa según lo cerca que cae de su marca. */
+   Mide el ritmo: cada corte puntúa según lo cerca que cae de su marca.
+   Desde la 1.31 (núcleo 1.7) los puntos bajan desde el primer píxel: antes, todo lo que caía a 8 o menos valía 100 y un buen
+   jugador sacaba más de 950, fuera del margen de las pruebas. «Perfecto» es ahora a 4 o menos. */
 (function () {
   'use strict';
   const ZZ = window.ZZ, T = ZZ.tinta;
@@ -1361,9 +1364,9 @@
       const trozo = c - e.ini;
       if (j >= 0 && mejor <= e.tol) {
         const m = e.marcas[j];
-        const q = mejor <= 8 ? 'perfecto' : mejor <= 19 ? 'bien' : 'justo';
+        const q = mejor <= 4 ? 'perfecto' : mejor <= 14 ? 'bien' : 'justo';
         m.hecha = true; m.err = c - m.m;
-        m.pts = q === 'perfecto' ? 100 : Math.round(100 - 70 * mejor / e.tol);
+        m.pts = Math.round(100 - 70 * mejor / e.tol);
         e.suma += m.pts; e.quedan--;
         e.ev.push({ t: 'corte', q, i: j, err: m.err, trozo });
       } else {
@@ -6355,6 +6358,7 @@
       'Mi duelo de antes me ha ganado': 'My past self beat me',
       'Empate conmigo mismo': 'Tied my past self',
       '¿Me superas?': 'Beat that?',
+      'LLEVA': 'WEARS', '¡LO QUIERO!': 'I WANT IT!',
       'PENALTIS': 'PENALTY',
       'Toca la portería donde quieras tirar': 'Tap the goal where you want to shoot',
       '¡GOL!': 'GOAL!',
@@ -7235,7 +7239,7 @@
   };
 
   // --- mi estado: siempre entero, nunca a trozos ---------------------------------------
-  const CLAVES = ['v', 'alias', 'pinta', 'est', 'a', 'd', 'i', 'f', 'p', 'm', 'r', 'n', 'g'];
+  const CLAVES = ['v', 'alias', 'pinta', 'est', 'a', 'd', 'i', 'f', 'p', 'm', 'r', 'n', 'g', 'k'];      // k: los retoques del personaje (1.31, con encargo del dueño)
   let ultimo = '';
   R.pon = function (patch) {
     Object.assign(R.yo, patch);
@@ -7263,7 +7267,7 @@
       est: ['menu', 'sala', 'reto', 'duelo'].indexOf(q.est) >= 0 ? q.est : 'menu',
       a: typeof q.a === 'string' ? q.a.slice(0, 64) : null,
       i: ent(q.i, 0, 5, 0), n: q.n === 5 ? 5 : 3, g: ent(q.g, 0, 4, 0), f: ['espera', 'listo', 'juego', 'hecho'].indexOf(q.f) >= 0 ? q.f : 'espera',
-      p: ent(q.p, 0, 1000, 0),
+      p: ent(q.p, 0, 1000, 0), k: ent(q.k, 0, ZZ.personaje.LOOKS, 0),
       m: Array.isArray(q.m) && q.m.length === 2 ? [ent(q.m[0], 0, 1e6, 0), ent(q.m[1], -1, 1, 0)] : [0, 0],
       r: Array.isArray(q.r) ? q.r.slice(0, 5).map(v => ent(v, 0, 1000, 0)) : [],
       d: null,
@@ -7582,7 +7586,7 @@
   // lo que los demás ven de mí en la sala: un nombre de la casa (sin datos personales) y mi pinta
   const red = ZZ.red;
   if (!perfil.alias) { perfil.alias = red.aliasNuevo(); guardaPerfil(); }
-  const publica = patch => red.pon(Object.assign({ v: 1, alias: perfil.alias, pinta: perfil.pinta, n: perfil.rondas, g: P.ROPA.findIndex(r => r.id === perfil.puesto) + 1 }, patch || {}));
+  const publica = patch => red.pon(Object.assign({ v: 1, alias: perfil.alias, pinta: perfil.pinta, n: perfil.rondas, g: P.ROPA.findIndex(r => r.id === perfil.puesto) + 1, k: perfil.look || 0 }, patch || {}));
   const aliasLimpio = t => String(t || '').toUpperCase().replace(/[^A-ZÁÉÍÓÚÜÑ0-9 ]/g, '').slice(0, 14) || 'ALGUIEN';
   // El recuadro de texto de los códigos de reto: el único trozo de la página que no es lienzo,
   // porque copiar y pegar solo funciona de verdad en un campo de texto.
@@ -7821,7 +7825,7 @@
   // En directo: cada uno en su móvil, con los mismos retos. `o` es lo que publica el otro.
   function creaVivo(def, o) {
     return { tipo: 'vivo', semilla: def.s, rondas: rondasDe(def), peer: o.peer, rv: o, visto: A.t, mSeq: o.m[0], misPts: [], i: 0, res: [], pts: [],
-      rival: { nombre: o.alias, etiqueta: 'EN DIRECTO', vivo: true, sub: 'Juega ahora mismo: desde su móvil', aspecto: P.conRopa(P.PINTAS[o.pinta], o.g ? P.ROPA[o.g - 1].id : null), color: T.ROJO } };
+      rival: { nombre: o.alias, etiqueta: 'EN DIRECTO', vivo: true, sub: 'Juega ahora mismo: desde su móvil', aspecto: P.conRopa(P.conLook(P.PINTAS[o.pinta], o.k), o.g ? P.ROPA[o.g - 1].id : null), color: T.ROJO } };
   }
   // A distancia: quien crea el reto juega solo y se lleva un código; quien lo pega juega contra esa partida.
   function creaReto() { const def = defVivo(); return { tipo: 'reto', semilla: def.s, rondas: rondasDe(def), rival: null, i: 0, res: [], pts: [] }; }
@@ -8188,6 +8192,7 @@
         const x = 36 + (i % 2) * 292, y = 440 + Math.floor(i / 2) * 132, mia = perfil.ropa.indexOf(r.id) >= 0, puesta = perfil.puesto === r.id;
         T.rr(gg, x + 5, y + 8, 276, 116, 20); T.pinta(gg, T.TINTA, 5);
         T.rr(gg, x, y, 276, 116, 20); T.pinta(gg, puesta ? T.AMARILLO : T.PAPEL, 5);
+        if (A.ropaVer === r.id) { T.rr(gg, x - 7, y - 7, 290, 130, 26); T.linea(gg, 7 + Math.sin(A.t * 0.2) * 2, T.AMARILLO); }      // la que vino a buscar desde la plaza
         const eg = 0.76 * (r.esc || 1);      // el gorro ancho se encoge para no salirse de su tarjeta
         gg.save(); gg.translate(x + 62, y + 140); gg.scale(eg, eg); P.gorroSuelto(gg, r.id); gg.restore();
         // el nombre se encoge si no cabe entre el gorro y el borde
@@ -8209,14 +8214,14 @@
       });
       if (A.aviso && A.t - A.aviso.t < 150) T.texto(gg, A.aviso.txt, 320, 420, 24, ui(T.AMARILLO));
       boton(gg, 'retocar', 40, 736, 270, 62, A.retoca ? 'GORROS' : 'RETOCAR', T.MENTA, () => { A.retoca = !A.retoca; A.aviso = null; }, { tam: 26 });
-      boton(gg, 'volver', 330, 736, 270, 62, 'VOLVER', T.TINTA, () => ir(A.vuelve || 'plaza'), { tam: 26 });
+      boton(gg, 'volver', 330, 736, 270, 62, 'VOLVER', T.TINTA, () => { A.ropaVer = null; ir(A.vuelve || 'plaza'); }, { tam: 26 });
     },
     fuera(gg, L) { miPlaca(gg, L); },
   };
   // Los retoques (1.29), gratis: cuatro filas de muestras. Se empieza desde lo que trae la pinta; «ORIGINAL» la deja como venía.
   function retoques(gg) {
     const l = P.lookDe(perfil.look) || P.lookDePinta(P.PINTAS[perfil.pinta % P.PINTAS.length]);
-    const pon = (k, v) => { const n = l.slice(); n[k] = v; perfil.look = P.lookN(n); guardaPerfil(); son.cara(); animo('yo', 1); };
+    const pon = (k, v) => { const n = l.slice(); n[k] = v; perfil.look = P.lookN(n); guardaPerfil(); son.cara(); animo('yo', 1); publica({}); };
     const FILAS = [['PIEL', P.PIELES], ['PEINADO', P.PELOS], ['PELO', P.C_PELO], ['ROPA', P.C_ROPA]];
     FILAS.forEach(([nombre, cosas], k) => {
       const y = 476 + k * 64;
@@ -8233,7 +8238,7 @@
         zona('rt' + k + i, A.L.px + x - 32, A.L.py + y - 32, 64, 64, () => pon(k, i));
       });
     });
-    if (perfil.look) boton(gg, 'original', 474, 330, 120, 52, 'ORIGINAL', T.PAPEL, () => { perfil.look = 0; guardaPerfil(); son.cara(); }, { tam: 18, ctxt: T.TINTA });
+    if (perfil.look) boton(gg, 'original', 474, 330, 120, 52, 'ORIGINAL', T.PAPEL, () => { perfil.look = 0; guardaPerfil(); son.cara(); publica({}); }, { tam: 18, ctxt: T.TINTA });
     if (!A.aviso) T.texto(gg, 'Gratis: cámbialo cuando quieras', 320, 424, 22, ui(T.AMARILLO));
   }
 
@@ -8826,7 +8831,7 @@
           T.rr(gg, 32, y + 9, 584, 112, 24); T.pinta(gg, T.TINTA, 6);
           T.rr(gg, 28, y, 584, 112, 24); T.pinta(gg, meReta ? T.AMARILLO : T.PAPEL, 6);
           gg.save(); T.circ(gg, 84, y + 56, 44); gg.fillStyle = T.AZUL; gg.fill(); gg.clip();
-          P.busto(gg, 84, y + 66, 0.62, P.PINTAS[o.pinta], meReta ? 'contento' : 'neutro', A.t + i * 31);
+          P.busto(gg, 84, y + 66, 0.62, P.conLook(P.PINTAS[o.pinta], o.k), meReta ? 'contento' : 'neutro', A.t + i * 31);
           gg.restore(); T.circ(gg, 84, y + 56, 44); T.linea(gg, 5);
           T.texto(gg, o.alias, 142, y + 40, 27, { al: 'left', color: T.TINTA, w: 0 });
           const est = meReta ? '¡Te reta!' : leReto ? 'Esperando su respuesta…' : ocupado ? 'Está en un duelo' : o.est === 'menu' ? 'En el menú' : 'En la sala';
@@ -8919,9 +8924,9 @@
   // El gesto lleva 50 de más si al jugador le sigue su mascota: la red (src/red.js) no deja pasar campos nuevos, y este número es de la plaza.
   const sitioMio = z => [Math.round(z.dx / PZ.k), Math.round(z.dy / PZ.k), z.g + (tengoBicho() ? 50 : 0), z.sq, PZ.fmt];
   const enPlaza = o => o.r.length === 5 && o.r[4] === PZ.fmt;
-  // shortcut: los retoques (1.29) viajan en «p», que en la plaza no se usa (en un duelo en directo son los puntos), porque red.js no se toca sin encargo; si se toca, un campo propio.
-  const publicaSitio = () => publica({ r: sitioMio(A.plaza), p: perfil.look || 0 });
-  const lookDeOtro = o => (enPlaza(o) && o.est !== 'duelo' ? o.p : 0);
+  // Los retoques (1.29) viajan en su propio campo, «k», desde la 1.31: publica() lo manda siempre.
+  const publicaSitio = () => publica({ r: sitioMio(A.plaza) });
+  const lookDeOtro = o => o.k;
   // Andar: recto si no hay nada en medio; si lo hay, hasta la esquina de edificio que menos rodeo da, y desde ella se vuelve a mirar.
   // shortcut: elige esquina a ojo (la más corta que ve), no el camino más corto; tras seis esquinas va recto. Si el pueblo crece o se enreda, un buscador de caminos.
   const libre = (ax, ay, bx, by) => libreDe([ax, ay], [bx, by]);
@@ -9239,7 +9244,7 @@
       const z = A.plaza = A.plaza || { x: 980, y: 600, dx: 980, dy: 600, g: 0, sq: 0, gT: -999,
         fu: -999, luz: FAROLAS.map(() => true), bal: { x: 1150, y: 1090, vx: 0, vy: 0, g: 0 },      // la fuente, las farolas y el balón
         // los de la casa: como Ajuste, con cabeza de tele, para que se vea que no son personas
-        casa: [['NIEVE', T.MENTA, 620, 760], ['BARRAS', T.AMARILLO, 1380, 780], ['MOSCA', T.AZUL, 1180, 1160]].map((c, i) => ({ nombre: c[0], a: Object.assign({}, P.AJUSTE, { chaqueta: c[1] }),
+        casa: [['NIEVE', T.MENTA, 620, 760, 'corona'], ['BARRAS', T.AMARILLO, 1380, 780, 'chistera'], ['MOSCA', T.AZUL, 1180, 1160, 'vikingo']].map((c, i) => ({ nombre: c[0], a: Object.assign({}, P.AJUSTE, { chaqueta: c[1], gorro: c[4] }),
           x: c[2], y: c[3], dx: c[2], dy: c[3], pausa: 90 * i, g: 0, gT: -999, hola: -9999 })) };
       z.otros = new Map(); z.gente = []; z.va = null;
       z.k = nueva ? 0.6 : 1;      // se llega desde arriba: primero se ve el pueblo y luego la cámara baja hasta mí
@@ -9248,7 +9253,7 @@
       sincroniza();      // es la casa del juego: aquí se cierra lo pendiente y se pide la ficha (el regalo del día, las misiones)
       red.inicia();
       red.calle(true, PZ.fmt);      // en la página pública, la plaza es una calle común: se ve a quien esté, conocido o no
-      publica({ est: 'sala', a: null, d: null, i: 0, f: 'espera', p: perfil.look || 0, m: [0, 0], r: sitioMio(z) });
+      publica({ est: 'sala', a: null, d: null, i: 0, f: 'espera', p: 0, m: [0, 0], r: sitioMio(z) });
     },
     tic() {
       ticRacha();
@@ -9385,6 +9390,7 @@
         zonaCalle('pzCa' + i, c.x - 48, c.y - 150, 96, 164, () => {      // tocarlo: voy a su lado, y él me espera y me saluda
           const d = fuera(c.x + (z.x < c.x ? -74 : 74), c.y);
           z.va = null; z.dx = d[0]; z.dy = d[1]; publicaSitio(); c.dx = c.x; c.dy = c.y; c.pausa = 220; c.resp = [A.t + 45, 1];
+          z.quiero = { id: c.a.gorro, quien: c.nombre, t: A.t };
         });
       }));
       pon(z, () => fichaPlaza(gg, z, miPinta(), 'TÚ', T.AMARILLO, sl.reto ? ['reto', 'tension'] : A.t - z.gT < PZ.dura ? GESTOS[z.g] : null, A.t, tengoBicho()));
@@ -9393,7 +9399,7 @@
         const ge = meReta ? ['reto', 'tension', '¡Te reta!', T.AMARILLO] : A.t - f.gT < PZ.dura ? GESTOS[f.g] : null;
         fichaPlaza(gg, f, P.conRopa(P.conLook(P.PINTAS[o.pinta], lookDeOtro(o)), o.g ? P.ROPA[o.g - 1].id : null), o.alias, T.PAPEL, ge, A.t + 31 + i * 31, o.r[2] >= 50);
         if (leReto) T.marca(gg, f.x, f.y - 258 * PZ.s - (ge ? 50 : 0), 0, 24);      // a quién he retado; por encima de su bocadillo
-        zonaCalle('pz' + o.peer, f.x - h / 3, f.y - h, h / 1.5, h + 14, () => { if (leReto) { sl.reto = null; publica({ est: 'sala', a: null }); } else reta(o.peer); });
+        zonaCalle('pz' + o.peer, f.x - h / 3, f.y - h, h / 1.5, h + 14, () => { if (leReto) { sl.reto = null; publica({ est: 'sala', a: null }); } else reta(o.peer); if (o.g) z.quiero = { id: P.ROPA[o.g - 1].id, quien: o.alias, t: A.t }; });
       }));
       rotulosPz = [];
       fichas.sort((a, b) => a.y - b.y).forEach(f => f.pinta());
@@ -9526,6 +9532,17 @@
       T.rr(gg, 526 - ame, yd - 20, ame, 30, 15); T.pinta(gg, T.AMARILLO, 4); T.texto(gg, tme, 526 - ame / 2, yd - 4, 16, ui(T.TINTA));
       boton(gg, 'menu', 534, yd + 4, 170, 70, 'MENÚ', T.VIOLETA, () => { z.menu = true; z.menuT = A.t; z.gestos = false; A.aviso = null; }, { tam: 30, fuera: true });
       T.texto(gg, 'Cuota: ' + cuotaTxt(perfil.cuota) + ' · prueba ' + ZZ.VERSION, 360, H - 24, 15, ui(T.PAPEL, { peso: 700 }));
+      // «Quiero esa ropa» (1.31): al tocar a alguien que lleva gorro, una tarjeta dice cuál es y lleva a él en el vestuario.
+      const zq = z.quiero, rq = zq && P.ROPA.find(r => r.id === zq.id);
+      if (rq && A.t - zq.t < 420 && !z.menu && !z.compra) {
+        const y0 = yd - 122;
+        T.rr(gg, 116, y0 + 6, 488, 96, 22); T.pinta(gg, T.TINTA, 0);
+        T.rr(gg, 110, y0, 488, 96, 22); T.pinta(gg, T.PAPEL, 5);
+        gg.save(); gg.translate(168, y0 + 116); gg.scale(0.62 * (rq.esc || 1), 0.62 * (rq.esc || 1)); P.gorroSuelto(gg, rq.id); gg.restore();
+        T.texto(gg, zq.quien + ' · ' + ZZ.tr('LLEVA'), 226, y0 + 32, 17, ui(T.TINTA, { al: 'left', peso: 700 }));
+        T.texto(gg, ZZ.tr(rq.nombre), 226, y0 + 64, Math.min(24, 24 * 150 / T.ancho(gg, ZZ.tr(rq.nombre), 24, T.F_UI, 900)), ui(T.TINTA, { al: 'left' }));
+        boton(gg, 'pzQuiero', 396, y0 + 16, 186, 64, '¡LO QUIERO!', T.ROJO, () => { publica(menuRed); A.vuelve = 'plaza'; A.ropaVer = rq.id; z.quiero = null; ir('vestuario'); }, { tam: 22, fuera: true });
+      }
       if (z.compra) {      // el cartel de comprar: mientras está, la calle no se toca
         const y0 = Math.round(H * 0.4);
         gg.fillStyle = 'rgba(23,20,31,0.5)'; gg.fillRect(V.x0, 0, V.w, H);
