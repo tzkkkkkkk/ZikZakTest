@@ -45,7 +45,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.26';
+  ZZ.VERSION = '1.27';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.6';
@@ -6302,7 +6302,15 @@
       'EN DIFERIDO': 'RECORDED',
       'EN DIRECTO': 'LIVE',
       'RIVAL DE LA CASA': 'HOUSE RIVAL',
-      'Lo mueve un programa:': 'Run by a program:',
+      'Un programa a tu nivel:': 'A bot at your level:',
+      'COMPARTIR': 'SHARE',
+      'Le he ganado a la casa': 'I beat the house',
+      'Me ha ganado la casa': 'The house beat me',
+      'Empate con la casa': 'Tied the house',
+      'Me he superado a mí mismo': 'I beat my past self',
+      'Mi duelo de antes me ha ganado': 'My past self beat me',
+      'Empate conmigo mismo': 'Tied my past self',
+      '¿Me superas?': 'Beat that?',
       'no es una persona': 'not a person',
       'Tu duelo anterior, grabado': 'Your last duel, recorded',
       'Juega ahora mismo:': 'Playing right now:',
@@ -7435,13 +7443,21 @@
   }
   // Invitar (1.23): el enlace lleva mi llave, la tenga o no casa; con un servidor de antes, la de mi casa.
   const llaveMia = () => perfil.llave || (A.ciudad && A.ciudad.llave) || null;
-  function invita() {
+  function invita() { if (llaveMia()) manda(ZZ.tr('Juega conmigo a ZikZak: duelos de minijuegos de 10 segundos.')); }
+  // Compartir el resultado del duelo (1.27): lo que se pega en el chat del grupo, con un cuadro por canal, como hacen los juegos
+  // diarios. Lleva el enlace de invitar, y quien entra por él queda de amigo. Ni nombres ni nada del otro: solo mi resultado.
+  function comparte() {
+    const d = A.duelo, f = A.final, casa = d.tipo === 'casa';
+    const que = f.mias > f.suyas ? (casa ? 'Le he ganado a la casa' : 'Me he superado a mí mismo')
+      : f.mias < f.suyas ? (casa ? 'Me ha ganado la casa' : 'Mi duelo de antes me ha ganado') : (casa ? 'Empate con la casa' : 'Empate conmigo mismo');
+    manda('ZikZak: ' + ZZ.tr(que) + ' ' + f.mias + '–' + f.suyas + ' ' + d.res.map(v => (v > 0 ? '🟩' : v < 0 ? '🟥' : '🟨')).join('') + ' ' + ZZ.tr('¿Me superas?'));
+  }
+  function manda(cabeza) {
     const llave = llaveMia(), iv = perfil.inv;
-    if (!llave) return;
     const fin = ok => { A.aviso = { txt: ok ? 'Enlace copiado: mándaselo' : 'No se pudo copiar el enlace', t: A.t }; };
     // el mensaje dice a las claras que quien invita cobra: un premio que el invitado no conoce sería jugar sucio
-    const url = location.origin + location.pathname + '#amigo-' + llave;
-    const txt = ZZ.tr('Juega conmigo a ZikZak: duelos de minijuegos de 10 segundos.') + (iv && iv.de ? ' ' + ZZ.tr('Si juegas ' + iv.de + ' días, a mí me dan ' + iv.premio + ' zkcoins de prueba.') : '');
+    const url = location.origin + location.pathname + (llave ? '#amigo-' + llave : '');
+    const txt = cabeza + (llave && iv && iv.de ? ' ' + ZZ.tr('Si juegas ' + iv.de + ' días, a mí me dan ' + iv.premio + ' zkcoins de prueba.') : '');
     const copia = () => { try { navigator.clipboard.writeText(txt + ' ' + url).then(() => fin(true), () => fin(false)); } catch (e) { fin(false); } };
     // en el móvil, la hoja de compartir: un toque y ya está en el chat. Si no la hay o falla, se copia; si se cierra sin elegir, nada
     if (navigator.share) navigator.share({ title: 'ZikZak', text: txt, url }).catch(e => { if (!e || e.name !== 'AbortError') copia(); });
@@ -7651,7 +7667,7 @@
         const dest = ZZ.lim(c + rng.campana() * 0.07, 0.08, 0.97);
         return { id, nivel, semilla: sem, grab: ZZ.grabaCasa(ZZ.canales[id], sem, nivel, dest).grab };
       });
-      d = { tipo: 'casa', semilla, rondas, rival: { nombre: 'AJUSTE', etiqueta: 'RIVAL DE LA CASA', sub: 'Lo mueve un programa: no es una persona', aspecto: P.AJUSTE, color: T.VIOLETA } };
+      d = { tipo: 'casa', semilla, rondas, rival: { nombre: 'AJUSTE', etiqueta: 'RIVAL DE LA CASA', sub: 'Un programa a tu nivel: no es una persona', aspecto: P.AJUSTE, color: T.VIOLETA } };
     }
     d.i = 0; d.res = []; d.pts = [];
     d.fijo = idFijo || null; d.apuesta = 0;
@@ -9475,7 +9491,7 @@
           boton(gg, 'menu', 396, 738, 210, 76, 'PLAZA', T.AZUL, () => ir('plaza'), { tam: 28 });
         } else {
           boton(gg, 'revancha', 36, 738, 268, 76, 'OTRO DUELO', T.ROJO, () => { A.duelo = creaDuelo('casa', d.fijo); ir('buscando'); }, { tam: 30 });
-          boton(gg, 'contrati2', 320, 738, 186, 76, 'CONTRA TI', T.MENTA, () => { A.duelo = creaDuelo('yo'); ir('buscando'); }, { tam: 21 });
+          boton(gg, 'comparte', 320, 738, 186, 76, 'COMPARTIR', T.MENTA, comparte, { tam: 21 });      // «CONTRA TI» sigue en el menú
           boton(gg, 'menu', 522, 738, 84, 76, 'PLAZA', T.AZUL, () => ir('plaza'), { tam: 16 });
         }
       }
