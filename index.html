@@ -45,7 +45,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.27';
+  ZZ.VERSION = '1.30';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.6';
@@ -765,7 +765,7 @@
   const ZZ = window.ZZ, T = ZZ.tinta;
   const P = ZZ.personaje = {};
 
-  P.PIELES = ['#F6C9A0', '#E3A574', '#B9773F', '#8A5530'];
+  P.PIELES = ['#F6C9A0', '#E3A574', '#B9773F', '#8A5530', '#FFE2C8', '#5C3720'];      // las dos últimas, de los retoques (1.29)
   P.PINTAS = [
     { piel: 1, forma: 'redonda', ojos: 'punto', nariz: 'u', pelo: 'corto', cPelo: '#2B2536', gorro: 'gorra', cGorro: T.ROJO,
       ropa: 'chandal', chaqueta: T.AZUL, pantalon: '#22357A', calzado: 'zapatilla', colorete: true, flequillo: true, tirita: true,
@@ -785,6 +785,21 @@
   ];
   P.AJUSTE = { tele: true, ropa: 'esmoquin', chaqueta: T.PAPEL, pantalon: '#2B2536', calzado: 'zapatilla',
     gestos: { reto: ['saludo', 'contento'], gana: ['dosArriba', 'euforico'], pierde: ['derrota', 'triste'] } };
+  // Los retoques (1.29): piel, peinado, color de pelo y color de ropa por encima de la pinta, gratis. Viajan como un número
+  // del 1 al 864 (0: la pinta tal cual), que es lo que cabe en lo que deja pasar red.js: si una lista crece, hay que rehacer la cuenta.
+  P.PELOS = ['corto', 'rizos', 'melena', 'coleta'];
+  P.C_PELO = ['#2B2536', '#6A3B1C', '#C2491D', '#F0B93A', '#A9B1C2', '#3A6FD8'];
+  P.C_ROPA = [T.AZUL, T.MENTA, T.AMARILLO, T.ROJO, T.VIOLETA, T.PAPEL];
+  const N_LOOK = [P.PIELES.length, P.PELOS.length, P.C_PELO.length, P.C_ROPA.length];
+  P.LOOKS = N_LOOK.reduce((a, b) => a * b, 1);
+  // de número a retoques ([piel, peinado, color de pelo, color de ropa], cada uno su índice) y al revés
+  P.lookDe = n => { if (!(Number.isInteger(n) && n >= 1 && n <= P.LOOKS)) return null; n--; return N_LOOK.map(k => { const v = n % k; n = Math.floor(n / k); return v; }); };
+  P.lookN = l => 1 + l.reduceRight((a, v, i) => a * N_LOOK[i] + v, 0);
+  P.conLook = (a, n) => { const l = P.lookDe(n); return l && !a.tele ? Object.assign({}, a, { piel: l[0], pelo: P.PELOS[l[1]], cPelo: P.C_PELO[l[2]], chaqueta: P.C_ROPA[l[3]] }) : a; };
+  // los retoques que ya lleva una pinta, para empezar a retocar desde ella
+  P.lookDePinta = a => [a.piel, Math.max(0, P.PELOS.indexOf(a.pelo)), Math.max(0, P.C_PELO.indexOf(a.cPelo)), Math.max(0, P.C_ROPA.indexOf(a.chaqueta))];
+  console.assert(P.LOOKS <= 1000 && P.lookN(P.lookDe(1)) === 1 && P.lookN(P.lookDe(P.LOOKS)) === P.LOOKS && P.lookN([1, 2, 3, 4]) === 2 + 6 * (2 + 4 * (3 + 6 * 4))
+    && P.lookDe(0) === null && P.conLook(P.PINTAS[0], P.lookN([5, 1, 4, 2])).pelo === 'rizos', 'personaje: retoques');
   // El gesto de cada pinta en cada momento: [pose, expresión].
   P.gesto = (a, cual) => (a.gestos && a.gestos[cual]) || { reto: ['reto', 'tension'], gana: ['victoria', 'euforico'], pierde: ['derrota', 'triste'] }[cual];
 
@@ -1207,22 +1222,23 @@
     derrota: { tor: 0.07, cab: 0.3, cabY: 16, hunde: 9, izq: [-42, -70, -46, -36], der: [40, -70, 46, -38] },
     saludo: { tor: -0.05, cab: 0.1, izq: [-50, -84, -54, -58], der: [62, -120, 88, -168, true] },
     anda: { tor: 0.07, cab: 0.03, izq: [-50, -84, -52, -56], der: [50, -84, 54, -58], anda: true },
+    corre: { tor: 0.14, cab: -0.04, izq: [-60, -92, -42, -126], der: [56, -82, 66, -112], anda: true, ritmo: 2.2, zancada: 1.8 },
   };
-  P.entero = function (g, x, y, s, a, expr, t, pose) {
+  P.entero = function (g, x, y, s, a, expr, t, pose, alto = 0) {      // alto: lo que se levanta del suelo (la sombra se queda)
     const Q = POSES[pose] || POSES.quieto;
     const piel = a.tele ? T.AMARILLO : P.PIELES[a.piel];
     const mangas = a.mangas || a.chaqueta;
     const salto = Q.salto ? Math.abs(Math.sin(t * 0.17)) * 22 : 0;
     const resp = Math.sin(t * 0.08) * 2;
-    const paso = Q.anda ? Math.sin(t * 0.3) : 0;      // andando: una pierna sube mientras la otra apoya, y el brazo contrario la acompaña
+    const paso = Q.anda ? Math.sin(t * 0.3 * (Q.ritmo || 1)) : 0, zz = Q.zancada || 1;      // andando: una pierna sube mientras la otra apoya, y el brazo contrario la acompaña
     g.save();
     g.translate(x, y); g.scale(s, s);
-    g.save(); g.globalAlpha = 0.28; T.elip(g, 0, 2, 62 - salto * 0.8, 13 - salto * 0.2); g.fillStyle = T.TINTA; g.fill(); g.restore();
-    g.translate(0, -salto + (Q.hunde || 0) - Math.abs(paso) * 4);
+    g.save(); g.globalAlpha = 0.28; T.elip(g, 0, 2, 62 - salto * 0.8 - alto * 0.2, 13 - salto * 0.2 - alto * 0.03); g.fillStyle = T.TINTA; g.fill(); g.restore();
+    g.translate(0, -salto - alto + (Q.hunde || 0) - Math.abs(paso) * 4);
     // piernas y calzado
     const sep = Q.piernas || [0, 0];
     for (const sg of [-1, 1]) {
-      const ab = sg < 0 ? sep[0] : sep[1], sube = Q.salto && sg < 0 ? -10 : -16 * Math.max(0, sg * paso);
+      const ab = sg < 0 ? sep[0] : sep[1], sube = Q.salto && sg < 0 ? -10 : -16 * zz * Math.max(0, sg * paso);
       const px = sg * 20 + ab, py = -14 + sube - (Q.hunde || 0);
       T.tubo(g, c => { c.beginPath(); c.moveTo(sg * 15, -52); c.lineTo(sg * 16 + ab * 0.5, -34 + sube * 0.5); c.lineTo(px, py); }, a.pantalon || '#2B2536', 17, 5);
       if (a.calzado === 'bota') {
@@ -1236,7 +1252,7 @@
     g.translate(0, -52); g.rotate(Q.tor); g.translate(0, 52);
     const hombroY = -104 + resp;
     const brazo = (sg, b) => {
-      const sw = 14 * Math.max(0, -sg * paso);
+      const sw = 14 * zz * Math.max(0, -sg * paso);
       T.tubo(g, c => { c.beginPath(); c.moveTo(sg * 30, hombroY + 4); c.lineTo(b[0], b[1] + resp - sw * 0.4); c.lineTo(b[2], b[3] + resp - sw); }, mangas, 16, 5);
       mano(g, b[2], b[3] + resp - sw, piel, !!b[4], sg);
     };
@@ -3085,7 +3101,9 @@
 <script>
 /* ZikZak · canal 8 · Musical · ¡AL RITMO!
    Dura diez segundos. Las notas corren por el carril hacia el aro: se toca cuando cada una lo cruza.
-   Las notas tachadas no se tocan. Mide el oído: cuenta lo poco que te desvías en cada golpe. */
+   Las notas tachadas no se tocan. Mide el oído: cuenta lo poco que te desvías en cada golpe.
+   Dibujo mejorado en la 1.30 (el dueño: «mejorable»): focos, bombillas y pista de baile que se encienden con cada golpe,
+   notas de colores, la franja donde se toca y ondas de sonido. La lógica y los puntos no cambian. */
 (function () {
   'use strict';
   const ZZ = window.ZZ, T = ZZ.tinta, P = ZZ.personaje;
@@ -3160,7 +3178,8 @@
   function fondo(g) {
     g.fillStyle = C.pared; g.fillRect(0, 0, ZZ.PW, ZZ.PH);
     T.rayos(g, 320, 566, 900, 16, 0.1, T.claro(C.pared, 0.2));
-    g.fillStyle = T.trama(g, C.paredS, 14, 2.8); g.fillRect(0, 306, ZZ.PW, 110);
+    g.fillStyle = C.paredS; g.fillRect(0, 306, ZZ.PW, 70);      // la viga de las bombillas
+    g.beginPath(); g.moveTo(0, 376); g.lineTo(ZZ.PW, 376); T.linea(g, 5);
     // discos colgados en la pared
     for (const [x, y, r, col] of [[66, 452, 52, T.AMARILLO], [580, 432, 60, '#F6A7D5']]) {
       T.circ(g, x + 6, y + 8, r); T.pinta(g, T.TINTA, 0);
@@ -3169,20 +3188,8 @@
       T.circ(g, x, y, r * 0.38); T.pinta(g, col, 5);
       T.circ(g, x, y, 5); T.pinta(g, T.TINTA, 0);
     }
-    // suelo
-    T.vol(g, c => T.rr(c, -20, 690, 680, 190, 0), C.suelo, { sombra: C.sueloS, dx: 0, dy: 34, w: 7 });
-    g.fillStyle = T.trama(g, C.sueloS, 14, 2.6); g.fillRect(0, 730, ZZ.PW, 110);
-    // casetes por el suelo
-    for (const [x, y, rot, col] of [[96, 784, -0.2, T.AMARILLO], [552, 792, 0.16, T.MENTA]]) {
-      g.save(); g.translate(x, y); g.rotate(rot);
-      const cam = c => T.rr(c, -62, -38, 124, 76, 10);
-      T.sombra(g, cam, 6, 8, 0.4);
-      T.vol(g, cam, col, { dx: -7, dy: -7, w: 6 });
-      T.rr(g, -44, -26, 88, 34, 8); T.pinta(g, T.PAPEL, 5);
-      for (const dx of [-20, 20]) { T.circ(g, dx, -9, 10); T.pinta(g, '#2B2536', 4); T.circ(g, dx, -9, 3); T.pinta(g, T.PAPEL, 0); }
-      T.poli(g, [[-30, 38], [-22, 20], [22, 20], [30, 38]]); T.pinta(g, T.oscuro(col, 0.25), 5);
-      g.restore();
-    }
+    // el suelo de la pista de baile: las baldosas se encienden aparte, al ritmo
+    T.vol(g, c => T.rr(c, -20, 690, 680, 190, 0), '#3A2A78', { sombra: '#2A1E5C', dx: 0, dy: 20, w: 7 });
     // la partitura: una tira de papel con su pentagrama
     const tira = c => T.rr(c, -20, 150, 680, 156, 0);
     T.sombra(g, tira, 0, 10, 0.3);
@@ -3190,12 +3197,14 @@
     for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(0, PY + i * 17); g.lineTo(ZZ.PW, PY + i * 17); T.linea(g, 3.5, '#2B2536'); }
   }
 
-  // Una nota de verdad: cabeza, plica y corchete.
-  function nota(g, x, ida) {
+  // Una nota de verdad: cabeza, plica y corchete. Cada una de un color, para seguirlas con la vista.
+  const COL_NOTA = [C.nota, '#8A4DFF', '#FF8A1C'];
+  function nota(g, x, ida, k) {
+    const col = COL_NOTA[k % COL_NOTA.length];
     g.save(); g.translate(x, PY + 9);
     g.beginPath(); g.moveTo(20, -4); g.lineTo(20, -70); T.linea(g, 8);
     g.beginPath(); g.moveTo(20, -70); g.quadraticCurveTo(48, -60, 42, -32); T.linea(g, 8);
-    T.vol(g, c => T.elip(c, 0, 0, 24, 18, -0.35), ida ? '#B9B4C9' : C.nota, { sombra: ida ? '#8E889F' : '#1F4FD0', dx: -5, dy: -5, w: 6 });
+    T.vol(g, c => T.elip(c, 0, 0, 24, 18, -0.35), ida ? '#B9B4C9' : col, { sombra: ida ? '#8E889F' : T.oscuro(col, 0.25), dx: -5, dy: -5, w: 6 });
     if (!ida) { T.elip(g, -8, -6, 7, 4, -0.5); T.pinta(g, '#FFFFFF', 0); }
     g.restore();
   }
@@ -3211,13 +3220,15 @@
 
   function pista(g, e, vis) {
     let cerca = false;
-    for (const b of e.beats) {
+    for (const b of e.beats) if (b.estado === 'pendiente' && !b.pausa && Math.abs(vis.n - b.n) <= e.tol) cerca = true;
+    // la franja donde se toca: se enciende cuando llega una nota
+    g.save(); g.globalAlpha = cerca ? 0.42 : 0.2; g.fillStyle = T.AMARILLO; g.fillRect(X0 - 48, 150, 96, 156); g.restore();
+    e.beats.forEach((b, i) => {
       const x = X0 + (b.n - vis.n) * V;
-      if (b.estado === 'acierto' || x < -50 || x > 690) continue;
-      if (b.estado === 'pendiente' && !b.pausa && Math.abs(vis.n - b.n) <= e.tol) cerca = true;
+      if (b.estado === 'acierto' || x < -50 || x > 690) return;
       if (b.pausa) notaMala(g, x, vis.t, b.estado === 'error');
-      else nota(g, x, b.estado === 'perdido');
-    }
+      else nota(g, x, b.estado === 'perdido', i);
+    });
     // el aro donde se toca, con sus marcas amarillas
     const flash = vis.golpe !== undefined && vis.t - vis.golpe < 8;
     const r = 42 + (flash ? 8 : cerca ? 4 : 0);
@@ -3271,11 +3282,63 @@
       g.save(); T.elip(g, 0, -32, bw - 3, bh - 3); g.clip(); T.elip(g, 0, -16, 22, 12); g.fillStyle = '#FF7A8A'; g.fill(); g.restore();
     } else { g.beginPath(); g.moveTo(-36, -44); g.quadraticCurveTo(0, -14, 36, -44); T.linea(g, 8); }
     for (const [x, col] of [[-178, T.AMARILLO], [178, T.MENTA]]) { T.circ(g, x, -26, 12); T.pinta(g, col, 5); }
+    // ondas de sonido que salen por los lados con cada nota
+    let desde = 99;
+    for (const b of e.beats) if (!b.pausa && b.n <= n) desde = n - b.n;
+    if (desde < 30) for (let i = 0; i < 3; i++) {
+      const r = 40 + desde * 3 + i * 26;
+      g.globalAlpha = ZZ.lim(1 - desde / 30, 0, 1) * (1 - i * 0.25);
+      for (const sg of [-1, 1]) { g.beginPath(); g.arc(sg * 214, -126, r, sg > 0 ? -0.7 : Math.PI - 0.7, sg > 0 ? 0.7 : Math.PI + 0.7); T.linea(g, 12); T.linea(g, 6, T.AMARILLO); }
+    }
+    g.globalAlpha = 1;
     g.restore();
   }
 
+  // El escenario, al ritmo: dos focos que barren, la fila de bombillas y las baldosas de la pista de baile.
+  // «pulso» va de 0 a 1 cerca de cada nota; «k», cuántas notas han pasado, cambia qué baldosas se encienden.
+  function escenario(g, e, vis, pulso, k) {
+    const t = vis.t;
+    g.save();
+    for (const [x0, col, fase] of [[30, '#FFE48A', 0], [610, '#F6A7D5', 2]]) {
+      const a = Math.sin(t * 0.03 + fase) * 0.35, x1 = 320 + Math.sin(t * 0.03 + fase) * 160;
+      g.globalAlpha = 0.26 + pulso * 0.22; g.fillStyle = col;
+      T.poli(g, [[x0 - 12, 376], [x0 + 12, 376], [x1 + 110 + a * 40, 700], [x1 - 110 + a * 40, 700]]); g.fill();
+    }
+    g.restore();
+    for (let i = 0; i < 10; i++) {
+      const x = 32 + i * 64, on = (i + k) % 2 === 0;
+      T.circ(g, x, 341, 13); T.pinta(g, on ? T.mezcla('#FFF2B8', T.AMARILLO, pulso) : '#4E7F6E', 4);
+      if (on && pulso > 0.2) { g.save(); g.globalAlpha = 0.35 * pulso; T.circ(g, x, 341, 26); g.fillStyle = T.AMARILLO; g.fill(); g.restore(); }
+    }
+    const COLS = [T.AMARILLO, '#F6A7D5', T.MENTA, '#8FD3F4'];
+    for (let f = 0; f < 3; f++) for (let i = 0; i < 9; i++) {
+      const x = -36 + i * 80 + (f % 2) * 40, y = 702 + f * 48, on = (i + f + k) % 3 === 0;
+      T.rr(g, x + 4, y, 72, 42, 8);
+      g.fillStyle = on ? T.mezcla(COLS[(i + f) % 4], '#3A2A78', 0.3 - pulso * 0.3) : '#4A3794'; g.fill();
+      if (on) { g.fillStyle = 'rgba(255,255,255,' + (0.25 + pulso * 0.4) + ')'; g.fillRect(x + 12, y + 6, 26, 6); }
+    }
+  }
+
+  // Los casetes por el suelo, encima de las baldosas.
+  function casetes(g) {
+    for (const [x, y, rot, col] of [[96, 784, -0.2, T.AMARILLO], [552, 792, 0.16, T.MENTA]]) {
+      g.save(); g.translate(x, y); g.rotate(rot);
+      const cam = c => T.rr(c, -62, -38, 124, 76, 10);
+      T.sombra(g, cam, 6, 8, 0.4);
+      T.vol(g, cam, col, { dx: -7, dy: -7, w: 6 });
+      T.rr(g, -44, -26, 88, 34, 8); T.pinta(g, T.PAPEL, 5);
+      for (const dx of [-20, 20]) { T.circ(g, dx, -9, 10); T.pinta(g, '#2B2536', 4); T.circ(g, dx, -9, 3); T.pinta(g, T.PAPEL, 0); }
+      T.poli(g, [[-30, 38], [-22, 20], [22, 20], [30, 38]]); T.pinta(g, T.oscuro(col, 0.25), 5);
+      g.restore();
+    }
+  }
+
   function dibuja(g, e, vis) {
-    T.capa(g, vis, 'musical', fondo);
+    T.capa(g, vis, 'musical2', fondo);
+    let pulso = 0, k = 0;
+    for (const b of e.beats) { if (!b.pausa) pulso = Math.max(pulso, ZZ.lim(1 - Math.abs(vis.n - b.n) / 16, 0, 1)); if (b.n <= vis.n) k++; }
+    escenario(g, e, vis, pulso, k);
+    T.capa(g, vis, 'musicalCasetes', casetes);
     radio(g, e, vis);
     vis.ch.dibuja(g, 0);
     pista(g, e, vis);
@@ -3851,7 +3914,10 @@
 <script>
 /* ZikZak · canal 11 · Deportes · ¡SALTA!
    Dura quince segundos. Una carrera de vallas que va cada vez más deprisa: un toque es un salto.
-   Corre una zapatilla. (Empezó durando treinta y con un corredor: al dueño se le hacía eterno y feo.)
+   Corre el presentador de la tele en chándal. (Empezó con un corredor y treinta segundos: al dueño se le hacía eterno y feo;
+   luego corrió una zapatilla, que tampoco le convencía: «Una zapatilla no es lo ideal».)
+   Dibujo rehecho en la 1.30 («horrible visualmente», dijo el dueño): corredor en vez de zapatilla, pista de tres calles más grande,
+   grada en calma sin cuadrícula de puntos y vallas a la altura que hay que saltar. La lógica y los puntos no cambian.
    En los niveles altos cruzan balones por arriba: con balón no se salta.
    Mide el aguante: cada valla puntúa según lo centrado que cae el salto; tirarla no da nada. */
 (function () {
@@ -3859,15 +3925,14 @@
   const ZZ = window.ZZ, T = ZZ.tinta, P = ZZ.personaje;
 
   const TOTAL = 900;                     // quince segundos
-  const RX = 176, SUELO = 726;           // por dónde corre
-  const ESC = 1.05;                      // tamaño de la zapatilla
+  const RX = 190, SUELO = 748;           // por dónde corre (solo dibujo: la lógica no los usa)
+  const ESC = 0.66;                      // tamaño del corredor
   const J = 36, ALTO = 160;              // lo que dura un salto y lo que sube
   const NIV = [null,
     { v0: 5.4, v1: 7.8, n: 9, hueco: [72, 100], alto: 64, balones: 0 },
     { v0: 6.0, v1: 9.0, n: 12, hueco: [54, 76], alto: 76, balones: 2 },
     { v0: 6.6, v1: 10.2, n: 14, hueco: [46, 60], alto: 86, balones: 4 }];
-  const C = { pista: '#E0623A', pistaS: '#C24E2A', cesped: '#3DBB6B', cespedS: '#2C9A55', grada: '#2B3A8C', gradaS: '#1C2766',
-    piel: '#F2B98A', pielS: '#D9925F', pelo: '#5A3A22' };
+  const C = { pista: '#E0623A', pistaS: '#C24E2A', cesped: '#3DBB6B', cespedS: '#2C9A55', grada: '#2B3A8C', gradaS: '#1C2766' };
 
   // --- lógica ---------------------------------------------------------------
   function altura(e, n) {
@@ -3948,85 +4013,91 @@
     c.beginPath();
     for (const [a, b, r] of [[-40, 8, 26], [-6, -10, 32], [34, 6, 27]]) { c.moveTo(a + r + ex, b); c.arc(a, b, r + ex, 0, 6.2832); }
   }
+  // El cielo, liso, con dos nubes y las torres de luz, que asoman por encima del techo de la grada.
   function fondo(g) {
-    const fr = ['#4FAEEB', '#8FD3F4', '#C5E9FA'];
-    fr.forEach((c, i) => {
-      g.fillStyle = c; g.fillRect(0, i * 110, ZZ.PW, 140);
-      if (i) { g.fillStyle = T.trama(g, fr[i - 1], 11, 3); g.fillRect(0, i * 110, ZZ.PW, 28); }
-    });
-    for (const [x, y, sc] of [[470, 262, 0.9], [150, 226, 0.7]]) {
+    const ci = g.createLinearGradient(0, 0, 0, 330); ci.addColorStop(0, '#4FAEEB'); ci.addColorStop(1, '#C5E9FA');
+    g.fillStyle = ci; g.fillRect(0, 0, ZZ.PW, 330);
+    for (const [x, y, sc] of [[470, 200, 0.8], [150, 150, 0.62]]) {
       g.save(); g.translate(x, y); g.scale(sc, sc);
       nubeCam(g, 6); g.fillStyle = T.TINTA; g.fill();
       T.vol(g, c => nubeCam(c, 0), '#FFFFFF', { sombra: '#C9D6F5', dx: -5, dy: -9, w: 0 });
       g.restore();
     }
-    // torres de luz
-    for (const x of [64, 576]) {
-      T.tubo(g, c => { c.beginPath(); c.moveTo(x, 360); c.lineTo(x, 246); }, '#6B7896', 10, 5);
-      T.vol(g, c => T.rr(c, x - 50, 178, 100, 70, 10), '#3A4460', { sombra: '#252C42', dx: 0, dy: -9, w: 6 });
-      for (let i = 0; i < 6; i++) { T.circ(g, x - 30 + (i % 3) * 30, 200 + Math.floor(i / 3) * 27, 10); T.pinta(g, '#FFF2B8', 4); }
+    for (const x of [58, 582]) {
+      T.tubo(g, c => { c.beginPath(); c.moveTo(x, 310); c.lineTo(x, 220); }, '#6B7896', 9, 5);
+      T.vol(g, c => T.rr(c, x - 42, 166, 84, 56, 10), '#3A4460', { sombra: '#252C42', dx: 0, dy: -8, w: 6 });
+      for (let i = 0; i < 6; i++) { T.circ(g, x - 24 + (i % 3) * 24, 183 + Math.floor(i / 3) * 22, 8); T.pinta(g, '#FFF2B8', 4); }
     }
   }
 
-  // La grada, dos veces seguidas para que dé la vuelta. Se dibuja con el origen en y = 300.
-  // El público va apagado y delante hay un murete liso: detrás del corredor, calma.
+  // La grada, dos veces seguidas para que dé la vuelta (1280 × 230, se pone en y = 300): techo, siete filas de público
+  // en puntos apagados, casi del color de la grada (detrás del corredor, calma), pancartas y el marcador con el número del canal.
   function grada(g) {
-    for (let k = 0; k < 2; k++) {
-      g.save(); g.translate(k * 640, -300);
-      g.fillStyle = C.grada; g.fillRect(-10, 340, 660, 250);
-      const rng = ZZ.azar(77), cols = [T.ROJO, T.AMARILLO, T.PAPEL, T.MENTA, '#FF9F1C', '#F6A7D5', '#8FD3F4'].map(c => T.mezcla(c, C.grada, 0.45));
-      for (let f = 0; f < 5; f++) for (let i = 0; i < 23; i++) {
-        const x = 14 + i * 27.826 + (f % 2) * 13.9, y = 366 + f * 30;
-        g.fillStyle = C.gradaS; g.fillRect(x - 8, y + 5, 16, 12);
-        T.circ(g, x, y, 9.5); g.fillStyle = rng.elige(cols); g.fill(); T.linea(g, 2.5, C.gradaS);
+    const rng = ZZ.azar(77), fila = ['#3A4FA6', '#3449A0'];
+    const cols = [T.ROJO, T.AMARILLO, T.PAPEL, T.MENTA, '#FF9F1C', '#F6A7D5', '#8FD3F4'];
+    for (let f = 0; f < 7; f++) {
+      const y = 40 + f * 24;
+      g.fillStyle = fila[f % 2]; g.fillRect(0, y - 12, 1280, 24);
+      for (let i = 0; i < 64; i++) {
+        g.fillStyle = T.mezcla(rng.elige(cols), fila[f % 2], 0.68);
+        T.circ(g, 8 + i * 20 + (f % 2) * 10 + rng.entero(-3, 3), y + rng.entero(-2, 2), 6.5); g.fill();
       }
-      g.fillStyle = C.gradaS; g.fillRect(-10, 508, 660, 82);
-      g.fillStyle = T.trama(g, '#141C4D', 13, 2.4); g.fillRect(-10, 548, 660, 42);
-      g.beginPath(); g.moveTo(-10, 508); g.lineTo(650, 508); T.linea(g, 6);
-      for (const x of [0, 320]) T.vol(g, c => T.rr(c, x - 8, 334, 16, 176, 0), '#6F80B8', { sombra: '#52629A', dx: -5, dy: 0, w: 5 });
-      T.vol(g, c => T.poli(c, [[-10, 304], [650, 304], [650, 344], [-10, 344]]), '#6F80B8', { sombra: '#52629A', dx: 0, dy: -14, w: 6 });
-      for (let i = 0; i < 8; i++) {
-        const tri = [[i * 80 + 12, 344], [i * 80 + 68, 344], [i * 80 + 40, 366]];
-        T.poli(g, tri); T.pinta(g, T.mezcla(i % 2 ? T.ROJO : T.PAPEL, C.grada, 0.35), 4);
-      }
-      g.restore();
     }
+    for (const [x, c] of [[150, T.ROJO], [470, T.AMARILLO], [790, T.MENTA], [1110, T.ROJO]]) {      // pancartas
+      T.rr(g, x - 40, 100, 80, 30, 6); T.pinta(g, T.mezcla(c, C.grada, 0.15), 4);
+      g.fillStyle = T.mezcla(T.PAPEL, c, 0.2); g.fillRect(x - 26, 110, 52, 5); g.fillRect(x - 17, 119, 34, 4);
+    }
+    for (const x of [320, 960]) {      // el marcador
+      T.vol(g, c => T.rr(c, x - 80, 40, 160, 84, 12), '#1D2033', { sombra: '#0E1020', dx: 0, dy: -6, w: 6 });
+      T.texto(g, '11', x, 82, 52, { color: T.AMARILLO, w: 0 });
+      for (let i = 0; i < 8; i++) { T.circ(g, x - 56 + i * 16, 112, 3.5); g.fillStyle = i % 2 ? T.ROJO : T.AMARILLO; g.fill(); }
+    }
+    g.fillStyle = '#26305E'; g.fillRect(0, 0, 1280, 24);      // el techo, con su borde blanco, y el murete de delante
+    g.fillStyle = T.PAPEL; g.fillRect(0, 20, 1280, 6);
+    g.beginPath(); g.moveTo(0, 26); g.lineTo(1280, 26); T.linea(g, 4);
+    g.fillStyle = '#6F80B8'; g.fillRect(0, 196, 1280, 34);
+    g.beginPath(); g.moveTo(0, 196); g.lineTo(1280, 196); T.linea(g, 5);
   }
 
-  // Las vallas de publicidad, también dos veces. Origen en y = 586. Claras y con dibujos pequeños.
+  // Las vallas de publicidad, también dos veces (1280 × 64, se ponen en y = 516). Claras y con dibujos pequeños.
   function carteles(g) {
     const cols = [T.PAPEL, '#FFD98A', '#BFE6FA', '#BFEBD6'];
     for (let k = 0; k < 2; k++) for (let i = 0; i < 4; i++) {
-      const x = k * 640 + i * 160, cx = x + 80, cy = 36;
-      T.vol(g, c => T.rr(c, x + 3, 6, 154, 60, 6), cols[i], { sombra: '#D9CDB3', dx: 0, dy: -9, w: 6 });
-      if (i === 0) { T.estrella(g, cx, cy, 20, 9, 5, -0.3); T.pinta(g, T.AZUL, 4); }
-      else if (i === 1) { T.poli(g, [[cx + 6, cy - 22], [cx - 13, cy + 3], [cx - 1, cy + 3], [cx - 7, cy + 22], [cx + 13, cy - 4], [cx + 1, cy - 4]]); T.pinta(g, T.AMARILLO, 4); }
-      else if (i === 2) { T.circ(g, cx - 16, cy, 13); T.pinta(g, T.AZUL, 4); T.circ(g, cx + 16, cy, 13); T.pinta(g, T.VIOLETA, 4); }
-      else { T.rr(g, cx - 30, cy - 12, 60, 24, 12); T.pinta(g, T.MENTA, 4); }
+      const x = k * 640 + i * 160, cx = x + 80, cy = 32;
+      T.vol(g, c => T.rr(c, x + 3, 6, 154, 52, 6), cols[i], { sombra: '#D9CDB3', dx: 0, dy: -8, w: 5 });
+      if (i === 0) { T.estrella(g, cx, cy, 17, 8, 5, -0.3); T.pinta(g, T.AZUL, 4); }
+      else if (i === 1) { T.poli(g, [[cx + 5, cy - 18], [cx - 11, cy + 3], [cx - 1, cy + 3], [cx - 6, cy + 18], [cx + 11, cy - 4], [cx + 1, cy - 4]]); T.pinta(g, T.AMARILLO, 4); }
+      else if (i === 2) { T.circ(g, cx - 14, cy, 11); T.pinta(g, T.AZUL, 4); T.circ(g, cx + 14, cy, 11); T.pinta(g, T.VIOLETA, 4); }
+      else { T.rr(g, cx - 26, cy - 10, 52, 20, 10); T.pinta(g, T.MENTA, 4); }
     }
   }
 
+  // El césped y la pista: tres calles con sus rayas y unas marcas que pasan. El corredor va por la del medio.
   function pista(g, d) {
-    g.fillStyle = C.cesped; g.fillRect(0, 648, ZZ.PW, 36);
+    const W = ZZ.PW;
+    g.fillStyle = C.cesped; g.fillRect(0, 574, W, 30);
     g.fillStyle = C.cespedS;
-    for (let x = -((d * 0.8) % 120); x < ZZ.PW; x += 120) g.fillRect(x, 648, 60, 36);
-    g.beginPath(); g.moveTo(0, 650); g.lineTo(ZZ.PW, 650); T.linea(g, 6);
-    g.fillStyle = C.pista; g.fillRect(0, 680, ZZ.PW, 170);
-    g.fillStyle = T.trama(g, C.pistaS, 13, 3);
-    for (let x = -(d % 220) - 60; x < ZZ.PW + 60; x += 220) { T.poli(g, [[x + 30, 680], [x + 110, 680], [x + 76, 850], [x - 4, 850]]); g.fill(); }
-    g.beginPath(); g.moveTo(0, 682); g.lineTo(ZZ.PW, 682); T.linea(g, 6);
-    g.fillStyle = T.PAPEL; g.fillRect(0, 694, ZZ.PW, 5); g.fillRect(0, 768, ZZ.PW, 8); g.fillRect(0, 828, ZZ.PW, 10);
+    for (let x = -((d * 0.8) % 120); x < W; x += 120) g.fillRect(x, 574, 60, 30);
+    g.beginPath(); g.moveTo(0, 574); g.lineTo(W, 574); T.linea(g, 5);
+    g.fillStyle = C.pista; g.fillRect(0, 602, W, 240);
+    g.fillStyle = T.mezcla(C.pista, '#FFFFFF', 0.08); g.fillRect(0, 684, W, 78);      // la calle del medio, algo más clara
+    g.beginPath(); g.moveTo(0, 602); g.lineTo(W, 602); T.linea(g, 5);
+    g.fillStyle = T.PAPEL;
+    for (const y of [608, 682, 760]) g.fillRect(0, y, W, 5);
+    for (let x = -(d % 200); x < W; x += 200) for (const y of [608, 682, 760]) g.fillRect(x, y - 6, 6, 17);      // marcas que pasan
   }
 
+  // Una valla de atletismo: dos patas con su pie y el travesaño de rayas, que queda justo a la altura que hay que pasar.
   function valla(g, x, alto, cae) {
-    const h = alto - 12;
-    g.save(); g.translate(x, SUELO + 8); g.scale(1.3, 1.3); g.rotate(-cae * 1.4);
-    g.save(); g.globalAlpha = 0.22 * (1 - cae); T.elip(g, 6, 2, 40, 7); g.fillStyle = T.TINTA; g.fill(); g.restore();
-    T.tubo(g, c => { c.beginPath(); c.moveTo(-24, 0); c.lineTo(30, 0); }, '#DCE6EE', 8, 4);
-    for (const dx of [-18, 18]) T.tubo(g, c => { c.beginPath(); c.moveTo(dx, 0); c.lineTo(dx, -h); }, '#DCE6EE', 8, 4);
-    const cam = c => T.rr(c, -34, -h - 18, 68, 28, 7);
-    T.vol(g, cam, T.PAPEL, { sombra: '#D9CDB3', dx: 0, dy: -8, w: 0 });
-    g.save(); cam(g); g.clip(); g.fillStyle = T.ROJO; g.fillRect(-21, -h - 18, 14, 28); g.fillRect(7, -h - 18, 14, 28); g.restore();
+    g.save(); g.translate(x, SUELO); g.rotate(-cae * 1.4);
+    g.save(); g.globalAlpha = 0.22 * (1 - cae); T.elip(g, 4, 4, 42, 7); g.fillStyle = T.TINTA; g.fill(); g.restore();
+    for (const dx of [-24, 24]) {
+      T.tubo(g, c => { c.beginPath(); c.moveTo(dx, 0); c.lineTo(dx, 8 - alto); }, '#DCE6EE', 7, 4);
+      T.tubo(g, c => { c.beginPath(); c.moveTo(dx - 12, 0); c.lineTo(dx + 12, 0); }, '#DCE6EE', 7, 4);
+    }
+    const cam = c => T.rr(c, -36, -alto - 8, 72, 20, 6);
+    T.vol(g, cam, T.PAPEL, { sombra: '#D9CDB3', dx: 0, dy: -6, w: 0 });
+    g.save(); cam(g); g.clip(); g.fillStyle = T.ROJO; for (const sx of [-30, -6, 18]) g.fillRect(sx, -alto - 8, 12, 20); g.restore();
     cam(g); T.linea(g, 5);
     g.restore();
   }
@@ -4057,46 +4128,19 @@
     g.restore();
   }
 
-  // La zapatilla: trota a saltitos, se estira al saltar y se aplasta al caer. El origen es donde pisa.
-  function zapatilla(g, e, vis) {
+  // El corredor: el presentador de la tele en chándal rojo. En el suelo corre; en el aire va en zancada de vallista;
+  // al tropezar se lleva las manos a la cabeza y da un bote.
+  const ATLETA = Object.assign({}, P.AJUSTE, { ropa: 'chandal', chaqueta: T.ROJO, calzado: 'zapatilla' });
+  function corredor(g, e, vis) {
     const n = vis.n, t = vis.t, y = altura(e, n), aire = y > 0;
     const tr = vis.tropiezo === undefined ? 99 : t - vis.tropiezo, cae = tr < 24;
-    const fase = e.dist[Math.min(n, TOTAL)] * 0.07;
-    const bote = aire ? 0 : Math.abs(Math.sin(fase)) * 18;
-    const u = aire ? (n - e.salto) / J : 0;
-    let sx = 1, sy = 1;
-    if (aire) { const k = Math.cos(u * Math.PI); sy = 1 + k * 0.28; sx = 1 - k * 0.17; }
-    else { const k = Math.abs(Math.cos(fase)); sy = 1 - k * 0.09; sx = 1 + k * 0.06; }
-    if (vis.aterriza !== undefined && t - vis.aterriza < 7) { const k = 1 - (t - vis.aterriza) / 7; sy = 1 - 0.34 * k; sx = 1 + 0.24 * k; }
-    g.save(); g.globalAlpha = 0.28; T.elip(g, RX + 6, SUELO + 12, 96 - y * 0.25, 13 - y * 0.03); g.fillStyle = T.TINTA; g.fill(); g.restore();
     // rayas de velocidad
-    g.beginPath(); for (const [dy, l] of [[-40, 46], [-78, 30], [-112, 40]]) { g.moveTo(RX - 124 - ((t * 9 + dy) % 30), SUELO - y - bote + dy); g.lineTo(RX - 124 - l - ((t * 9 + dy) % 30), SUELO - y - bote + dy); } T.linea(g, 5, T.PAPEL);
-    g.save(); g.translate(RX, SUELO - y - bote - (cae ? Math.sin(tr / 24 * Math.PI) * 60 : 0));
-    g.rotate(cae ? ZZ.e.io(tr / 24) * 6.2832 : aire ? -0.34 + u * 0.62 : Math.sin(fase) * 0.11);
-    g.scale(sx * ESC, sy * ESC);
-    const cuerpo = c => {
-      c.beginPath(); c.moveTo(-90, -28); c.lineTo(-94, -116); c.quadraticCurveTo(-92, -146, -60, -142); c.lineTo(-16, -134);
-      c.quadraticCurveTo(12, -90, 62, -78); c.quadraticCurveTo(104, -66, 102, -28); c.closePath();
-    };
-    // la lengüeta y el lazo, por detrás
-    T.vol(g, c => T.rr(c, -50, -172, 44, 52, 14), '#FFFFFF', { sombra: '#D9E1EA', dx: -6, dy: 0, w: 6 });
-    const lazo = Math.sin(t * 0.5) * 0.25;
-    for (const sg of [-1, 1]) { g.save(); g.translate(-8, -132); g.rotate(sg * (0.9 + lazo) - 0.3); T.vol(g, c => T.elip(c, 0, -22, 10, 22), '#FFFFFF', { sombra: '#D9E1EA', dx: -3, dy: 0, w: 5 }); g.restore(); }
-    T.vol(g, cuerpo, T.ROJO, { sombra: '#C92F47', dx: -10, dy: -8, w: 7 });
-    // puntera, talón y cordones
-    g.save(); cuerpo(g); g.clip();
-    T.circ(g, 98, -22, 50); T.pinta(g, '#FFFFFF', 6);
-    T.rr(g, -100, -124, 26, 100, 8); T.pinta(g, T.AMARILLO, 6);
-    g.restore();
-    g.beginPath(); for (const [x, yy] of [[2, -104], [22, -92], [42, -84]]) { g.moveTo(x - 9, yy + 10); g.lineTo(x + 9, yy - 12); } T.linea(g, 7, '#FFFFFF');
-    cuerpo(g); T.linea(g, 7);
-    // suela
-    T.vol(g, c => { c.beginPath(); c.moveTo(-96, -10); c.quadraticCurveTo(-98, -32, -82, -34); c.lineTo(88, -34); c.quadraticCurveTo(108, -30, 104, -10); c.quadraticCurveTo(100, 4, 80, 4); c.lineTo(-78, 4); c.quadraticCurveTo(-94, 4, -96, -10); c.closePath(); },
-      '#FFFFFF', { sombra: '#D9E1EA', dx: 0, dy: -9, w: 7 });
-    g.beginPath(); for (let i = 0; i < 6; i++) { g.moveTo(-70 + i * 30, 4); g.lineTo(-70 + i * 30, -6); } T.linea(g, 4, '#B9C6D2');
-    // la cara, bien grande en el costado
-    g.translate(-30, -82); g.scale(0.92, 0.92);
-    P.cara(g, cae ? 'susto' : e.enMeta ? 'euforico' : aire ? 'contento' : 'tension', t, { ex: 22, ey: -8, by: 20, piel: T.ROJO, mira: { x: 0.7, y: 0 } });
+    g.beginPath(); for (const [dy, l] of [[-40, 46], [-78, 30], [-112, 40]]) { g.moveTo(RX - 70 - ((t * 9 + dy) % 30), SUELO - y + dy * ESC); g.lineTo(RX - 70 - l * ESC - ((t * 9 + dy) % 30), SUELO - y + dy * ESC); } T.linea(g, 5, T.PAPEL);
+    g.save(); g.translate(RX, SUELO);
+    if (vis.aterriza !== undefined && t - vis.aterriza < 7) { const k = 1 - (t - vis.aterriza) / 7; g.scale(1 + 0.12 * k, 1 - 0.16 * k); }
+    const expr = cae ? 'susto' : e.enMeta ? 'euforico' : aire ? 'contento' : 'tension';
+    // en el aire se para la zancada con la pierna de delante arriba (y sin parpadear)
+    P.entero(g, 0, 0, ESC, ATLETA, expr, aire ? 11.9 : t, cae ? 'manosCabeza' : 'corre', y / ESC + (cae ? Math.sin(tr / 24 * Math.PI) * 70 : 0));
     g.restore();
   }
 
@@ -4109,35 +4153,35 @@
     const n = Math.min(vis.n, TOTAL), t = vis.t, d = e.dist[n], N = NIV[e.nivel];
     T.capa(g, vis, 'deportes', fondo);
     dirigible(g, t);
-    g.save(); g.translate(-((d * 0.14) % 640), 300); T.capa(g, vis, 'deportesGrada', grada, 1280, 292); g.restore();
-    g.save(); g.translate(-((d * 0.5) % 640), 586); T.capa(g, vis, 'deportesCarteles', carteles, 1280, 72); g.restore();
+    g.save(); g.translate(-((d * 0.14) % 640), 300); T.capa(g, vis, 'deportesGrada2', grada, 1280, 230); g.restore();
+    g.save(); g.translate(-((d * 0.5) % 640), 516); T.capa(g, vis, 'deportesCarteles2', carteles, 1280, 64); g.restore();
     pista(g, d);
     // la meta: dos postes y la cinta
     const xm = RX + e.dMeta - d, hayMeta = xm > -80 && xm < 760;
     if (hayMeta) {
-      T.tubo(g, c => { c.beginPath(); c.moveTo(xm + 34, SUELO - 24); c.lineTo(xm + 34, SUELO - 300); }, T.PAPEL, 11, 5);
-      if (!e.enMeta) cinta(g, xm + 34, SUELO - 190, xm, SUELO - 160);
+      T.tubo(g, c => { c.beginPath(); c.moveTo(xm + 30, SUELO - 30); c.lineTo(xm + 30, SUELO - 230); }, T.PAPEL, 10, 5);
+      if (!e.enMeta) cinta(g, xm + 30, SUELO - 136, xm, SUELO - 114);
     }
     vis.ch.dibuja(g, 0);
     const delante = [];
     for (const o of e.obs) {
       const x = RX + o.d - d;
-      if (x < -140 || x > 780) continue;
+      if (x < -100 || x > 740) continue;
       const dt = n - o.llega;
       if (o.balon) {
-        if (o.estado === 2) balon(g, x - dt * 3, SUELO - 240 - dt * 9 + dt * dt * 0.3, t, true);
+        if (o.estado === 2) balon(g, x - dt * 3, SUELO - 205 - dt * 9 + dt * dt * 0.3, t, true);
         else {
-          balon(g, x, SUELO - 240 + Math.sin(t * 0.2 + o.llega) * 5, t, false);
+          balon(g, x, SUELO - 205 + Math.sin(t * 0.2 + o.llega) * 5, t, false);      // pasa justo por encima de la cabeza
           g.save(); g.globalAlpha = 0.2; T.elip(g, x, SUELO + 12, 24, 7); g.fillStyle = T.TINTA; g.fill(); g.restore();
         }
       } else if (x > RX) delante.push([x, o.estado === 2 ? Math.min(1, dt / 9) : 0]);
       else valla(g, x, N.alto, o.estado === 2 ? Math.min(1, dt / 9) : 0);
     }
-    zapatilla(g, e, vis);
+    corredor(g, e, vis);
     for (const v of delante) valla(g, v[0], N.alto, v[1]);
     if (hayMeta) {
-      T.tubo(g, c => { c.beginPath(); c.moveTo(xm - 34, SUELO + 40); c.lineTo(xm - 34, SUELO - 236); }, T.PAPEL, 11, 5);
-      if (!e.enMeta) cinta(g, xm, SUELO - 160, xm - 34, SUELO - 130);
+      T.tubo(g, c => { c.beginPath(); c.moveTo(xm - 30, SUELO + 30); c.lineTo(xm - 30, SUELO - 180); }, T.PAPEL, 10, 5);
+      if (!e.enMeta) cinta(g, xm, SUELO - 114, xm - 30, SUELO - 92);
     }
     vis.ch.dibuja(g, 1);
   }
@@ -4145,7 +4189,7 @@
   function efectos(e, vis, ev, son) {
     for (const x of ev) {
       if (x.t === 'salta') { son && son.agarra(); }
-      else if (x.t === 'aterriza') { vis.aterriza = vis.t; T.polvo(vis.ch, RX - 30, SUELO + 4, 6, '#F6C9A0', 5, 12, 0); }
+      else if (x.t === 'aterriza') { vis.aterriza = vis.t; T.polvo(vis.ch, RX - 24, SUELO + 2, 6, '#F6C9A0', 5, 12, 0); }
       else if (x.t === 'pasa') {
         if (x.limpio) { T.estrellas(vis.ch, RX + 30, SUELO - 40, 5, T.AMARILLO, 8, 15, 1); son && son.golpe(); }
         if (x.racha % 5 === 0) { T.palabra(vis.ch, '¡' + x.racha + ' SEGUIDAS!', 330, 160, T.AMARILLO, 52, 1, true); son && son.acierto(); }
@@ -4156,11 +4200,11 @@
         son && son.fallo();
       } else if (x.t === 'balonazo') {
         vis.tropiezo = vis.t; vis.temblor = 12;
-        T.estrellas(vis.ch, RX + 10, SUELO - 236, 9, T.PAPEL, 10, 20, 1);
+        T.estrellas(vis.ch, RX + 10, SUELO - 200, 9, T.PAPEL, 10, 20, 1);
         T.palabra(vis.ch, '¡BALONAZO!', 330, 160, T.ROJO, 56, 1, true);
         son && son.pum();
       } else if (x.t === 'meta') {
-        T.confeti(vis.ch, RX + 30, SUELO - 260, 40, [T.AMARILLO, T.ROJO, T.MENTA, T.PAPEL, T.AZUL], 14, 1);
+        T.confeti(vis.ch, RX + 30, SUELO - 200, 40, [T.AMARILLO, T.ROJO, T.MENTA, T.PAPEL, T.AZUL], 14, 1);
         T.palabra(vis.ch, x.limpia ? '¡CARRERA LIMPIA!' : '¡META!', 330, 160, T.AMARILLO, x.limpia ? 50 : 70, 1, true);
         son && son.sol();
       }
@@ -6311,6 +6355,46 @@
       'Mi duelo de antes me ha ganado': 'My past self beat me',
       'Empate conmigo mismo': 'Tied my past self',
       '¿Me superas?': 'Beat that?',
+      'PENALTIS': 'PENALTY',
+      'Toca la portería donde quieras tirar': 'Tap the goal where you want to shoot',
+      '¡GOL!': 'GOAL!',
+      '¡PARADA!': 'SAVED!',
+      'OTRA TANDA': 'AGAIN',
+      'Sin premio: solo por gusto': 'No prize: just for fun',
+      'RETOCAR': 'TWEAK',
+      'GORROS': 'HATS',
+      'ORIGINAL': 'ORIGINAL',
+      'PIEL': 'SKIN',
+      'PEINADO': 'STYLE',
+      'PELO': 'HAIR',
+      'ROPA': 'TOP',
+      'CORTO': 'SHORT',
+      'RIZOS': 'CURLS',
+      'MELENA': 'LONG',
+      'COLETA': 'TAIL',
+      'Gratis: cámbialo cuando quieras': 'Free: change it any time',
+      'CANAL DEL DÍA': 'DAILY CHANNEL',
+      'Canal del día': 'Daily channel',
+      'DEL DÍA': 'DAILY',
+      'UN INTENTO AL DÍA': 'ONE TRY A DAY',
+      'El mismo canal para todos hoy': 'Same channel for all today',
+      'Va a la tabla del canal del día': 'Goes to the daily channel table',
+      'El mismo para todos. Un intento: cuenta el primero.': 'Same for all. One try: the first counts.',
+      'Un momento…': 'One moment…',
+      'El canal del día necesita conexión: es el mismo para todos y la tabla está en el servidor.': 'The daily channel needs internet: it is the same for all and its table is online.',
+      'Tu marca aún no ha llegado: vuelve a mirar en un momento.': 'Your score has not arrived yet: look again soon.',
+      'Nadie lo ha jugado todavía hoy.': 'Nobody played it yet today.',
+      'Tu intento de hoy ya está gastado': "Today's try is used up",
+      '1 persona lo ha jugado hoy': '1 has played it today',
+      'En verde, tus amigos': 'Green: your friends',
+      '¡JUGAR!': 'PLAY!',
+      'Hoy ya lo has jugado': 'Already played today',
+      'Ahora no se puede: prueba luego': 'Not now: try later',
+      'puntos': 'points',
+      'puesto': 'rank',
+      'INTENTO GASTADO': 'TRY USED UP',
+      '¡JUEGA HOY!': 'PLAY TODAY!',
+      'SIN CONEXIÓN': 'OFFLINE',
       'no es una persona': 'not a person',
       'Tu duelo anterior, grabado': 'Your last duel, recorded',
       'Juega ahora mismo:': 'Playing right now:',
@@ -6638,6 +6722,10 @@
     },
 
     patrones: [
+      [/^(\d) DE (\d)$/, '$1 OF $2'],
+      [/^Tu mejor tanda: (\d) de (\d)$/, 'Best round: $1 of $2'],
+      [/^(\d+) personas lo han jugado hoy$/, '$1 have played it today'],
+      [/^TU MARCA: (\d+)$/, 'SCORE: $1'],
       // título, placas y vestuario
       [/^Cuota: (\d+),(\d) % · (\d+) zkcoins de prueba$/, 'Share: $1.$2% · $3 test zkcoins'],
       [/^Cuota: (\d+),(\d) % · prueba (.+)$/, 'Share: $1.$2% · test $3'],
@@ -7463,6 +7551,32 @@
     if (navigator.share) navigator.share({ title: 'ZikZak', text: txt, url }).catch(e => { if (!e || e.name !== 'AbortError') copia(); });
     else copia();
   }
+  // El canal del día (1.28): el mismo canal y la misma semilla para todos, un intento al día y una tabla. Lo reparte el servidor,
+  // que es quien sabe la semilla y quien cuenta los puntos; sin conexión no hay canal del día. Mi marca se guarda hasta que el
+  // servidor la apunta: si se corta la red, se manda la próxima vez que se mire la cartelera.
+  function pideDia() {
+    const p = guarda.lee('diaCierre', null);
+    (p ? srv.llama({ accion: 'diaAcaba', dia: p.dia, grab: p.grab }) : Promise.resolve(null)).then(f => {
+      if (f && f.error !== 'red') guarda.pon('diaCierre', null);
+      return f && f.canal ? f : srv.llama({ accion: 'dia' });
+    }).then(f => { if (f && ZZ.canales[f.canal] && Array.isArray(f.tabla)) A.dia = f; });
+  }
+  function empiezaDia() {
+    if (A.diaPide) return;
+    A.diaPide = true;
+    srv.llama({ accion: 'diaEmpieza', version: ZZ.NUCLEO, nombre: perfil.alias }).then(f => {
+      A.diaPide = false;
+      if (A.est !== 'dia') return;
+      if (!f || !ZZ.canales[f.canal]) { A.aviso = { txt: f && f.error === 'hecho' ? 'Hoy ya lo has jugado' : 'Ahora no se puede: prueba luego', t: A.t }; pideDia(); return; }
+      if (A.dia) A.dia.hecho = true;
+      A.duelo = { tipo: 'dia', dia: f.dia, rondas: [{ id: f.canal, nivel: f.nivel, semilla: f.semilla, grab: null }], i: 0, res: [], pts: [], rival: null };
+      empiezaRonda();
+    });
+  }
+  function comparteDia() {
+    const f = A.dia, c = ZZ.canales[f.canal], yo = f.tabla.find(q => q.mio);
+    manda('ZikZak · ' + ZZ.tr('Canal del día') + ' ' + f.dia + ': ' + ZZ.tr(c.nombre) + ' ' + f.mios + ' ' + ZZ.tr('puntos') + (yo ? ' (' + ZZ.tr('puesto') + ' ' + yo.puesto + '/' + f.jugados + ')' : '') + ' ' + ZZ.tr('¿Me superas?'));
+  }
   const guardaPerfil = () => guarda.pon('perfil', perfil);
   son.pon(perfil.mudo);
   // lo que los demás ven de mí en la sala: un nombre de la casa (sin datos personales) y mi pinta
@@ -7511,7 +7625,7 @@
   const miPinta = () => {
     const d = A.duelo;
     if (d && d.tipo === 'turnos') return P.PINTAS[d.pintas[d.fase - 1] % P.PINTAS.length];
-    return P.conRopa(P.PINTAS[perfil.pinta % P.PINTAS.length], perfil.puesto);
+    return P.conRopa(P.conLook(P.PINTAS[perfil.pinta % P.PINTAS.length], perfil.look), perfil.puesto);
   };
   const yoNombre = () => (A.duelo && A.duelo.yoNombre) || 'TÚ';
   const coma = (v, d = 1) => v.toFixed(d).replace('.', ',');
@@ -7780,6 +7894,7 @@
       ir('pase');
       return;
     }
+    if (d.tipo === 'dia') { guarda.pon('diaCierre', { dia: d.dia, grab: d.rondas[0].mia }); ir('dia'); return; }      // lo apunta el servidor al entrar en la cartelera
     if (d.tipo === 'reto') {
       // mi partida, convertida en un texto que se puede mandar
       A.codigo = ZZ.codigo.crea({ alias: perfil.alias, pinta: perfil.pinta, semilla: d.semilla, rondas: d.rondas.map(r => ({ id: r.id, nivel: r.nivel, grab: r.mia })) });
@@ -8054,7 +8169,7 @@
   // --- ensayo ------------------------------------------------------------------------------------
   // --- vestuario: la pinta y la primera ropa, que se compra con zkcoins de prueba ---------------------
   EST.vestuario = {
-    entra() { A.color = T.VIOLETA; A.aviso = null; },
+    entra() { A.color = T.VIOLETA; A.aviso = null; A.retoca = false; },
     pinta(gg) {
       fondoPantalla(gg, T.VIOLETA, 320, 250);
       T.texto(gg, 'VESTUARIO', 320, 66, 60, { color: T.AMARILLO, w: 13 });
@@ -8068,7 +8183,8 @@
       T.circ(gg, 320, 278, 130); T.linea(gg, 7);
       boton(gg, 'pintaA', 56, 240, 100, 76, '<', T.AMARILLO, () => { perfil.pinta = (perfil.pinta + P.PINTAS.length - 1) % P.PINTAS.length; guardaPerfil(); son.cara(); publica({}); }, { tam: 44, ctxt: T.TINTA });
       boton(gg, 'pintaB', 484, 240, 100, 76, '>', T.AMARILLO, cambiaPinta, { tam: 44, ctxt: T.TINTA });
-      P.ROPA.forEach((r, i) => {
+      if (A.retoca) retoques(gg);
+      else P.ROPA.forEach((r, i) => {
         const x = 36 + (i % 2) * 292, y = 440 + Math.floor(i / 2) * 132, mia = perfil.ropa.indexOf(r.id) >= 0, puesta = perfil.puesto === r.id;
         T.rr(gg, x + 5, y + 8, 276, 116, 20); T.pinta(gg, T.TINTA, 5);
         T.rr(gg, x, y, 276, 116, 20); T.pinta(gg, puesta ? T.AMARILLO : T.PAPEL, 5);
@@ -8092,10 +8208,34 @@
         }, { tam: 21 });
       });
       if (A.aviso && A.t - A.aviso.t < 150) T.texto(gg, A.aviso.txt, 320, 420, 24, ui(T.AMARILLO));
-      boton(gg, 'volver', 220, 736, 200, 62, 'VOLVER', T.TINTA, () => ir(A.vuelve || 'plaza'), { tam: 26 });
+      boton(gg, 'retocar', 40, 736, 270, 62, A.retoca ? 'GORROS' : 'RETOCAR', T.MENTA, () => { A.retoca = !A.retoca; A.aviso = null; }, { tam: 26 });
+      boton(gg, 'volver', 330, 736, 270, 62, 'VOLVER', T.TINTA, () => ir(A.vuelve || 'plaza'), { tam: 26 });
     },
     fuera(gg, L) { miPlaca(gg, L); },
   };
+  // Los retoques (1.29), gratis: cuatro filas de muestras. Se empieza desde lo que trae la pinta; «ORIGINAL» la deja como venía.
+  function retoques(gg) {
+    const l = P.lookDe(perfil.look) || P.lookDePinta(P.PINTAS[perfil.pinta % P.PINTAS.length]);
+    const pon = (k, v) => { const n = l.slice(); n[k] = v; perfil.look = P.lookN(n); guardaPerfil(); son.cara(); animo('yo', 1); };
+    const FILAS = [['PIEL', P.PIELES], ['PEINADO', P.PELOS], ['PELO', P.C_PELO], ['ROPA', P.C_ROPA]];
+    FILAS.forEach(([nombre, cosas], k) => {
+      const y = 476 + k * 64;
+      T.texto(gg, nombre, 46, y, 22, ui(T.PAPEL, { al: 'left' }));
+      cosas.forEach((c, i) => {
+        if (k === 1) {      // el peinado va con su nombre
+          const x = 196 + i * 104, sel = l[1] === i;
+          boton(gg, 'pe' + i, x, y - 25, 96, 48, c.toUpperCase(), sel ? T.AMARILLO : T.PAPEL, () => pon(1, i), { tam: 17, ctxt: T.TINTA });
+          return;
+        }
+        const x = 218 + i * 66;
+        if (l[k] === i) { T.circ(gg, x, y, 30); T.linea(gg, 6, T.AMARILLO); }
+        T.circ(gg, x, y, 22); T.pinta(gg, c, 5);
+        zona('rt' + k + i, A.L.px + x - 32, A.L.py + y - 32, 64, 64, () => pon(k, i));
+      });
+    });
+    if (perfil.look) boton(gg, 'original', 474, 330, 120, 52, 'ORIGINAL', T.PAPEL, () => { perfil.look = 0; guardaPerfil(); son.cara(); }, { tam: 18, ctxt: T.TINTA });
+    if (!A.aviso) T.texto(gg, 'Gratis: cámbialo cuando quieras', 320, 424, 22, ui(T.AMARILLO));
+  }
 
   EST.ensayo = {
     entra() { A.color = T.AZUL; A.duelo = null; A.ronda = null; A.ensayoScroll = 0; A.ensayoMaxScroll = 0; A.ensayoDedo = null; },
@@ -8132,6 +8272,111 @@
         T.texto(gg, 'DESLIZA', 570, 704, 16, ui(T.PAPEL, { al: 'right' }));
       }
       boton(gg, 'volver', 210, 732, 220, 76, 'VOLVER', T.TINTA, () => ir(A.vuelve || 'plaza'), { tam: 32 });
+    },
+    fuera(gg, L) { miPlaca(gg, L); },
+  };
+
+  // --- el canal del día (1.28): el canal de hoy, mi intento y la tabla -----------------------------------------
+  EST.dia = {
+    entra() { A.color = T.VIOLETA; A.duelo = null; A.ronda = null; pideDia(); },
+    pinta(gg) {
+      fondoPantalla(gg, T.VIOLETA, 320, 90);
+      T.texto(gg, 'CANAL DEL DÍA', 320, 80, 64, { color: T.AMARILLO, w: 13 });
+      const f = A.dia, c = f && ZZ.canales[f.canal];
+      if (!c) {
+        parrafo(gg, enLinea ? 'Un momento…' : 'El canal del día necesita conexión: es el mismo para todos y la tabla está en el servidor.', 320, 320, 520, 28, T.PAPEL, true);
+        boton(gg, 'volver', 210, 732, 220, 76, 'VOLVER', T.TINTA, () => ir(A.vuelve || 'plaza'), { tam: 32 });
+        return;
+      }
+      T.texto(gg, 'El mismo para todos. Un intento: cuenta el primero.', 320, 146, 22, ui(T.PAPEL, { peso: 700 }));
+      T.rr(gg, 32, 190, 584, 130, 26); T.pinta(gg, T.TINTA, 6);
+      T.rr(gg, 28, 180, 584, 130, 26); T.pinta(gg, T.PAPEL, 6);
+      T.rr(gg, 44, 198, 92, 92, 20); T.pinta(gg, c.color, 6);
+      T.texto(gg, String(c.num), 90, 246, 60, { w: 8, ds: 3 });
+      T.texto(gg, c.nombre, 156, 220, 32, { al: 'left', color: T.TINTA, w: 0 });
+      T.texto(gg, c.orden, 156, 258, 24, ui(T.mezcla(c.color, T.TINTA, 0.25), { al: 'left' }));
+      T.texto(gg, 'NIVEL ' + f.nivel, 156, 290, 18, ui(T.TINTA, { al: 'left' }));
+      // la tabla: los cinco mejores, mis amigos (en verde) y yo
+      if (!f.tabla.length) parrafo(gg, f.hecho ? 'Tu marca aún no ha llegado: vuelve a mirar en un momento.' : 'Nadie lo ha jugado todavía hoy.', 320, 420, 520, 26, T.PAPEL, true);
+      f.tabla.forEach((q, i) => {
+        const y = 362 + i * 32, col = q.mio ? T.TINTA : q.amigo ? T.MENTA : T.PAPEL;
+        if (q.mio) { T.rr(gg, 40, y - 15, 560, 30, 12); T.pinta(gg, T.AMARILLO, 0); }
+        T.texto(gg, String(q.puesto), 86, y + 1, 21, ui(col, { al: 'right' }));
+        T.texto(gg, q.mio ? 'TÚ' : q.nombre, 106, y + 1, 21, ui(col, { al: 'left' }));
+        T.texto(gg, String(q.puntos), 584, y + 1, 21, ui(col, { al: 'right' }));
+      });
+      const pie = f.hecho && f.mios === null ? 'Tu intento de hoy ya está gastado' : f.jugados === 1 ? '1 persona lo ha jugado hoy' : f.jugados + ' personas lo han jugado hoy';
+      T.texto(gg, pie, 320, 690, 20, ui(T.PAPEL, { peso: 700 }));
+      if (f.tabla.some(q => q.amigo)) T.texto(gg, 'En verde, tus amigos', 320, 716, 18, ui(T.MENTA, { peso: 700 }));
+      if (!f.hecho) boton(gg, 'diaJugar', 40, 732, 330, 76, '¡JUGAR!', T.ROJO, empiezaDia, { tam: 38 });
+      else if (f.mios !== null) boton(gg, 'diaComparte', 40, 732, 330, 76, 'COMPARTIR', T.MENTA, comparteDia, { tam: 30 });
+      boton(gg, 'volver', 390, 732, 210, 76, 'VOLVER', T.TINTA, () => ir(A.vuelve || 'plaza'), { tam: 30 });
+    },
+    fuera(gg, L) { miPlaca(gg, L); },
+  };
+
+  // --- penaltis (1.29): cinco tiros contra AJUSTE, que hace de portero. Sin premio: es para pasar el rato ----------------------
+  // Se toca dónde va el tiro (seis sitios). El portero se tira a un lado y para si acierta,
+  // salvo un tiro alto, que solo para si además salta. Solo se guarda la mejor tanda.
+  const PEN = { x: 110, y: 230, w: 420, h: 230, tiros: 5, by: 650 };
+  function tira(c, r) {
+    // se tira al lado del tiro el 45 % de las veces y, si no, a uno de los otros dos: se marcan unos tres de cada cinco
+    const p = A.pen, otros = [-1, 0, 1].filter(l => l !== c - 1), porLado = Math.random() < 0.45 ? c - 1 : otros[Math.floor(Math.random() * 2)], porAlto = Math.random() < 0.5;
+    const gol = !(porLado === c - 1 && (r === 1 || porAlto));
+    p.tiro = { t: 0, gol, porLado, porAlto, x: PEN.x + (c + 0.5) * PEN.w / 3 + (Math.random() - 0.5) * 50, y: PEN.y + (r + 0.5) * PEN.h / 2 + (Math.random() - 0.5) * 36 };
+  }
+  console.assert([0, 1, 2].every(c => [0, 1].every(r => { A.pen = {}; tira(c, r); const v = A.pen.tiro; return v.x > PEN.x && v.x < PEN.x + PEN.w && v.y > PEN.y && v.y < PEN.y + PEN.h; })), 'penaltis: el tiro va dentro de la portería');
+  EST.penaltis = {
+    entra() { A.color = T.MENTA; A.pen = { goles: [], tiro: null }; },
+    tic() {
+      const p = A.pen, v = p.tiro;
+      if (!v) return;
+      v.t++;
+      if (v.t === 26) {
+        p.goles.push(v.gol);
+        if (v.gol) { son.punto(); confetiPantalla(v.x, v.y, 30); } else son.sinPunto();
+      }
+      if (v.t >= 76) {
+        p.tiro = null;
+        const g = p.goles.filter(Boolean).length;
+        if (p.goles.length === PEN.tiros && g > (perfil.penMejor || 0)) { perfil.penMejor = g; guardaPerfil(); }
+      }
+    },
+    pinta(gg) {
+      const p = A.pen, v = p.tiro, fin = !v && p.goles.length >= PEN.tiros, { x, y, w, h } = PEN;
+      for (let i = 0; i < 9; i++) { gg.fillStyle = i % 2 ? CESPED : CESPED2; gg.fillRect(0, i * 100, PW, 100); }
+      T.texto(gg, 'PENALTIS', 320, 66, 62, { color: T.AMARILLO, w: 13 });
+      for (let i = 0; i < PEN.tiros; i++) { const g = p.goles[i]; T.circ(gg, 200 + i * 60, 140, 20); T.pinta(gg, g === undefined ? T.PAPEL : g ? T.MENTA : T.ROJO, 5); }
+      // la portería
+      gg.fillStyle = 'rgba(255,255,255,0.16)'; gg.fillRect(x, y, w, h);
+      gg.beginPath();
+      for (let i = x + 30; i < x + w; i += 30) { gg.moveTo(i, y); gg.lineTo(i, y + h); }
+      for (let j = y + 30; j < y + h; j += 30) { gg.moveTo(x, j); gg.lineTo(x + w, j); }
+      T.linea(gg, 2, 'rgba(255,255,255,0.55)');
+      for (const px of [x - 16, x + w - 2]) { T.rr(gg, px, y - 16, 18, h + 16, 8); T.pinta(gg, T.PAPEL, 5); }
+      T.rr(gg, x - 16, y - 16, w + 34, 18, 8); T.pinta(gg, T.PAPEL, 5);
+      gg.fillStyle = 'rgba(255,255,255,0.7)'; gg.fillRect(40, y + h, PW - 80, 6);      // la línea de gol
+      // el portero: en medio, o tirándose a su lado
+      const kp = v ? ZZ.e.out3(ZZ.lim((v.t - 4) / 16, 0, 1)) : 0, ge = v ? ['dosArriba', v.gol ? 'susto' : 'euforico'] : P.gesto(P.AJUSTE, 'reto');
+      gg.save(); gg.translate(320 + (v ? v.porLado : 0) * 128 * kp, y + h - 4 - (v && v.porAlto ? 46 * kp : 0)); gg.rotate((v ? v.porLado : 0) * 1.05 * kp);
+      P.entero(gg, 0, 0, 0.6, P.AJUSTE, ge[1], A.t, ge[0]);
+      gg.restore();
+      // el balón: en el punto de penalti, o volando adonde se ha tocado
+      gg.fillStyle = 'rgba(255,255,255,0.7)'; T.elip(gg, 320, PEN.by + 30, 22, 7); gg.fill();
+      const kb = v ? ZZ.e.out3(ZZ.lim(v.t / 26, 0, 1)) : 0, bx = ZZ.mix(320, v ? v.x : 320, kb), by = ZZ.mix(PEN.by, v ? v.y : PEN.by, kb) - Math.sin(kb * Math.PI) * 50, br = ZZ.mix(28, 15, kb);
+      T.circ(gg, bx, by, br); T.pinta(gg, T.PAPEL, 5); T.circ(gg, bx, by, br * 0.38); T.pinta(gg, T.TINTA, 0);
+      if (v && v.t >= 26) T.texto(gg, v.gol ? '¡GOL!' : '¡PARADA!', 320, 540, 76, { color: v.gol ? T.AMARILLO : T.ROJO, w: 13 });
+      if (fin) {
+        const g = p.goles.filter(Boolean).length;
+        T.texto(gg, g + ' DE ' + PEN.tiros, 320, 540, 80, { color: T.AMARILLO, w: 13 });
+        T.texto(gg, 'Tu mejor tanda: ' + (perfil.penMejor || 0) + ' de ' + PEN.tiros, 320, 600, 24, ui(T.PAPEL, { w: 5 }));
+        boton(gg, 'penOtra', 40, 740, 330, 76, 'OTRA TANDA', T.ROJO, () => { A.pen = { goles: [], tiro: null }; }, { tam: 32 });
+      } else if (!v) {
+        T.texto(gg, 'Toca la portería donde quieras tirar', 320, 540, 24, ui(T.PAPEL, { w: 5 }));
+        T.texto(gg, 'Sin premio: solo por gusto', 320, 576, 20, ui(T.PAPEL, { w: 5, peso: 700 }));
+        for (let c = 0; c < 3; c++) for (let r = 0; r < 2; r++) zona('pen' + c + r, A.L.px + x + c * w / 3, A.L.py + y + r * h / 2, w / 3, h / 2, () => { tira(c, r); son.golpe(); });
+      }
+      boton(gg, 'volver', fin ? 390 : 210, 740, fin ? 210 : 220, 76, 'VOLVER', T.TINTA, () => ir(A.vuelve || 'plaza'), { tam: 30 });
     },
     fuera(gg, L) { miPlaca(gg, L); },
   };
@@ -8385,10 +8630,10 @@
     T.texto(gg, 'CANAL ' + r.canal.num + ' · ' + r.canal.nombre, 0, -h / 2 + 36, 28, ui(T.PAPEL));
     const kc = ZZ.e.out3(ZZ.lim((A.te - 10) / 40, 0, 1)), listo = A.te >= 58;
     if (!d.rival) {
-      T.texto(gg, ens ? 'TU PUNTUACIÓN' : yoNombre(), 0, -98, 26, ui(T.TINTA));
+      T.texto(gg, ens || d.tipo === 'dia' ? 'TU PUNTUACIÓN' : yoNombre(), 0, -98, 26, ui(T.TINTA));
       T.texto(gg, String(Math.round(r.pYo * kc)), 0, 0, 120, { color: T.AMARILLO, w: 18, ds: 7 });
       const mej = perfil.mejores[r.canal.id + r.nivel] || 0;
-      T.texto(gg, ens ? 'NIVEL ' + r.nivel + ' · MEJOR MARCA: ' + mej : d.tipo === 'reto' ? 'Queda grabado para tu rival' : 'Después le toca a JUGADOR 2', 0, 104, 24, ui(T.TINTA));
+      T.texto(gg, ens ? 'NIVEL ' + r.nivel + ' · MEJOR MARCA: ' + mej : d.tipo === 'reto' ? 'Queda grabado para tu rival' : d.tipo === 'dia' ? 'Va a la tabla del canal del día' : 'Después le toca a JUGADOR 2', 0, 104, 24, ui(T.TINTA));
       if (listo && r.record) TV.sello(gg, '¡RÉCORD!', 160, 152, 36, T.MENTA, (A.te - 58) / 8);
       gg.restore();
       if (listo && ens) {
@@ -8620,6 +8865,11 @@
   const SOLARES = [[300, 960, 1.05], [330, 1400, 0.95, 1], [1660, 960, 0.75], [1640, 1400, 0.8], [560, 1760, 0.9], [980, 1600, 1.1, 1], [1400, 1760, 0.75], [660, 1300, 0.9]]
     .map((c, i) => ({ k: i + 1, x: c[0], y: c[1], s: c[2], alta: c[3] ? 104 : 0, an: 116, al: 246 + (c[3] ? 104 : 0) }));
   const FUENTE = { x: 980, y: 1010, s: 1, an: 110, al: 170 };
+  // La cartelera del canal del día (1.28), en la plazoleta, a la izquierda de la fuente. No estorba el paso, como las farolas;
+  // «caja» solo dice dónde se para quien va a mirarla.
+  const CARTEL = { x: 720, y: 1090, caja: [0, 0, 0, 1106] };
+  // La portería de los penaltis (1.29), en el césped de la derecha, entre dos solares. Tampoco estorba el paso.
+  const PORT = { x: 1700, y: 1190, caja: [0, 0, 0, 1206] };
   const FAROLAS = [[700, 800], [1260, 800], [520, 1070], [1440, 1070], [1250, 1300], [980, 1790]].map(c => ({ x: c[0], y: c[1] }));      // finas: no estorban el paso
   // Lo que no se atraviesa. x, y: el centro de la puerta, en el suelo; an: medio ancho; al: alto del dibujo (los dos a tamaño 1).
   // La caja es el suelo que ocupa, con el margen de la ficha: llega tan atrás que a quien pasa por detrás se le ve la cabeza.
@@ -8669,7 +8919,9 @@
   // El gesto lleva 50 de más si al jugador le sigue su mascota: la red (src/red.js) no deja pasar campos nuevos, y este número es de la plaza.
   const sitioMio = z => [Math.round(z.dx / PZ.k), Math.round(z.dy / PZ.k), z.g + (tengoBicho() ? 50 : 0), z.sq, PZ.fmt];
   const enPlaza = o => o.r.length === 5 && o.r[4] === PZ.fmt;
-  const publicaSitio = () => publica({ r: sitioMio(A.plaza) });
+  // shortcut: los retoques (1.29) viajan en «p», que en la plaza no se usa (en un duelo en directo son los puntos), porque red.js no se toca sin encargo; si se toca, un campo propio.
+  const publicaSitio = () => publica({ r: sitioMio(A.plaza), p: perfil.look || 0 });
+  const lookDeOtro = o => (enPlaza(o) && o.est !== 'duelo' ? o.p : 0);
   // Andar: recto si no hay nada en medio; si lo hay, hasta la esquina de edificio que menos rodeo da, y desde ella se vuelve a mirar.
   // shortcut: elige esquina a ojo (la más corta que ve), no el camino más corto; tras seis esquinas va recto. Si el pueblo crece o se enreda, un buscador de caminos.
   const libre = (ax, ay, bx, by) => libreDe([ax, ay], [bx, by]);
@@ -8879,6 +9131,36 @@
     T.circ(gg, q.x, q.y - 122, 19); T.pinta(gg, on ? T.AMARILLO : '#463E62', 5);
     T.rr(gg, q.x - 23, q.y - 150, 46, 13, 5); T.pinta(gg, T.PAPEL, 5);
   }
+  // La cartelera: el canal de hoy, con su color, y cómo me ha ido. Sin conexión no hay canal del día, y lo dice.
+  function cartelPlaza(gg) {
+    const x = CARTEL.x, y = CARTEL.y, f = A.dia, c = f && ZZ.canales[f.canal];
+    gg.save(); gg.globalAlpha = 0.22; T.elip(gg, x + 6, y + 2, 120, 12); gg.fillStyle = T.TINTA; gg.fill(); gg.restore();
+    for (const dx of [-100, 100]) { T.rr(gg, x + dx - 9, y - 120, 18, 124, 6); T.pinta(gg, T.PAPEL, 5); }
+    T.rr(gg, x - 156, y - 298, 324, 196, 26); T.pinta(gg, T.TINTA, 0);
+    T.rr(gg, x - 162, y - 306, 324, 196, 26); T.pinta(gg, T.PAPEL, 6);
+    T.rr(gg, x - 162, y - 306, 324, 50, 26); T.pinta(gg, T.VIOLETA, 6);
+    T.texto(gg, 'CANAL DEL DÍA', x, y - 280, 28, ui(T.AMARILLO));
+    if (!c) { T.texto(gg, enLinea ? '…' : 'SIN CONEXIÓN', x, y - 196, 30, ui(T.TINTA)); return; }
+    T.rr(gg, x - 146, y - 242, 76, 76, 18); T.pinta(gg, c.color, 5);
+    T.texto(gg, String(c.num), x - 108, y - 203, 50, { w: 7, ds: 3 });
+    T.texto(gg, c.nombre, x - 56, y - 216, c.nombre.length > 9 ? 22 : 28, { al: 'left', color: T.TINTA, w: 0 });
+    T.texto(gg, 'NIVEL ' + f.nivel, x - 56, y - 180, 20, ui(T.mezcla(c.color, T.TINTA, 0.3), { al: 'left' }));
+    const txt = f.mios !== null ? 'TU MARCA: ' + f.mios : f.hecho ? 'INTENTO GASTADO' : '¡JUEGA HOY!';
+    T.rr(gg, x - 146, y - 156, 292, 36, 18); T.pinta(gg, f.hecho ? T.TINTA : T.ROJO, 0);
+    T.texto(gg, txt, x, y - 137, 22, ui(f.hecho ? T.AMARILLO : T.PAPEL));
+  }
+  // La portería: palos, larguero y red, y su rótulo encima.
+  function porteriaPlaza(gg) {
+    const x = PORT.x, y = PORT.y;
+    gg.save(); gg.globalAlpha = 0.22; T.elip(gg, x + 4, y + 2, 126, 12); gg.fillStyle = T.TINTA; gg.fill(); gg.restore();
+    gg.beginPath();
+    for (let i = -96; i <= 96; i += 24) { gg.moveTo(x + i, y - 118); gg.lineTo(x + i * 0.86, y - 4); }
+    for (let j = y - 96; j < y; j += 22) { gg.moveTo(x - 104, j); gg.lineTo(x + 104, j); }
+    T.linea(gg, 2.5, 'rgba(255,255,255,0.75)');
+    for (const dx of [-112, 100]) { T.rr(gg, x + dx, y - 126, 12, 128, 5); T.pinta(gg, T.PAPEL, 5); }
+    T.rr(gg, x - 112, y - 130, 224, 12, 5); T.pinta(gg, T.PAPEL, 5);
+    T.texto(gg, 'PENALTIS', x, y - 156, 26, ui(T.AMARILLO, { w: 6 }));
+  }
   // El balón: quien lo pisa andando le da una patada.
   function balonPlaza(gg, b) {
     gg.save(); gg.globalAlpha = 0.28; T.elip(gg, b.x, b.y + 2, 17, 6); gg.fillStyle = T.TINTA; gg.fill(); gg.restore();
@@ -8962,11 +9244,11 @@
       z.otros = new Map(); z.gente = []; z.va = null;
       z.k = nueva ? 0.6 : 1;      // se llega desde arriba: primero se ve el pueblo y luego la cámara baja hasta mí
       const c = camPlaza(z, vistaPlaza()); z.cam = c[0]; z.camY = c[1];
-      z.compra = 0; z.gestos = false; A.aviso = null; pideCiudad();
+      z.compra = 0; z.gestos = false; A.aviso = null; pideCiudad(); pideDia();
       sincroniza();      // es la casa del juego: aquí se cierra lo pendiente y se pide la ficha (el regalo del día, las misiones)
       red.inicia();
       red.calle(true, PZ.fmt);      // en la página pública, la plaza es una calle común: se ve a quien esté, conocido o no
-      publica({ est: 'sala', a: null, d: null, i: 0, f: 'espera', p: 0, m: [0, 0], r: sitioMio(z) });
+      publica({ est: 'sala', a: null, d: null, i: 0, f: 'espera', p: perfil.look || 0, m: [0, 0], r: sitioMio(z) });
     },
     tic() {
       ticRacha();
@@ -9088,6 +9370,11 @@
         pon(q, () => farolaPlaza(gg, q, z.luz[i]));
         zonaCalle('pzFa' + i, q.x - 30, q.y - 152, 60, 162, () => { z.va = { entra() { z.luz[i] = !z.luz[i]; son.boton(); } }; z.dx = q.x - 34; z.dy = q.y + 8; publicaSitio(); });
       });
+      pon(CARTEL, () => cartelPlaza(gg), 310);
+      pon(PORT, () => porteriaPlaza(gg), 180);
+      zonaCalle('pzPen', PORT.x - 118, PORT.y - 180, 236, 186, () => aPuerta(PORT, () => { publica(menuRed); A.vuelve = 'plaza'; ir('penaltis'); }));
+      const aCartel = () => aPuerta(CARTEL, () => { publica(menuRed); A.vuelve = 'plaza'; ir('dia'); });
+      zonaCalle('pzDia', CARTEL.x - 162, CARTEL.y - 306, 324, 310, aCartel);
       pon(z.bal, () => balonPlaza(gg, z.bal));
       for (const q of ARBOLES) pon(q, () => arbolPlaza(gg, q), q.bajo ? 90 : 230);
       pon({ x: 980, y: FAROLAS[0].y + 1 }, () => banderines(gg), 180);
@@ -9104,7 +9391,7 @@
       z.gente.forEach((f, i) => pon(f, () => {
         const o = f.o, meReta = o.est === 'reto' && o.a === yo, leReto = sl.reto === o.peer, h = 250 * PZ.s;
         const ge = meReta ? ['reto', 'tension', '¡Te reta!', T.AMARILLO] : A.t - f.gT < PZ.dura ? GESTOS[f.g] : null;
-        fichaPlaza(gg, f, P.conRopa(P.PINTAS[o.pinta], o.g ? P.ROPA[o.g - 1].id : null), o.alias, T.PAPEL, ge, A.t + 31 + i * 31, o.r[2] >= 50);
+        fichaPlaza(gg, f, P.conRopa(P.conLook(P.PINTAS[o.pinta], lookDeOtro(o)), o.g ? P.ROPA[o.g - 1].id : null), o.alias, T.PAPEL, ge, A.t + 31 + i * 31, o.r[2] >= 50);
         if (leReto) T.marca(gg, f.x, f.y - 258 * PZ.s - (ge ? 50 : 0), 0, 24);      // a quién he retado; por encima de su bocadillo
         zonaCalle('pz' + o.peer, f.x - h / 3, f.y - h, h / 1.5, h + 14, () => { if (leReto) { sl.reto = null; publica({ est: 'sala', a: null }); } else reta(o.peer); });
       }));
@@ -9202,6 +9489,7 @@
       };
       const mia = ciu && ciu.vendidos.find(q => q.mio), miSolar = mia && SOLARES[mia.solar - 1];
       if (moneda) puntero('pzPFu', FUENTE, (x, y) => monedaZ(gg, x, y, 19, A.t * 0.06), aFuente);
+      if (A.dia && !A.dia.hecho) puntero('pzPDia', CARTEL, (x, y) => { T.rr(gg, x - 18, y - 16, 36, 32, 8); T.pinta(gg, ZZ.canales[A.dia.canal].color, 4); T.texto(gg, String(ZZ.canales[A.dia.canal].num), x, y + 1, 22, { w: 4 }); }, aCartel);
       if (miSolar) puntero('pzPCa', miSolar, (x, y) => { T.rr(gg, x - 13, y - 3, 26, 18, 3); T.pinta(gg, T.ROJO, 4); T.poli(gg, [[x - 20, y - 2], [x, y - 20], [x + 20, y - 2]]); T.pinta(gg, T.AMARILLO, 4); },
         () => aPuerta(miSolar, () => llegaSolar(miSolar.k)));
       // abajo, sobre otro velo: el vestuario (mi cara), jugar ya (con la mesa elegida a la vista) y el menú; encima, los gestos
@@ -9531,20 +9819,20 @@
       const h = Math.min(m.hT, 96), y = L.arriba - h - 22;
       T.rr(gg, 30, y + 9, 660, h, 26); T.pinta(gg, T.TINTA, 6);
       T.rr(gg, 30, y, 660, h, 26); T.pinta(gg, T.PAPEL, 6);
-      const te = Math.min(34, h * 0.4);
-      T.texto(gg, 'ENSAYO', 56, y + h / 2 + 2, te, { al: 'left', color: T.TINTA, w: 0 });
+      const te = Math.min(34, h * 0.4), tit = d.tipo === 'dia' ? 'DEL DÍA' : 'ENSAYO';      // o el canal del día
+      T.texto(gg, tit, 56, y + h / 2 + 2, te, { al: 'left', color: T.TINTA, w: 0 });
       // la píldora del nivel va detrás de la palabra, mida lo que mida en cada idioma
-      const an = T.ancho(gg, 'NIVEL ' + r.nivel, 22, T.F_UI, 900) + 36, xp = Math.max(236, 56 + T.ancho(gg, 'ENSAYO', te) + 18);
+      const an = T.ancho(gg, 'NIVEL ' + r.nivel, 22, T.F_UI, 900) + 36, xp = Math.max(236, 56 + T.ancho(gg, tit, te) + 18);
       T.rr(gg, xp, y + h / 2 - 22, an, 44, 22); T.pinta(gg, T.TINTA, 0);
       T.texto(gg, 'NIVEL ' + r.nivel, xp + an / 2, y + h / 2 + 1, 22, ui(T.AMARILLO));
       const mej = perfil.mejores[r.canal.id + r.nivel] || 0;
-      T.texto(gg, mej ? 'MEJOR MARCA: ' + mej : 'SIN MARCA TODAVÍA', 666, y + h / 2 + 1, 21, ui(T.TINTA, { al: 'right' }));
+      T.texto(gg, d.tipo === 'dia' ? 'UN INTENTO AL DÍA' : mej ? 'MEJOR MARCA: ' + mej : 'SIN MARCA TODAVÍA', 666, y + h / 2 + 1, 21, ui(T.TINTA, { al: 'right' }));
     }
     TV.placa(gg, 30, m.yB, 660, m.hB, {
       nombre: yoNombre(), aspecto: miPinta(), color: T.AZUL,
       expr: exprDe('yo', enJuego ? 'tension' : 'neutro'), t: A.t, golpe: A.caras.yo.golpe,
       puntos: jugando && r ? (enJuego ? r.yo.puntos() : r.pYo) : null, pips: n > 1 ? pips(1) : null,
-      sub: d.tipo === 'ensayo' ? 'Sin rival y sin apuesta' : null,
+      sub: d.tipo === 'ensayo' ? 'Sin rival y sin apuesta' : d.tipo === 'dia' ? 'El mismo canal para todos hoy' : null,
     });
   }
 
