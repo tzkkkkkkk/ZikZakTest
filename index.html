@@ -45,7 +45,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.31';
+  ZZ.VERSION = '1.32';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.7';
@@ -6359,6 +6359,8 @@
       'Empate conmigo mismo': 'Tied my past self',
       '¿Me superas?': 'Beat that?',
       'LLEVA': 'WEARS', '¡LO QUIERO!': 'I WANT IT!',
+      'FOTOMATÓN': 'PHOTOS', 'Posa y comparte la foto': 'Pose, then share it', 'Sin nadie': 'Alone', 'ACOMPAÑANTE': 'COMPANION',
+      'GESTO': 'POSE', '¡FOTO!': 'SNAP!', '¡Mira mi foto en ZikZak!': 'My ZikZak photo!',
       'PENALTIS': 'PENALTY',
       'Toca la portería donde quieras tirar': 'Tap the goal where you want to shoot',
       '¡GOL!': 'GOAL!',
@@ -7544,7 +7546,7 @@
       : f.mias < f.suyas ? (casa ? 'Me ha ganado la casa' : 'Mi duelo de antes me ha ganado') : (casa ? 'Empate con la casa' : 'Empate conmigo mismo');
     manda('ZikZak: ' + ZZ.tr(que) + ' ' + f.mias + '–' + f.suyas + ' ' + d.res.map(v => (v > 0 ? '🟩' : v < 0 ? '🟥' : '🟨')).join('') + ' ' + ZZ.tr('¿Me superas?'));
   }
-  function manda(cabeza) {
+  function manda(cabeza, foto) {      // foto: un archivo PNG para la hoja de compartir (el fotomatón, 1.32)
     const llave = llaveMia(), iv = perfil.inv;
     const fin = ok => { A.aviso = { txt: ok ? 'Enlace copiado: mándaselo' : 'No se pudo copiar el enlace', t: A.t }; };
     // el mensaje dice a las claras que quien invita cobra: un premio que el invitado no conoce sería jugar sucio
@@ -7552,6 +7554,15 @@
     const txt = cabeza + (llave && iv && iv.de ? ' ' + ZZ.tr('Si juegas ' + iv.de + ' días, a mí me dan ' + iv.premio + ' zkcoins de prueba.') : '');
     const copia = () => { try { navigator.clipboard.writeText(txt + ' ' + url).then(() => fin(true), () => fin(false)); } catch (e) { fin(false); } };
     // en el móvil, la hoja de compartir: un toque y ya está en el chat. Si no la hay o falla, se copia; si se cierra sin elegir, nada
+    if (foto && navigator.canShare && navigator.canShare({ files: [foto] })) {      // con imagen, la dirección va en el texto: hay apps que no la cogen aparte
+      navigator.share({ files: [foto], title: 'ZikZak', text: txt + ' ' + url }).catch(e => { if (!e || e.name !== 'AbortError') copia(); });
+      return;
+    }
+    if (foto) {      // donde no se pueden compartir imágenes (un ordenador), se guarda la foto y se copia el enlace
+      const a = document.createElement('a'); a.href = URL.createObjectURL(foto); a.download = foto.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      copia(); return;
+    }
     if (navigator.share) navigator.share({ title: 'ZikZak', text: txt, url }).catch(e => { if (!e || e.name !== 'AbortError') copia(); });
     else copia();
   }
@@ -8331,6 +8342,48 @@
     p.tiro = { t: 0, gol, porLado, porAlto, x: PEN.x + (c + 0.5) * PEN.w / 3 + (Math.random() - 0.5) * 50, y: PEN.y + (r + 0.5) * PEN.h / 2 + (Math.random() - 0.5) * 36 };
   }
   console.assert([0, 1, 2].every(c => [0, 1].every(r => { A.pen = {}; tira(c, r); const v = A.pen.tiro; return v.x > PEN.x && v.x < PEN.x + PEN.w && v.y > PEN.y && v.y < PEN.y + PEN.h; })), 'penaltis: el tiro va dentro de la portería');
+  // El fotomatón (1.32): posas con tu ropa y un gesto, solo o con uno de la casa, y la foto sale por la hoja de compartir
+  // con la dirección del juego (la misma invitación que «INVITAR»). No toca el servidor.
+  const POSES_FOTO = [['saludo', 'contento'], ['dosArriba', 'euforico'], ['gafas', 'neutro'], ['victoria', 'euforico'], ['cruzado', 'enfadado'], ['ala2', 'contento']];
+  const FONDOS_FOTO = [T.AMARILLO, T.MENTA, '#F6A7D5', '#8FD3F4'];
+  // La foto en sí, de w × h, con el origen arriba a la izquierda: fondo, los personajes y el pie con el nombre del juego.
+  function dibujaFoto(gg, w, h, f, t) {
+    const fondo = FONDOS_FOTO[f.fondo % FONDOS_FOTO.length], ge = POSES_FOTO[f.ge % POSES_FOTO.length];
+    T.rr(gg, 0, 0, w, h, 18); T.pinta(gg, T.PAPEL, 0);
+    gg.save(); T.rr(gg, 22, 22, w - 44, h - 130, 8); gg.clip();
+    gg.fillStyle = fondo; gg.fillRect(0, 0, w, h);
+    T.rayos(gg, w / 2, h * 0.62, w * 1.2, 16, t * 0.002, T.mezcla(fondo, '#FFFFFF', 0.35));
+    const con = f.con ? DE_LA_CASA[f.con - 1] : null, yy = h - 128;      // a 1,1 caben de pies a manos en alto
+    if (con) P.entero(gg, w * 0.71, yy, 0.98, deLaCasa(con), ge[1], t + 50, POSES_FOTO[(f.ge + 1) % POSES_FOTO.length][0]);
+    P.entero(gg, con ? w * 0.3 : w / 2, yy, con ? 1.05 : 1.2, miPinta(), ge[1], t, ge[0]);
+    gg.restore();
+    T.rr(gg, 22, 22, w - 44, h - 130, 8); T.linea(gg, 5);
+    T.texto(gg, 'ZikZak', w / 2, h - 72, 44, { color: T.TINTA, w: 0 });
+    T.texto(gg, (con ? perfil.alias + ' & ' + con[0] : perfil.alias) + ' · ' + new Date().toLocaleDateString(), w / 2, h - 30, 18, ui(T.TINTA, { peso: 700 }));
+  }
+  EST.foto = {
+    entra() { A.color = T.AZUL; A.foto = A.foto || { con: 0, ge: 0, fondo: 0 }; A.foto.flash = -99; },
+    pinta(gg) {
+      const f = A.foto;
+      fondoPantalla(gg, T.AZUL, 320, 250);
+      T.texto(gg, 'FOTOMATÓN', 320, 62, 54, { color: T.AMARILLO, w: 12 });
+      T.texto(gg, 'Posa y comparte la foto', 320, 112, 22, ui(T.PAPEL));
+      gg.save(); gg.translate(110, 140); gg.rotate(-0.02); dibujaFoto(gg, 420, 520, f, A.t); gg.restore();
+      if (A.t - f.flash < 14) { gg.save(); gg.globalAlpha = 1 - (A.t - f.flash) / 14; gg.fillStyle = '#FFFFFF'; gg.fillRect(0, 0, 640, 840); gg.restore(); }
+      T.texto(gg, f.con ? DE_LA_CASA[f.con - 1][0] : 'Sin nadie', 120, 684, 18, ui(T.PAPEL));
+      boton(gg, 'fCon', 30, 700, 180, 56, 'ACOMPAÑANTE', T.MENTA, () => { f.con = (f.con + 1) % (DE_LA_CASA.length + 1); son.boton(); }, { tam: 17 });
+      boton(gg, 'fGesto', 230, 700, 180, 56, 'GESTO', T.AMARILLO, () => { f.ge = (f.ge + 1) % POSES_FOTO.length; son.cara(); }, { tam: 22, ctxt: T.TINTA });
+      boton(gg, 'fFondo', 430, 700, 180, 56, 'COLOR', T.PAPEL, () => { f.fondo = (f.fondo + 1) % FONDOS_FOTO.length; son.boton(); }, { tam: 22, ctxt: T.TINTA });
+      boton(gg, 'fFoto', 30, 768, 380, 64, '¡FOTO!', T.ROJO, () => {
+        f.flash = A.t; son.golpe();
+        const lienzo = document.createElement('canvas'); lienzo.width = 840; lienzo.height = 1040;
+        const g2 = lienzo.getContext('2d'); g2.scale(2, 2); dibujaFoto(g2, 420, 520, f, A.t);
+        lienzo.toBlob(b => { if (b) manda(ZZ.tr('¡Mira mi foto en ZikZak!'), new File([b], 'zikzak.png', { type: 'image/png' })); }, 'image/png');
+      }, { tam: 30 });
+      boton(gg, 'volver', 430, 768, 180, 64, 'VOLVER', T.TINTA, () => ir(A.vuelve || 'plaza'), { tam: 24 });
+    },
+    fuera(gg, L) { miPlaca(gg, L); },
+  };
   EST.penaltis = {
     entra() { A.color = T.MENTA; A.pen = { goles: [], tiro: null }; },
     tic() {
@@ -8875,6 +8928,11 @@
   const CARTEL = { x: 720, y: 1090, caja: [0, 0, 0, 1106] };
   // La portería de los penaltis (1.29), en el césped de la derecha, entre dos solares. Tampoco estorba el paso.
   const PORT = { x: 1700, y: 1190, caja: [0, 0, 0, 1206] };
+  // El fotomatón (1.32), en el césped de la izquierda, entre dos solares, como la portería al otro lado.
+  const FOTO = { x: 250, y: 1190, caja: [0, 0, 0, 1206] };
+  // Los tres de la casa que andan por la plaza: nombre, color de la chaqueta, dónde empiezan y su gorro (1.31).
+  const DE_LA_CASA = [['NIEVE', T.MENTA, 620, 760, 'corona'], ['BARRAS', T.AMARILLO, 1380, 780, 'chistera'], ['MOSCA', T.AZUL, 1180, 1160, 'vikingo']];
+  const deLaCasa = c => Object.assign({}, P.AJUSTE, { chaqueta: c[1], gorro: c[4] });
   const FAROLAS = [[700, 800], [1260, 800], [520, 1070], [1440, 1070], [1250, 1300], [980, 1790]].map(c => ({ x: c[0], y: c[1] }));      // finas: no estorban el paso
   // Lo que no se atraviesa. x, y: el centro de la puerta, en el suelo; an: medio ancho; al: alto del dibujo (los dos a tamaño 1).
   // La caja es el suelo que ocupa, con el margen de la ficha: llega tan atrás que a quien pasa por detrás se le ve la cabeza.
@@ -9166,6 +9224,18 @@
     T.rr(gg, x - 112, y - 130, 224, 12, 5); T.pinta(gg, T.PAPEL, 5);
     T.texto(gg, 'PENALTIS', x, y - 156, 26, ui(T.AMARILLO, { w: 6 }));
   }
+  // El fotomatón: una cabina con su cortina y un foco que hace flash de vez en cuando.
+  function fotomatonPlaza(gg) {
+    const x = FOTO.x, y = FOTO.y, flash = (A.t % 300) < 8;
+    gg.save(); gg.globalAlpha = 0.22; T.elip(gg, x + 4, y + 2, 82, 12); gg.fillStyle = T.TINTA; gg.fill(); gg.restore();
+    T.vol(gg, c => T.rr(c, x - 70, y - 210, 140, 212, 16), T.AZUL, { sombra: T.oscuro(T.AZUL, 0.25), dx: -8, dy: 0, w: 6 });
+    T.rr(gg, x - 46, y - 150, 60, 146, 8); T.pinta(gg, T.ROJO, 5);      // la cortina
+    gg.beginPath(); for (const dx of [-32, -16]) { gg.moveTo(x + dx, y - 144); gg.lineTo(x + dx, y - 10); } T.linea(gg, 3, T.oscuro(T.ROJO, 0.25));
+    T.rr(gg, x + 24, y - 120, 30, 40, 6); T.pinta(gg, T.PAPEL, 4);      // la ranura de las fotos
+    T.circ(gg, x + 39, y - 166, 14); T.pinta(gg, flash ? '#FFFFFF' : T.AMARILLO, 5);
+    if (flash) { gg.save(); gg.globalAlpha = 0.5; T.circ(gg, x + 39, y - 166, 40); gg.fillStyle = '#FFFFFF'; gg.fill(); gg.restore(); }
+    T.texto(gg, 'FOTOMATÓN', x, y - 236, 24, ui(T.AMARILLO, { w: 6 }));
+  }
   // El balón: quien lo pisa andando le da una patada.
   function balonPlaza(gg, b) {
     gg.save(); gg.globalAlpha = 0.28; T.elip(gg, b.x, b.y + 2, 17, 6); gg.fillStyle = T.TINTA; gg.fill(); gg.restore();
@@ -9244,7 +9314,7 @@
       const z = A.plaza = A.plaza || { x: 980, y: 600, dx: 980, dy: 600, g: 0, sq: 0, gT: -999,
         fu: -999, luz: FAROLAS.map(() => true), bal: { x: 1150, y: 1090, vx: 0, vy: 0, g: 0 },      // la fuente, las farolas y el balón
         // los de la casa: como Ajuste, con cabeza de tele, para que se vea que no son personas
-        casa: [['NIEVE', T.MENTA, 620, 760, 'corona'], ['BARRAS', T.AMARILLO, 1380, 780, 'chistera'], ['MOSCA', T.AZUL, 1180, 1160, 'vikingo']].map((c, i) => ({ nombre: c[0], a: Object.assign({}, P.AJUSTE, { chaqueta: c[1], gorro: c[4] }),
+        casa: DE_LA_CASA.map((c, i) => ({ nombre: c[0], a: deLaCasa(c),
           x: c[2], y: c[3], dx: c[2], dy: c[3], pausa: 90 * i, g: 0, gT: -999, hola: -9999 })) };
       z.otros = new Map(); z.gente = []; z.va = null;
       z.k = nueva ? 0.6 : 1;      // se llega desde arriba: primero se ve el pueblo y luego la cámara baja hasta mí
@@ -9377,6 +9447,8 @@
       });
       pon(CARTEL, () => cartelPlaza(gg), 310);
       pon(PORT, () => porteriaPlaza(gg), 180);
+      pon(FOTO, () => fotomatonPlaza(gg), 240);
+      zonaCalle('pzFoto', FOTO.x - 76, FOTO.y - 250, 152, 256, () => aPuerta(FOTO, () => { publica(menuRed); A.vuelve = 'plaza'; ir('foto'); }));
       zonaCalle('pzPen', PORT.x - 118, PORT.y - 180, 236, 186, () => aPuerta(PORT, () => { publica(menuRed); A.vuelve = 'plaza'; ir('penaltis'); }));
       const aCartel = () => aPuerta(CARTEL, () => { publica(menuRed); A.vuelve = 'plaza'; ir('dia'); });
       zonaCalle('pzDia', CARTEL.x - 162, CARTEL.y - 306, 324, 310, aCartel);
