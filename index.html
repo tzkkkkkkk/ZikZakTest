@@ -45,7 +45,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.24';
+  ZZ.VERSION = '1.25';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.6';
@@ -6415,6 +6415,7 @@
       'Hoy la fuente tiene una moneda para ti': 'The fountain has a coin for you today',
       'TU RACHA': 'STREAK',
       '1 DÍA': '1 DAY',
+      'MISIÓN HECHA': 'MISSION DONE',
       'Juega conmigo a ZikZak: duelos de minijuegos de 10 segundos.': 'Play ZikZak with me: 10-second minigame duels.',
       'Toca para seguir': 'Tap to go on',
       'No se pudo copiar el enlace': 'Could not copy the link',
@@ -6643,6 +6644,7 @@
       [/^Grupo: juega un duelo y cobras \+(\d+) zk$/, 'Group: play a duel, get +$1 zk'],
       [/^¡Misión de grupo! \+(\d+) zkcoins$/, 'Group mission! +$1 zkcoins'],
       [/^(\d+) DÍAS$/, '$1 DAYS'],
+      [/^MISIÓN (\d+)\/(\d+)$/, 'MISSION $1/$2'],
       [/^\+(\d+) zkcoins de bienvenida$/, '+$1 welcome zkcoins'],
       [/^Mañana: \+(\d+) zk$/, 'Tomorrow: +$1 zk'],
       [/^Regalo al tope: \+(\d+) cada día seguido$/, 'Top gift: +$1 every day in a row'],
@@ -7878,15 +7880,15 @@
     if (conBoton) {
       zona('pinta0', 30, m.yB, 300, m.hB, cambiaPinta);
       const bh = Math.min(58, m.hB * 0.5);
-      boton(gg, 'pinta', 452, m.yB + (m.hB - bh) / 2 - 5, 222, bh, 'VESTUARIO', T.AMARILLO, () => ir('vestuario'), { tam: 21, fuera: true, ctxt: T.TINTA, fuente: T.F_UI, peso: 900 });
+      boton(gg, 'pinta', 452, m.yB + (m.hB - bh) / 2 - 5, 222, bh, 'VESTUARIO', T.AMARILLO, () => { if (A.est === 'plaza') { publica(menuRed); A.vuelve = 'plaza'; } ir('vestuario'); }, { tam: 21, fuera: true, ctxt: T.TINTA, fuente: T.F_UI, peso: 900 });
     }
   }
   // Lo que se gana se ve llegar (1.24): del sitio donde se cobra salen unas monedas que vuelan al monedero, y la cifra sube a su paso.
   // Es solo dibujo: el saldo es el de la ficha del servidor, y la cifra acaba siempre en él. (x, y) van en medidas de la pantalla de la tele.
   const zkVisto = () => (A.zkV === undefined ? perfil.zk : A.zkV);
-  function dondeMonedero() {      // dónde se lee el saldo: arriba en el título, en mi placa en las demás pantallas
+  function dondeMonedero() {      // dónde se lee el saldo: arriba en la plaza y en el menú, en mi placa en las demás pantallas
     const L = A.L, m = medidasPlacas(L);
-    return A.est === 'titulo' ? [68, Math.max(4, Math.max(8, L.arriba - 150) - 9) + 39] : [360, m.yB + m.hB * 0.72];
+    return A.est === 'titulo' || A.est === 'plaza' ? [68, Math.max(4, Math.max(8, L.arriba - 150) - 9) + 39] : [360, m.yB + m.hB * 0.72];
   }
   function monedaZ(g, x, y, r, giro) {      // una moneda que gira sobre sí misma
     g.save(); g.translate(x, y); g.scale(0.3 + 0.7 * Math.abs(Math.cos(giro)), 1);
@@ -7921,21 +7923,54 @@
     T.texto(gg, txt, x + 84, y + 30, 46, { al: 'left', color: T.AMARILLO, w: 0, esc: 1 + bote * 0.1 });
     T.texto(gg, 'zkcoins de prueba', x + 85, y + 60, 16, ui(T.PAPEL, { al: 'left' }));
   }
+  // La casa del juego es la plaza (1.25) y el título queda de menú. Lo que se cobra al volver a cualquiera de los dos (la misión del día,
+  // la de grupo y el premio por invitar) se avisa arriba; cada aviso espera a que acabe el anterior.
+  function premiosPendientes() {
+    if (A.aviso && A.t - A.aviso.t < 150) return;
+    const gr = perfil.gru;
+    if (A.misionOk) { A.misionOk = false; A.aviso = { txt: '¡Misión cumplida! +' + perfil.mis.premio + ' zkcoins', t: A.t }; cobra(320, 80, perfil.mis.premio, true); }
+    else if (A.grupoOk) { A.grupoOk = false; A.aviso = { txt: '¡Misión de grupo! +' + gr.premio + ' zkcoins', t: A.t }; cobra(320, 80, gr.premio, true); }
+    else if (A.invitaOk) { A.aviso = { txt: 'Premio por invitar: +' + A.invitaOk + ' zkcoins', t: A.t }; cobra(320, 80, A.invitaOk, true); A.invitaOk = 0; son.gana(); }
+  }
+  // Los avisos de arriba: las misiones, el premio por invitar y los «no puedes». Entran con rebote; dice si hay alguno.
+  function pintaAviso(gg) {
+    const av = A.aviso && A.t - A.aviso.t < 150 ? A.aviso.txt : null;
+    if (!av) return false;
+    const an = T.ancho(gg, av, 24, T.F_UI, 900) + 48, e = ZZ.e.outBack(ZZ.lim((A.t - A.aviso.t) / 8, 0, 1));
+    gg.save(); gg.translate(320, 43); gg.scale(e, e); gg.translate(-320, -43);
+    T.rr(gg, 320 - an / 2 + 4, 24, an, 50, 16); T.pinta(gg, T.TINTA, 0);
+    T.rr(gg, 320 - an / 2, 18, an, 50, 16); T.pinta(gg, T.AMARILLO, 5);
+    T.texto(gg, av, 320, 44, 24, ui(T.TINTA));
+    gg.restore();
+    return true;
+  }
+  // La racha del día: las bombillas se encienden una a una hasta la de hoy, que suelta el regalo; se va sola.
+  function ticRacha() {
+    const r = A.racha;
+    if (!r) return;
+    if (r.t === undefined) r.t = A.t;
+    const t = A.t - r.t, k = Math.min(r.n, r.regalos.length), x = rachaX(r, k - 1);
+    for (let i = 0; i < k - 1; i++) if (t === rachaT(i)) son.tic();
+    if (t === rachaT(k - 1)) { son.gana(); confetiPantalla(x, 560, 40); cobra(x, 560, r.nuevo || r.regalos[k - 1]); }
+    if (t > 420) A.racha = null;
+  }
+  // Fuera de la tele, en la plaza y en el menú: el monedero, el sonido, el idioma y mi placa con el vestuario.
+  function fueraCasa(gg, L) {
+    const yb = Math.max(8, L.arriba - 150);
+    monedero(gg, 26, Math.max(4, yb - 9));
+    boton(gg, 'son', 610, yb, 80, 62, perfil.mudo ? 'NO' : 'SÍ', perfil.mudo ? T.mezcla(T.PAPEL, T.TINTA, 0.45) : T.AMARILLO,
+      () => { perfil.mudo = !perfil.mudo; son.pon(perfil.mudo); guardaPerfil(); }, { tam: 25, fuera: true, ctxt: T.TINTA });
+    T.texto(gg, 'SONIDO', 596, yb + 34, 21, ui(T.PAPEL, { al: 'right' }));
+    boton(gg, 'idioma', 392, yb, 84, 62, ZZ.idioma.toUpperCase(), T.PAPEL,
+      () => { const l = ['es'].concat(Object.keys(ZZ.idiomas)); perfil.idioma = l[(l.indexOf(ZZ.idioma) + 1) % l.length]; ZZ.ponIdioma(perfil.idioma); rotulaPagina(); guardaPerfil(); }, { tam: 25, fuera: true, ctxt: T.TINTA });
+    miPlaca(gg, L, true);
+  }
   EST.titulo = {
     entra() {
       A.color = T.VIOLETA; A.duelo = null; A.ronda = null; A.vuelve = null;
-      if (A.misionOk) { A.misionOk = false; A.aviso = { txt: '¡Misión cumplida! +' + perfil.mis.premio + ' zkcoins', t: A.t }; cobra(320, 80, perfil.mis.premio, true); }
       sincroniza(); publica({ est: 'menu', a: null, d: null, i: 0, f: 'espera', p: 0, r: [], m: [0, 0] });
     },
-    tic() {      // la racha del día: las bombillas se encienden una a una hasta la de hoy, que suelta el regalo; se va sola
-      const r = A.racha;
-      if (!r) return;
-      if (r.t === undefined) r.t = A.t;
-      const t = A.t - r.t, k = Math.min(r.n, r.regalos.length), x = rachaX(r, k - 1);
-      for (let i = 0; i < k - 1; i++) if (t === rachaT(i)) son.tic();
-      if (t === rachaT(k - 1)) { son.gana(); confetiPantalla(x, 560, 40); cobra(x, 560, r.nuevo || r.regalos[k - 1]); }
-      if (t > 420) A.racha = null;
-    },
+    tic: ticRacha,
     pinta(gg) {
       fondoPantalla(gg, T.VIOLETA, 320, 250);
       if (A.racha) { pintaRacha(gg); return; }      // mientras se ve, el título espera detrás
@@ -7975,30 +8010,9 @@
       const gr = perfil.gru;
       if (enLinea && gr) T.texto(gg, !gr.amigos ? 'Misión de grupo: te falta un amigo' : gr.cobrada ? 'Misión de grupo cumplida'
         : gr.hechos < gr.de ? 'Grupo: ' + gr.hechos + '/' + gr.de + ' duelos entre amigos, +' + gr.premio + ' zk' : 'Grupo: juega un duelo y cobras +' + gr.premio + ' zk', 320, 821, 16, ui(T.PAPEL, { w: 5 }));
-      // el aviso de que se ha cobrado espera a que acabe el que haya
-      if (A.grupoOk && !(A.aviso && A.t - A.aviso.t < 150)) { A.grupoOk = false; A.aviso = { txt: '¡Misión de grupo! +' + gr.premio + ' zkcoins', t: A.t }; cobra(320, 80, gr.premio, true); }
-      if (A.invitaOk && !(A.aviso && A.t - A.aviso.t < 150)) { A.aviso = { txt: 'Premio por invitar: +' + A.invitaOk + ' zkcoins', t: A.t }; cobra(320, 80, A.invitaOk, true); A.invitaOk = 0; son.gana(); }
-      // avisos: las misiones, el premio por invitar y los «no puedes»
-      const av = A.aviso && A.t - A.aviso.t < 150 ? A.aviso.txt : null;
-      if (av) {
-        const an = T.ancho(gg, av, 24, T.F_UI, 900) + 48, e = ZZ.e.outBack(ZZ.lim((A.t - A.aviso.t) / 8, 0, 1));      // entra con rebote
-        gg.save(); gg.translate(320, 43); gg.scale(e, e); gg.translate(-320, -43);
-        T.rr(gg, 320 - an / 2 + 4, 24, an, 50, 16); T.pinta(gg, T.TINTA, 0);
-        T.rr(gg, 320 - an / 2, 18, an, 50, 16); T.pinta(gg, T.AMARILLO, 5);
-        T.texto(gg, av, 320, 44, 24, ui(T.TINTA));
-        gg.restore();
-      }
+      premiosPendientes(); pintaAviso(gg);
     },
-    fuera(gg, L) {
-      const yb = Math.max(8, L.arriba - 150);
-      monedero(gg, 26, Math.max(4, yb - 9));
-      boton(gg, 'son', 610, yb, 80, 62, perfil.mudo ? 'NO' : 'SÍ', perfil.mudo ? T.mezcla(T.PAPEL, T.TINTA, 0.45) : T.AMARILLO,
-        () => { perfil.mudo = !perfil.mudo; son.pon(perfil.mudo); guardaPerfil(); }, { tam: 25, fuera: true, ctxt: T.TINTA });
-      T.texto(gg, 'SONIDO', 596, yb + 34, 21, ui(T.PAPEL, { al: 'right' }));
-      boton(gg, 'idioma', 392, yb, 84, 62, ZZ.idioma.toUpperCase(), T.PAPEL,
-        () => { const l = ['es'].concat(Object.keys(ZZ.idiomas)); perfil.idioma = l[(l.indexOf(ZZ.idioma) + 1) % l.length]; ZZ.ponIdioma(perfil.idioma); rotulaPagina(); guardaPerfil(); }, { tam: 25, fuera: true, ctxt: T.TINTA });
-      miPlaca(gg, L, true);
-    },
+    fuera: fueraCasa,
   };
 
   // La racha al entrar por primera vez en el día (1.21): una bombilla por escalón del regalo diario, encendidas hasta el de hoy.
@@ -8622,10 +8636,35 @@
     e.esq = [[a - 2, c - 2], [b + 2, c - 2], [a - 2, d + 2], [b + 2, d + 2]].filter(q => q[0] >= PZ.x0 && q[0] <= PZ.x1 && q[1] >= PZ.y0 && q[1] <= PZ.y1);
   }
   const tapa = (x, y) => MAPA.find(e => x > e.caja[0] && x < e.caja[1] && y > e.caja[2] && y < e.caja[3]);
+  const libreDe = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 10); for (let i = 1; i < n; i++) if (tapa(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)) return false; return true; };
   const fuera = (x, y) => { const e = tapa(x, y); return e ? [x, e.caja[3] + 2] : [x, y]; };      // un sitio de dentro de un edificio se queda delante de él
   console.assert(MAPA.every(e => !tapa(e.x, e.caja[3] + 2) && e.caja[3] + 2 <= PZ.y1 && e.caja[0] > 0 && e.caja[1] < PZ.W
     && MAPA.every(o => o === e || o.caja[0] > e.caja[1] || o.caja[1] < e.caja[0] || o.caja[2] > e.caja[3] + 4 || o.caja[3] + 4 < e.caja[2])), 'plaza: los edificios no se pisan');
   console.assert(FAROLAS.every(q => !tapa(q.x, q.y) && !tapa(q.x - 34, q.y + 8)), 'plaza: las farolas, fuera de los edificios');
+  // El pueblo por fuera (1.25). Es solo dibujo y nada de esto estorba el paso: césped, caminos de losas de cada puerta a la plazoleta,
+  // flores y matas, árboles y setos en los bordes (donde no se anda) y una ristra de banderines entre las dos farolas de la entrada.
+  const CESPED = T.mezcla(T.MENTA, T.TINTA, 0.62), CESPED2 = T.mezcla(T.MENTA, T.TINTA, 0.5), MATA = T.mezcla(T.MENTA, T.TINTA, 0.25);
+  const LOSA = '#4B4272', LOSA2 = '#5F5594', BORDILLO = '#2A2342';
+  const CAMINOS = [[[400, 556], [400, 690], [660, 900]], [[1560, 556], [1560, 690], [1300, 900]], [[300, 975], [300, 1040], [640, 1000]], [[1660, 975], [1660, 1040], [1320, 1000]],
+    [[660, 1315], [660, 1360], [808, 1360], [808, 1290], [880, 1205]], [[330, 1415], [330, 1460], [660, 1360]], [[980, 1615], [980, 1680], [1180, 1680], [1180, 1250], [1100, 1200]],
+    [[560, 1775], [560, 1830], [1400, 1830], [1400, 1775]], [[980, 1830], [980, 1680]], [[1640, 1415], [1640, 1470], [1180, 1470]]];
+  console.assert(CAMINOS.every(c => c.every((p, i) => !i || libreDe(c[i - 1], p))), 'plaza: los caminos no atraviesan edificios');
+  // el tercer número marca un seto: abajo, donde un árbol taparía a quien anda por delante
+  const ARBOLES = [[110, 326], [662, 326], [1288, 326], [1850, 326], [8, 700], [6, 1180], [10, 1620], [1954, 720], [1952, 1200], [1950, 1640],
+    [180, 1936, 1], [470, 1940, 1], [760, 1936, 1], [1190, 1940, 1], [1480, 1936, 1], [1790, 1940, 1]]
+    .map((c, i) => ({ x: c[0], y: c[1], bajo: !!c[2], k: i, c: [T.MENTA, T.mezcla(T.MENTA, T.AMARILLO, 0.3), T.mezcla(T.MENTA, T.AZUL, 0.25)][i % 3] }));
+  const FLORES = [];
+  {
+    const aSeg = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = ZZ.lim(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t); };
+    const ocupado = (x, y) => Math.pow((x - FUENTE.x) / 384, 2) + Math.pow((y - FUENTE.y + 24) / 268, 2) < 1 || (x > 880 && x < 1080 && y < 800)      // la plazoleta y la alfombra
+      || MAPA.some(e => x > e.caja[0] - 44 && x < e.caja[1] + 44 && y > e.caja[2] - 130 && y < e.caja[3] + 64) || CAMINOS.some(c => c.some((p, i) => i && aSeg(x, y, c[i - 1], p) < 66));
+    for (let i = 0, r = 7; i < 500 && FLORES.length < 96; i++) {      // siempre las mismas: un azar con semilla fija
+      r = r * 16807 % 2147483647; const x = 20 + r % 1920;
+      r = r * 16807 % 2147483647; const y = 272 + r % 1680;
+      if (!ocupado(x, y)) FLORES.push({ x, y, k: i % 4 });
+    }
+  }
+  console.assert(FLORES.length > 40 && FLORES.every(f => !tapa(f.x, f.y)), 'plaza: las flores, en el césped');
   // Lo que llega de otro móvil no se fía: el sitio, dentro de la plaza y fuera de los edificios, y el gesto, uno de los que hay.
   // El sitio viaja partido por PZ.k, porque red.js no deja pasar números de más de 1000.
   const sitioDe = r => fuera(ZZ.lim(r[0] * PZ.k, PZ.x0, PZ.x1), ZZ.lim(r[1] * PZ.k, PZ.y0, PZ.y1)).concat(GESTOS[r[2] % 50] ? r[2] % 50 : 0, r[3]);
@@ -8637,7 +8676,7 @@
   const publicaSitio = () => publica({ r: sitioMio(A.plaza) });
   // Andar: recto si no hay nada en medio; si lo hay, hasta la esquina de edificio que menos rodeo da, y desde ella se vuelve a mirar.
   // shortcut: elige esquina a ojo (la más corta que ve), no el camino más corto; tras seis esquinas va recto. Si el pueblo crece o se enreda, un buscador de caminos.
-  const libre = (ax, ay, bx, by) => { const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 10); for (let i = 1; i < n; i++) if (tapa(ax + (bx - ax) * i / n, ay + (by - ay) * i / n)) return false; return true; };
+  const libre = (ax, ay, bx, by) => libreDe([ax, ay], [bx, by]);
   function tramoPlaza(x, y, dx, dy, n) {
     if (n > 6 || libre(x, y, dx, dy)) return [dx, dy];
     let m = null, md = 1e9;
@@ -8697,6 +8736,56 @@
     }
     T.rr(gg, x - 70, 206, 140, 160, 16); T.pinta(gg, T.PAPEL, 6);
     T.rr(gg, x - 56, 220, 112, 140, 8); T.pinta(gg, '#2B2536', 5);
+  }
+  // El suelo: el bordillo por debajo; encima, la losa de los caminos, de la plazoleta y de los felpudos, y una fila de piedras redondas por el centro.
+  function sueloPlaza(gg) {
+    const traza = () => { gg.beginPath(); for (const c of CAMINOS) c.forEach((p, i) => (i ? gg.lineTo(p[0], p[1]) : gg.moveTo(p[0], p[1]))); };
+    const felpudos = (rx, ry) => { for (const e of MAPA) if (e !== FUENTE) { T.elip(gg, e.x, e.y + 10, rx * e.s, ry * e.s); gg.fill(); } };
+    gg.save(); gg.lineJoin = 'round'; gg.lineCap = 'round';
+    traza(); gg.lineWidth = 86; gg.strokeStyle = BORDILLO; gg.stroke();
+    gg.fillStyle = BORDILLO; T.elip(gg, FUENTE.x, FUENTE.y - 24, 362, 247); gg.fill(); felpudos(96, 43);
+    traza(); gg.lineWidth = 68; gg.strokeStyle = LOSA; gg.stroke();
+    gg.fillStyle = LOSA; T.elip(gg, FUENTE.x, FUENTE.y - 24, 350, 236); gg.fill(); felpudos(84, 34);
+    gg.setLineDash([1, 46]); gg.lineWidth = 24; gg.strokeStyle = LOSA2;
+    traza(); gg.stroke();
+    T.elip(gg, FUENTE.x, FUENTE.y - 24, 288, 182); gg.stroke();
+    gg.restore();
+  }
+  function florPlaza(gg, f) {      // una mata de hierba o tres flores
+    const x = f.x, y = f.y;
+    if (f.k < 2) { gg.beginPath(); for (const d of [-9, 0, 9]) { gg.moveTo(x + d * 0.4, y); gg.lineTo(x + d, y - (d ? 13 : 19)); } T.linea(gg, 5, MATA); return; }
+    for (const d of [[-12, 2], [10, 5], [0, -9]]) { T.circ(gg, x + d[0], y + d[1], 6.5); T.pinta(gg, f.k === 2 ? T.ROJO : T.AMARILLO, 3.5); T.circ(gg, x + d[0], y + d[1], 2); T.pinta(gg, T.PAPEL, 0); }
+  }
+  // Un árbol o un seto: la copa son tres bolas con un solo contorno, que se mecen.
+  function arbolPlaza(gg, q) {
+    const x = q.x, y = q.y, b = Math.sin(A.t * 0.03 + x) * (q.bajo ? 1.5 : 4);
+    const copa = (q.bajo ? [[-32, -20, 30], [32, -20, 30], [0, -36, 36]] : [[-40, -98, 44], [40, -102, 46], [0, -150, 56]]).map(c => [x + c[0] - b * c[1] / 150, y + c[1], c[2]]);
+    gg.save(); gg.globalAlpha = 0.25; T.elip(gg, x, y + 2, q.bajo ? 64 : 52, q.bajo ? 12 : 14); gg.fillStyle = T.TINTA; gg.fill(); gg.restore();
+    if (!q.bajo) { T.rr(gg, x - 13, y - 78, 26, 80, 8); T.pinta(gg, '#6B4630', 5); }
+    for (const c of copa) { T.circ(gg, c[0], c[1], c[2]); T.linea(gg, 11); }
+    for (const c of copa) { T.circ(gg, c[0], c[1], c[2]); T.pinta(gg, q.c, 0); }
+    for (const c of copa) { T.circ(gg, c[0] - c[2] * 0.28, c[1] - c[2] * 0.3, c[2] * 0.42); T.pinta(gg, T.mezcla(q.c, T.PAPEL, 0.25), 0); }
+    if (q.bajo) for (const d of [[-30, -26], [8, -44], [34, -18]]) { T.circ(gg, x + d[0], y + d[1], 5); T.pinta(gg, q.k % 2 ? T.ROJO : T.AMARILLO, 3); }
+  }
+  // Los banderines del estreno: cuelgan de las dos farolas de la entrada y se mueven con el aire.
+  function banderines(gg) {
+    const a = FAROLAS[0], b = FAROLAS[1], y0 = a.y - 148, n = 13;
+    gg.beginPath(); gg.moveTo(a.x, y0); gg.quadraticCurveTo((a.x + b.x) / 2, y0 + 116, b.x, y0); T.linea(gg, 4);
+    for (let i = 1; i < n; i++) {
+      const u = i / n, x = a.x + (b.x - a.x) * u, y = y0 + 232 * u * (1 - u);
+      T.poli(gg, [[x - 13, y], [x + 13, y], [x + Math.sin(A.t * 0.06 + i) * 4, y + 30]]); T.pinta(gg, [T.ROJO, T.AMARILLO, T.MENTA, T.PAPEL, T.VIOLETA][i % 5], 4);
+    }
+  }
+  // Luciérnagas: unas luces que van y vienen por todo el pueblo, cada una alrededor de su sitio.
+  function luciernagas(gg, cam, cy) {
+    for (let i = 0; i < 44; i++) {
+      const x = (i * 211) % PZ.W + Math.sin(A.t * 0.011 + i * 1.7) * 46, y = 300 + (i * 397) % 1600 + Math.cos(A.t * 0.014 + i * 2.3) * 30;
+      if (x < cam - 20 || x > cam + PW + 20 || y < cy - 20 || y > cy + 760) continue;
+      const a = 0.5 + Math.sin(A.t * 0.06 + i * 1.3) * 0.5;
+      gg.globalAlpha = a * 0.3; T.circ(gg, x, y, 11); gg.fillStyle = T.AMARILLO; gg.fill();
+      gg.globalAlpha = a; T.circ(gg, x, y, 3.5); gg.fillStyle = T.PAPEL; gg.fill();
+    }
+    gg.globalAlpha = 1;
   }
   // Cosas que tocar en la plaza (cada uno las ve en su móvil: no viajan por la red).
   // La fuente: quien la toca va hasta ella y salpica un rato.
@@ -8791,14 +8880,17 @@
         casa: [['NIEVE', T.MENTA, 620, 760], ['BARRAS', T.AMARILLO, 1380, 780], ['MOSCA', T.AZUL, 1180, 1160]].map((c, i) => ({ nombre: c[0], a: Object.assign({}, P.AJUSTE, { chaqueta: c[1] }),
           x: c[2], y: c[3], dx: c[2], dy: c[3], pausa: 90 * i, g: 0, gT: -999, hola: -9999 })) };
       z.otros = new Map(); z.gente = []; z.va = null; z.cam = ZZ.lim(z.x - 320, 0, PZ.W - PW); z.camY = ZZ.lim(z.y - 500, 0, PZ.H - 740);
-      z.compra = 0; A.aviso = null; pideCiudad();
+      z.compra = 0; z.gestos = false; A.aviso = null; pideCiudad();
+      sincroniza();      // es la casa del juego: aquí se cierra lo pendiente y se pide la ficha (el regalo del día, las misiones)
       red.inicia();
       red.calle(true, PZ.fmt);      // en la página pública, la plaza es una calle común: se ve a quien esté, conocido o no
       publica({ est: 'sala', a: null, d: null, i: 0, f: 'espera', p: 0, m: [0, 0], r: sitioMio(z) });
     },
     tic() {
+      ticRacha();
       const z = A.plaza;
       acerca(z, z.dx, z.dy);
+      if (z.mov && A.t % 9 === 0 && !A.racha) T.polvo(A.ch, A.L.px + z.x - z.cam, A.L.py + z.y - z.camY - 2, 2, T.PAPEL, 1.6, 6);      // el polvo de sus pasos
       z.cam += (ZZ.lim(z.x - 320, 0, PZ.W - PW) - z.cam) * 0.14;
       z.camY += (ZZ.lim(z.y - 500, 0, PZ.H - 740) - z.camY) * 0.14;      // por abajo, hasta donde empiezan los gestos
       z.gente = [];
@@ -8836,13 +8928,15 @@
     },
     toca(p) {
       const z = A.plaza, x = p.x - A.L.px, y = p.y - A.L.py;
-      if (x < 0 || x > PW || y < 0 || y > 740) return;
-      z.va = null; z.compra = 0;
+      if (A.racha || x < 0 || x > PW || y < 0 || y > 738) return;
+      z.va = null; z.compra = 0; z.gestos = false; z.toco = true;
+      A.ch.mas({ tipo: 'anillo', x: p.x, y: p.y, r: 8, R: 44, w: 7, color: T.AMARILLO, vida: 12 });      // la onda de donde se toca
       const d = fuera(Math.round(ZZ.lim(x + z.cam, PZ.x0, PZ.x1)), Math.round(ZZ.lim(y + z.camY, PZ.y0, PZ.y1)));
       z.dx = d[0]; z.dy = d[1];
       publicaSitio();
     },
     pinta(gg) {
+      if (A.racha) { fondoPantalla(gg, T.VIOLETA, 320, 250); pintaRacha(gg); return; }      // la racha del día se ve aquí, que es donde se entra
       const z = A.plaza, sl = A.sala, yo = red.miPeer(), L = A.L, cam = Math.round(z.cam), cy = Math.round(z.camY);
       // una zona que se toca, dicha en sitios del pueblo y recortada a la pantalla de la tele (por abajo, hasta los gestos)
       const zonaCalle = (id, x, y, w, h, accion) => {
@@ -8851,7 +8945,7 @@
         if (b - a > 8 && d - c > 8) zona(id, L.px + a, L.py + c, b - a, d - c, accion);
       };
       const seVe = (f, alto) => Math.abs(f.x - cam - 320) < 620 && f.y - cy > -30 && f.y - alto - cy < PH;
-      const aPuerta = (e, entra) => { z.va = { entra }; z.dx = e.x; z.dy = e.caja[3] + 4; publicaSitio(); };
+      const aPuerta = (e, entra) => { z.va = { entra }; z.dx = e.x; z.dy = e.caja[3] + 4; z.toco = true; z.gestos = false; publicaSitio(); };
       fondoPantalla(gg, T.AZUL, 320, 150);
       gg.save(); gg.translate(-cam, -cy);
       // los dos focos del estreno, cruzándose en el cielo detrás de los estudios
@@ -8860,12 +8954,11 @@
       gg.restore();
       // el suelo, que empieza en el horizonte; la plazoleta de la fuente, el felpudo de cada puerta y la alfombra roja de los estudios
       const hz = Math.max(250, cy);
-      gg.fillStyle = '#2B2536'; gg.fillRect(cam, hz, PW, cy + PH - hz);
-      gg.fillStyle = T.trama(gg, '#463E62', 14, 3); gg.fillRect(cam, hz, PW, cy + PH - hz);
+      gg.fillStyle = CESPED; gg.fillRect(cam, hz, PW, cy + PH - hz);
+      gg.fillStyle = T.trama(gg, CESPED2, 14, 3); gg.fillRect(cam, hz, PW, cy + PH - hz);
       gg.fillStyle = T.TINTA; gg.fillRect(cam, 247, PW, 6);
-      gg.fillStyle = '#3D3558';
-      T.elip(gg, FUENTE.x, FUENTE.y - 24, 350, 236); gg.fill();
-      for (const e of MAPA) if (e !== FUENTE) { T.elip(gg, e.x, e.y + 10, 84 * e.s, 34 * e.s); gg.fill(); }
+      sueloPlaza(gg);
+      for (const f of FLORES) if (Math.abs(f.x - cam - 320) < 350 && f.y > cy - 20 && f.y < cy + PH) florPlaza(gg, f);
       T.vol(gg, c => T.poli(c, [[925, 444], [1035, 444], [1054, 772], [906, 772]]), T.ROJO, { dx: -10, dy: 0 });
       gg.save(); gg.globalAlpha = 0.16; gg.fillStyle = T.AMARILLO;      // la luz de las farolas encendidas
       FAROLAS.forEach((q, i) => { if (z.luz[i]) { T.elip(gg, q.x, q.y + 6, 124, 54); gg.fill(); } });
@@ -8875,7 +8968,7 @@
         gg.beginPath(); gg.moveTo(x - 16, 482); gg.lineTo(x, 450); gg.lineTo(x + 16, 482); T.linea(gg, 7);
         T.vol(gg, c => T.rr(c, x - 21, 416, 42, 36, 12), T.AMARILLO, { w: 5 });
       }
-      if (z.mov) { T.elip(gg, z.dx, z.dy, 24, 9); T.linea(gg, 5, T.AMARILLO); }
+      if (z.mov) { const e = 1 + Math.sin(A.t * 0.25) * 0.14; T.elip(gg, z.dx, z.dy, 24 * e, 9 * e); T.linea(gg, 5, T.AMARILLO); }      // adónde voy
       // lo que se ve, de atrás adelante: edificios, la fuente y fichas. Los edificios y las personas dejan su zona para tocarlos
       const fichas = [], pon = (f, pinta, alto) => { if (seVe(f, alto || 170)) fichas.push({ y: f.y, pinta }); };
       const enSitio = (e, pinta) => pon(e, () => { gg.save(); gg.translate(e.x, e.y); gg.scale(e.s, e.s); gg.translate(0, -358); pinta(); gg.restore(); }, e.al * e.s);
@@ -8899,15 +8992,18 @@
           for (const q of [0, 2.1, 4.2]) { const e = Math.max(0, Math.sin(A.t * 0.09 + q)) * 10; T.estrella(gg, FUENTE.x + Math.cos(q + 0.6) * 44, y + Math.sin(q + 0.6) * 34, e, e * 0.45, 4); T.pinta(gg, T.PAPEL, 3); }
         }
       }, 270);
-      zonaCalle('pzFu', FUENTE.x - 112, FUENTE.y - 180, 224, 190, () => aPuerta(FUENTE, () => {
+      const aFuente = () => aPuerta(FUENTE, () => {
         z.fu = A.t; gestoPlaza(3);
         if (moneda) recoge('fuente', v => { ciu.moneda = !v; }, () => [FUENTE.x - Math.round(z.cam), FUENTE.y - 212 - Math.round(z.camY)]); else if (enLinea && ciu) A.aviso = { txt: 'La fuente da otra moneda mañana', t: A.t };
-      }));
+      });
+      zonaCalle('pzFu', FUENTE.x - 112, FUENTE.y - 180, 224, 190, aFuente);
       FAROLAS.forEach((q, i) => {
         pon(q, () => farolaPlaza(gg, q, z.luz[i]));
         zonaCalle('pzFa' + i, q.x - 30, q.y - 152, 60, 162, () => { z.va = { entra() { z.luz[i] = !z.luz[i]; son.boton(); } }; z.dx = q.x - 34; z.dy = q.y + 8; publicaSitio(); });
       });
       pon(z.bal, () => balonPlaza(gg, z.bal));
+      for (const q of ARBOLES) pon(q, () => arbolPlaza(gg, q), q.bajo ? 90 : 230);
+      pon({ x: 980, y: FAROLAS[0].y + 1 }, () => banderines(gg), 180);
       const mesa = mesaAhora(), aj = { x: 980, y: 446 }, ga = P.gesto(P.AJUSTE, 'reto');
       pon(aj, () => fichaPlaza(gg, aj, P.AJUSTE, 'AJUSTE · ' + ZZ.tr(mesa ? mesa + ' zk' : 'GRATIS'), T.MENTA, [ga[0], ga[1], '¡A ZAPEAR!', T.AMARILLO], A.t + 40));
       z.casa.forEach((c, i) => pon(c, () => {
@@ -8926,22 +9022,55 @@
         zonaCalle('pz' + o.peer, f.x - h / 3, f.y - h, h / 1.5, h + 14, () => { if (leReto) { sl.reto = null; publica({ est: 'sala', a: null }); } else reta(o.peer); });
       }));
       fichas.sort((a, b) => a.y - b.y).forEach(f => f.pinta());
+      luciernagas(gg, cam, cy);
+      if (!z.toco && A.te < 600) T.marca(gg, z.x, z.y - 182 + Math.sin(A.t * 0.15) * 6, 0, 22);      // al entrar, una flecha dice cuál soy yo
       gg.restore();
-      // el pueblo sigue hacia donde apuntan las flechas
-      const late = Math.sin(A.t * 0.12) * 4;
-      if (cam > 8) T.marca(gg, 12 - late, 400, Math.PI / 2, 26);
-      if (cam < PZ.W - PW - 8) T.marca(gg, PW - 12 + late, 400, -Math.PI / 2, 26);
-      if (cy > 8) T.marca(gg, 610, 38 - late, Math.PI, 22);      // en la esquina: en el centro taparía los rótulos
-      if (cy < PZ.H - 748) T.marca(gg, 320, 724 + late, 0, 26);
-      // arriba, lo que pasa; abajo, los gestos (con la cara que ponen) y volver
+      // lo que hay hoy y no se ve desde aquí se señala en el borde, y tocarlo lleva hasta allí: la moneda de la fuente y mi casa
+      const puestos = [];
+      const puntero = (id, e, icono, accion) => {
+        const sx = e.x - cam, sy = e.y - 90 - cy;
+        if (z.compra || (sx > 30 && sx < PW - 30 && sy > 90 && sy < 700)) return;
+        let px = ZZ.lim(sx, 46, PW - 46), py = ZZ.lim(sy, 112, z.toco ? 684 : 604);      // hasta el primer toque, abajo está la explicación
+        if (puestos.some(q => Math.hypot(px - q[0], py - q[1]) < 70)) { if (px === 46 || px === PW - 46) py += py < 400 ? 72 : -72; else px += px < 320 ? 72 : -72; }
+        puestos.push([px, py]);
+        const an = Math.atan2(sy - py, sx - px), d = 43 + Math.sin(A.t * 0.12) * 3;
+        T.circ(gg, px + 3, py + 5, 30); T.pinta(gg, T.TINTA, 0);
+        T.circ(gg, px, py, 30); T.pinta(gg, T.PAPEL, 5);
+        gg.save(); gg.translate(px + Math.cos(an) * d, py + Math.sin(an) * d); gg.rotate(an); T.poli(gg, [[-7, -12], [11, 0], [-7, 12]]); T.pinta(gg, T.AMARILLO, 5); gg.restore();
+        icono(px, py);
+        zona(id, L.px + px - 38, L.py + py - 38, 76, 76, accion);
+      };
+      const mia = ciu && ciu.vendidos.find(q => q.mio), miSolar = mia && SOLARES[mia.solar - 1];
+      if (moneda) puntero('pzPFu', FUENTE, (x, y) => monedaZ(gg, x, y, 17, A.t * 0.06), aFuente);
+      if (miSolar) puntero('pzPCa', miSolar, (x, y) => { T.rr(gg, x - 12, y - 3, 24, 17, 3); T.pinta(gg, T.ROJO, 4); T.poli(gg, [[x - 18, y - 2], [x, y - 18], [x + 18, y - 2]]); T.pinta(gg, T.AMARILLO, 4); },
+        () => aPuerta(miSolar, () => llegaSolar(miSolar.k)));
+      // arriba: quien me reta desde fuera, los avisos o lo de hoy (la racha y la misión, que cuenta el servidor)
+      premiosPendientes();
       if (yo && red.gente().some(o => o.est === 'reto' && o.a === yo && !enPlaza(o))) {
         boton(gg, 'pzRetan', 190, 6, 260, 44, '¡TE RETAN!', T.AMARILLO, () => ir('sala'), { tam: 25, ctxt: T.TINTA });      // me reta alguien que no está en la plaza
-      } else if (A.aviso && A.t - A.aviso.t < 150) {
-        T.texto(gg, A.aviso.txt, 320, 34, 24, ui(T.AMARILLO));
+      } else if (pintaAviso(gg)) {
+        // el aviso ocupa el sitio
+      } else if (sl.reto) {
+        T.texto(gg, 'Esperando su respuesta…', 320, 30, 21, ui(T.PAPEL, { w: 5 }));
       } else {
-        T.texto(gg, sl.reto ? 'Esperando su respuesta…' : 'Toca donde quieras ir: el suelo, una puerta o a alguien', 320, 22, 19, ui(T.PAPEL, { peso: 700 }));
-        if (moneda) T.texto(gg, 'Hoy la fuente tiene una moneda para ti', 320, 46, 17, ui(T.AMARILLO, { peso: 700 }));
-        else if (!z.gente.length && red.estado !== 'no') T.texto(gg, red.enCalle() ? 'Aquí sale quien está en la plaza ahora mismo' : 'Aquí sale quien tiene la página abierta ahora mismo', 320, 46, 17, ui(T.AMARILLO, { peso: 700 }));
+        const mi = perfil.mis;
+        let x = 12;
+        const chapa = an => { T.rr(gg, x, 8, an, 40, 20); T.pinta(gg, T.TINTA, 0); T.rr(gg, x, 8, an, 40, 20); T.linea(gg, 3, T.AMARILLO); };
+        if (enLinea && perfil.racha > 0 && mi) {
+          const tr = perfil.racha + (perfil.racha === 1 ? ' DÍA' : ' DÍAS'), a1 = T.ancho(gg, tr, 18, T.F_UI, 900) + 54;
+          chapa(a1); T.circ(gg, x + 23, 28, 10); T.pinta(gg, T.AMARILLO, 3, T.PAPEL); T.texto(gg, tr, x + 41, 29, 18, ui(T.AMARILLO, { al: 'left' }));
+          x += a1 + 8;
+          const hecha = mi.hechos >= mi.de, tm = hecha ? 'MISIÓN HECHA' : 'MISIÓN ' + mi.hechos + '/' + mi.de, tp = '+' + mi.premio, am = T.ancho(gg, tm, 17, T.F_UI, 900);
+          chapa(am + (hecha ? 32 : 68 + T.ancho(gg, tp, 17, T.F_UI, 900)));
+          T.texto(gg, tm, x + 16, 29, 17, ui(hecha ? T.MENTA : T.PAPEL, { al: 'left' }));
+          if (!hecha) { monedaZ(gg, x + am + 34, 28, 10, 0); T.texto(gg, tp, x + am + 50, 29, 17, ui(T.AMARILLO, { al: 'left' })); }
+        }
+        if (!z.toco) {      // hasta el primer toque, cómo se anda y para qué sirve pasar por aquí
+          const t2 = moneda ? 'Hoy la fuente tiene una moneda para ti' : z.gente.length || red.estado === 'no' ? null : red.enCalle() ? 'Aquí sale quien está en la plaza ahora mismo' : 'Aquí sale quien tiene la página abierta ahora mismo';
+          gg.save(); gg.globalAlpha = 0.8; T.rr(gg, 30, t2 ? 674 : 690, 580, t2 ? 58 : 42, 18); T.pinta(gg, T.TINTA, 0); gg.restore();      // abajo, donde no tapa los rótulos
+          T.texto(gg, 'Toca donde quieras ir: el suelo, una puerta o a alguien', 320, t2 ? 692 : 712, 19, ui(T.PAPEL, { peso: 700 }));
+          if (t2) T.texto(gg, t2, 320, 716, 17, ui(T.AMARILLO, { peso: 700 }));
+        }
       }
       if (z.compra) {      // el cartel de comprar: mientras está, la calle no se toca
         T.rr(gg, 84, 300, 472, 196, 22); T.pinta(gg, T.PAPEL, 6);
@@ -8950,18 +9079,28 @@
         boton(gg, 'pzSi', 104, 408, 254, 66, 'COMPRAR', T.ROJO, compraSolar, { tam: 28 });
         boton(gg, 'pzNo', 372, 408, 164, 66, 'AHORA NO', T.TINTA, () => { z.compra = 0; }, { tam: 21 });
       }
-      GESTOS.forEach((ge, i) => {
-        if (!ge) return;
-        const cx = 48 + (i - 1) * 74, cy = 788, id = 'pzG' + i, r = A.pulsado === id ? 29 : 33;
-        T.circ(gg, cx + 3, cy + 6, 33); T.pinta(gg, T.TINTA, 0);
-        gg.save(); T.circ(gg, cx, cy, r); gg.fillStyle = T.AZUL; gg.fill(); gg.clip();
-        P.busto(gg, cx, cy + 9, 0.46, miPinta(), ge[1], A.t + i * 17);
-        gg.restore(); T.circ(gg, cx, cy, r); T.linea(gg, 5);
-        zona(id, L.px + cx - 36, L.py + cy - 36, 72, 72, () => gestoPlaza(i));
-      });
-      boton(gg, 'volver', 482, 758, 146, 58, 'VOLVER', T.TINTA, () => { A.aviso = null; ir('titulo'); }, { tam: 22 });
+      // abajo: los gestos (recogidos en un botón), jugar ya y el menú. La mesa elegida va a la vista, que aquí no está su selector
+      const cara = (id, cx, yy, expr, tt, accion) => {
+        const r = A.pulsado === id ? 29 : 33;
+        T.circ(gg, cx + 3, yy + 6, 33); T.pinta(gg, T.TINTA, 0);
+        gg.save(); T.circ(gg, cx, yy, r); gg.fillStyle = T.AZUL; gg.fill(); gg.clip();
+        P.busto(gg, cx, yy + 9, 0.46, miPinta(), expr, tt);
+        gg.restore(); T.circ(gg, cx, yy, r); T.linea(gg, 5);
+        zona(id, L.px + cx - 36, L.py + yy - 36, 72, 72, accion);
+      };
+      gg.save(); gg.globalAlpha = 0.92; T.rr(gg, -20, 740, PW + 40, 140, 26); T.pinta(gg, T.TINTA, 0);
+      if (z.gestos) { T.rr(gg, 8, 650, 462, 86, 30); T.pinta(gg, T.TINTA, 0); }
+      gg.restore();
+      if (z.gestos) GESTOS.forEach((ge, i) => { if (ge) cara('pzG' + i, 54 + (i - 1) * 74, 693, ge[1], A.t + i * 17, () => { z.gestos = false; gestoPlaza(i); }); });
+      cara('pzGestos', 50, 792, z.gestos ? 'euforico' : 'contento', A.t, () => { z.gestos = !z.gestos; });
+      T.rr(gg, 62, 750, 32, 22, 9); T.pinta(gg, T.PAPEL, 4);      // el bocadillo: aquí están los gestos
+      for (const d of [70, 78, 86]) { T.circ(gg, d, 761, 2.3); T.pinta(gg, T.TINTA, 0); }
+      boton(gg, 'pzJugar', 98, 756, 334, 62, '¡A ZAPEAR!', T.ROJO, () => { publica(menuRed); A.duelo = creaDuelo('casa'); ir('buscando'); }, { tam: 38 });
+      const tme = ZZ.tr(mesa ? mesa + ' zk' : 'GRATIS'), ame = T.ancho(gg, tme, 15, T.F_UI, 900) + 22;
+      T.rr(gg, 438 - ame, 744, ame, 26, 13); T.pinta(gg, T.AMARILLO, 4); T.texto(gg, tme, 438 - ame / 2, 758, 15, ui(T.TINTA));
+      boton(gg, 'menu', 446, 760, 182, 56, 'MENÚ', T.VIOLETA, () => { A.aviso = null; ir('titulo'); }, { tam: 26 });
     },
-    fuera(gg, L) { miPlaca(gg, L, false); },
+    fuera: fueraCasa,
   };
 
   // La mascota (paso D): un bicho con antenas que da saltitos y parpadea. Se pinta con los pies en x, y0.
@@ -9193,17 +9332,17 @@
       if (A.te > 30) {
         if (turnos) {
           boton(gg, 'otraT', 36, 738, 340, 76, 'OTRA PARTIDA', T.ROJO, () => { A.duelo = creaTurnos(); ir('pase'); }, { tam: 30 });
-          boton(gg, 'menu', 396, 738, 210, 76, 'MENÚ', T.AZUL, () => ir('titulo'), { tam: 28 });
+          boton(gg, 'menu', 396, 738, 210, 76, 'PLAZA', T.AZUL, () => ir('plaza'), { tam: 28 });
         } else if (d.tipo === 'retado') {
           boton(gg, 'otroC', 36, 738, 340, 76, 'CREAR MI RETO', T.ROJO, () => { A.duelo = creaReto(); empiezaRonda(); }, { tam: 30 });
-          boton(gg, 'menu', 396, 738, 210, 76, 'MENÚ', T.AZUL, () => ir('titulo'), { tam: 28 });
+          boton(gg, 'menu', 396, 738, 210, 76, 'PLAZA', T.AZUL, () => ir('plaza'), { tam: 28 });
         } else if (d.tipo === 'vivo') {
           boton(gg, 'salaF', 36, 738, 340, 76, 'A LA SALA', T.ROJO, () => ir('sala'), { tam: 32 });
-          boton(gg, 'menu', 396, 738, 210, 76, 'MENÚ', T.AZUL, () => ir('titulo'), { tam: 28 });
+          boton(gg, 'menu', 396, 738, 210, 76, 'PLAZA', T.AZUL, () => ir('plaza'), { tam: 28 });
         } else {
           boton(gg, 'revancha', 36, 738, 268, 76, 'OTRO DUELO', T.ROJO, () => { A.duelo = creaDuelo('casa', d.fijo); ir('buscando'); }, { tam: 30 });
           boton(gg, 'contrati2', 320, 738, 186, 76, 'CONTRA TI', T.MENTA, () => { A.duelo = creaDuelo('yo'); ir('buscando'); }, { tam: 21 });
-          boton(gg, 'menu', 522, 738, 84, 76, 'MENÚ', T.AZUL, () => ir('titulo'), { tam: 18 });
+          boton(gg, 'menu', 522, 738, 84, 76, 'PLAZA', T.AZUL, () => ir('plaza'), { tam: 16 });
         }
       }
     },
@@ -9281,7 +9420,7 @@
   }
 
   // El fondo y el aparato no cambian de un fotograma a otro: se dibujan una vez y se copian.
-  const CON_ANTENAS = { carga: 1, titulo: 1, ensayo: 1, muestra: 1, amigo: 1, pase: 1, codListo: 1, codPega: 1 };
+  const CON_ANTENAS = { carga: 1, titulo: 1, plaza: 1, ensayo: 1, muestra: 1, amigo: 1, pase: 1, codListo: 1, codPega: 1 };
   let capaFija = null;
   function pintaFijo(dx, dy) {
     const antenas = !!CON_ANTENAS[A.est];
@@ -9340,7 +9479,7 @@
   publica({ est: 'menu' });
 
   // Las letras tardan un instante en llegar.
-  const listo = () => { if (A.est === 'carga') ir('titulo'); };
+  const listo = () => { if (A.est === 'carga') ir('plaza'); };      // se arranca en la plaza (1.25)
   if (document.fonts && document.fonts.load) {
     Promise.all([document.fonts.load('40px "Bowlby One"'), document.fonts.load('900 20px Rubik'), document.fonts.load('700 20px Rubik')]).then(listo, listo);
     setTimeout(listo, 2500);
