@@ -45,7 +45,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.23';
+  ZZ.VERSION = '1.24';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.6';
@@ -7387,7 +7387,7 @@
   function ponFicha(f) {
     if (!f || typeof f.saldo !== 'number') { if (f && f.error === 'red') enLinea = false; return false; }
     // primera vez del día en el servidor: ha caído el regalo y el título enseña la racha. «nuevo»: es su primer día, y lo que trae es la bienvenida
-    if (f.dia && f.dia !== perfil.zkDia && Array.isArray(f.regalos) && f.regalos.length) A.racha = { n: Math.max(1, f.racha | 0), regalos: f.regalos, nuevo: perfil.zkDia ? 0 : f.saldo };
+    if (f.dia && f.dia !== perfil.zkDia && Array.isArray(f.regalos) && f.regalos.length) { A.racha = { n: Math.max(1, f.racha | 0), regalos: f.regalos, nuevo: perfil.zkDia ? 0 : f.saldo }; A.zkEspera = A.t + 600; }      // la cifra espera a la bombilla de hoy
     // la misión del día se acaba de cumplir: el título lo avisa al volver
     if (perfil.mis && f.mision && f.dia === perfil.zkDia && perfil.mis.hechos < perfil.mis.de && f.mision.hechos >= f.mision.de) A.misionOk = true;
     perfil.racha = f.racha; perfil.mis = f.mision;
@@ -7874,35 +7874,66 @@
   function miPlaca(gg, L, conBoton) {
     const m = medidasPlacas(L);
     // en el título las monedas van arriba, en grande (monedero): aquí queda la cuota y la versión de prueba
-    TV.placa(gg, 30, m.yB, 660, m.hB, { nombre: 'TÚ', sub: 'Cuota: ' + cuotaTxt(perfil.cuota) + ' · ' + (conBoton ? 'prueba ' + ZZ.VERSION : perfil.zk + ' zkcoins de prueba'), aspecto: miPinta(), expr: exprDe('yo', 'neutro'), t: A.t, golpe: A.caras.yo.golpe, color: T.AZUL, puntos: null });
+    TV.placa(gg, 30, m.yB, 660, m.hB, { nombre: 'TÚ', sub: 'Cuota: ' + cuotaTxt(perfil.cuota) + ' · ' + (conBoton ? 'prueba ' + ZZ.VERSION : zkVisto() + ' zkcoins de prueba'), aspecto: miPinta(), expr: exprDe('yo', 'neutro'), t: A.t, golpe: A.caras.yo.golpe, color: T.AZUL, puntos: null });
     if (conBoton) {
       zona('pinta0', 30, m.yB, 300, m.hB, cambiaPinta);
       const bh = Math.min(58, m.hB * 0.5);
       boton(gg, 'pinta', 452, m.yB + (m.hB - bh) / 2 - 5, 222, bh, 'VESTUARIO', T.AMARILLO, () => ir('vestuario'), { tam: 21, fuera: true, ctxt: T.TINTA, fuente: T.F_UI, peso: 900 });
     }
   }
+  // Lo que se gana se ve llegar (1.24): del sitio donde se cobra salen unas monedas que vuelan al monedero, y la cifra sube a su paso.
+  // Es solo dibujo: el saldo es el de la ficha del servidor, y la cifra acaba siempre en él. (x, y) van en medidas de la pantalla de la tele.
+  const zkVisto = () => (A.zkV === undefined ? perfil.zk : A.zkV);
+  function dondeMonedero() {      // dónde se lee el saldo: arriba en el título, en mi placa en las demás pantallas
+    const L = A.L, m = medidasPlacas(L);
+    return A.est === 'titulo' ? [68, Math.max(4, Math.max(8, L.arriba - 150) - 9) + 39] : [360, m.yB + m.hB * 0.72];
+  }
+  function monedaZ(g, x, y, r, giro) {      // una moneda que gira sobre sí misma
+    g.save(); g.translate(x, y); g.scale(0.3 + 0.7 * Math.abs(Math.cos(giro)), 1);
+    T.circ(g, 0, 0, r); T.pinta(g, T.AMARILLO, Math.max(3, r * 0.22));
+    T.texto(g, 'Z', 0, r * 0.07, r * 1.1, { color: T.TINTA, w: 0 });
+    g.restore();
+  }
+  function monedaVuela(g, p, k) {      // sale de golpe de su sitio y luego acelera hacia el monedero
+    const e = ZZ.e.in3(ZZ.lim((k - 0.3) / 0.7, 0, 1)), q = ZZ.e.out3(Math.min(1, k / 0.3)) * (1 - e);
+    monedaZ(g, p.ox * q + p.dx * e, p.oy * q + p.dy * e, 15 - 4 * e, p.t * 0.35 + p.fase);
+  }
+  function cobra(x, y, cuanto, sinPalabra) {      // «sinPalabra»: la cifra ya la dice un aviso justo ahí
+    const L = A.L, sx = L.px + x, sy = L.py + y, d = dondeMonedero(), n = ZZ.lim(Math.round(cuanto / 10), 4, 12);
+    T.estrellas(A.ch, sx, sy, 8, T.AMARILLO, 9, 20);
+    A.ch.mas({ tipo: 'anillo', x: sx, y: sy, r: 16, R: 120, w: 12, color: T.AMARILLO, vida: 18 });
+    if (!sinPalabra) T.palabra(A.ch, '+' + cuanto, sx, sy - 46, T.AMARILLO, 46);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.283, v = 40 + Math.random() * 50;
+      A.ch.mas({ tipo: 'dib', x: sx, y: sy, espera: i * 3, vida: 34, ox: Math.cos(a) * v, oy: Math.sin(a) * v - 30, dx: d[0] - sx, dy: d[1] - sy, fase: Math.random() * 6, dib: monedaVuela });
+    }
+    // la cifra vuelve a antes de este cobro y sube cuando llega la primera moneda; mientras, suena la cuenta
+    A.zkV = Math.min(zkVisto(), perfil.zk - cuanto); A.zkEspera = A.t + 30; A.zkSon = A.t + 110;
+  }
   // El monedero del título, bien a la vista: la moneda, la cifra en amarillo sobre tinta y debajo lo que es.
   function monedero(gg, x, y) {
-    const txt = String(perfil.zk), an = Math.max(T.ancho(gg, txt, 46), T.ancho(gg, 'zkcoins de prueba', 16, T.F_UI, 900)) + 108;
+    const txt = String(zkVisto()), bote = A.zkBote || 0, an = Math.max(T.ancho(gg, txt, 46), T.ancho(gg, 'zkcoins de prueba', 16, T.F_UI, 900)) + 108;
     T.rr(gg, x, y, an, 78, 39); T.pinta(gg, T.TINTA, 0); T.rr(gg, x, y, an, 78, 39); T.linea(gg, 4, T.AMARILLO);
-    const cy = y + 39 + Math.sin(A.t * 0.08) * 2;
+    const cy = y + 39 + Math.sin(A.t * 0.08) * 2 - bote * 5;
     T.vol(gg, c => T.circ(c, x + 42, cy, 29), T.AMARILLO, { sombra: '#E0A21A', dx: -4, dy: -5, w: 0 });
     T.circ(gg, x + 42, cy, 29); T.linea(gg, 4, T.PAPEL);
     T.texto(gg, 'Z', x + 42, cy + 2, 32, { color: T.TINTA, w: 0 });
-    T.texto(gg, txt, x + 84, y + 30, 46, { al: 'left', color: T.AMARILLO, w: 0 });
+    T.texto(gg, txt, x + 84, y + 30, 46, { al: 'left', color: T.AMARILLO, w: 0, esc: 1 + bote * 0.1 });
     T.texto(gg, 'zkcoins de prueba', x + 85, y + 60, 16, ui(T.PAPEL, { al: 'left' }));
   }
   EST.titulo = {
     entra() {
       A.color = T.VIOLETA; A.duelo = null; A.ronda = null; A.vuelve = null;
-      if (A.misionOk) { A.misionOk = false; A.aviso = { txt: '¡Misión cumplida! +' + perfil.mis.premio + ' zkcoins', t: A.t }; }
+      if (A.misionOk) { A.misionOk = false; A.aviso = { txt: '¡Misión cumplida! +' + perfil.mis.premio + ' zkcoins', t: A.t }; cobra(320, 80, perfil.mis.premio, true); }
       sincroniza(); publica({ est: 'menu', a: null, d: null, i: 0, f: 'espera', p: 0, r: [], m: [0, 0] });
     },
-    tic() {      // la racha del día: a los dos tercios de segundo se enciende la bombilla de hoy, y se va sola
+    tic() {      // la racha del día: las bombillas se encienden una a una hasta la de hoy, que suelta el regalo; se va sola
       const r = A.racha;
-      if (r && r.t === undefined) r.t = A.t;
-      const t = r ? A.t - r.t : -1;
-      if (t === 40) { son.gana(); confetiPantalla(rachaX(r, Math.min(r.n, r.regalos.length) - 1), 560, 40); }
+      if (!r) return;
+      if (r.t === undefined) r.t = A.t;
+      const t = A.t - r.t, k = Math.min(r.n, r.regalos.length), x = rachaX(r, k - 1);
+      for (let i = 0; i < k - 1; i++) if (t === rachaT(i)) son.tic();
+      if (t === rachaT(k - 1)) { son.gana(); confetiPantalla(x, 560, 40); cobra(x, 560, r.nuevo || r.regalos[k - 1]); }
       if (t > 420) A.racha = null;
     },
     pinta(gg) {
@@ -7945,15 +7976,17 @@
       if (enLinea && gr) T.texto(gg, !gr.amigos ? 'Misión de grupo: te falta un amigo' : gr.cobrada ? 'Misión de grupo cumplida'
         : gr.hechos < gr.de ? 'Grupo: ' + gr.hechos + '/' + gr.de + ' duelos entre amigos, +' + gr.premio + ' zk' : 'Grupo: juega un duelo y cobras +' + gr.premio + ' zk', 320, 821, 16, ui(T.PAPEL, { w: 5 }));
       // el aviso de que se ha cobrado espera a que acabe el que haya
-      if (A.grupoOk && !(A.aviso && A.t - A.aviso.t < 150)) { A.grupoOk = false; A.aviso = { txt: '¡Misión de grupo! +' + gr.premio + ' zkcoins', t: A.t }; }
-      if (A.invitaOk && !(A.aviso && A.t - A.aviso.t < 150)) { A.aviso = { txt: 'Premio por invitar: +' + A.invitaOk + ' zkcoins', t: A.t }; A.invitaOk = 0; son.gana(); }
+      if (A.grupoOk && !(A.aviso && A.t - A.aviso.t < 150)) { A.grupoOk = false; A.aviso = { txt: '¡Misión de grupo! +' + gr.premio + ' zkcoins', t: A.t }; cobra(320, 80, gr.premio, true); }
+      if (A.invitaOk && !(A.aviso && A.t - A.aviso.t < 150)) { A.aviso = { txt: 'Premio por invitar: +' + A.invitaOk + ' zkcoins', t: A.t }; cobra(320, 80, A.invitaOk, true); A.invitaOk = 0; son.gana(); }
       // avisos: las misiones, el premio por invitar y los «no puedes»
       const av = A.aviso && A.t - A.aviso.t < 150 ? A.aviso.txt : null;
       if (av) {
-        const an = T.ancho(gg, av, 24, T.F_UI, 900) + 48;
+        const an = T.ancho(gg, av, 24, T.F_UI, 900) + 48, e = ZZ.e.outBack(ZZ.lim((A.t - A.aviso.t) / 8, 0, 1));      // entra con rebote
+        gg.save(); gg.translate(320, 43); gg.scale(e, e); gg.translate(-320, -43);
         T.rr(gg, 320 - an / 2 + 4, 24, an, 50, 16); T.pinta(gg, T.TINTA, 0);
         T.rr(gg, 320 - an / 2, 18, an, 50, 16); T.pinta(gg, T.AMARILLO, 5);
         T.texto(gg, av, 320, 44, 24, ui(T.TINTA));
+        gg.restore();
       }
     },
     fuera(gg, L) {
@@ -7970,24 +8003,43 @@
 
   // La racha al entrar por primera vez en el día (1.21): una bombilla por escalón del regalo diario, encendidas hasta el de hoy.
   // Los escalones vienen en la ficha (el móvil no sabe cuánto es el regalo). Se quita sola o tocando.
-  const rachaX = (r, i) => 320 + (i - (r.regalos.length - 1) / 2) * 92;
+  const rachaX = (r, i) => 320 + (i - (r.regalos.length - 1) / 2) * 92, rachaT = i => 16 + i * 8;      // dónde va cada bombilla y cuándo se enciende
   function pintaRacha(gg) {
     const r = A.racha, L = A.L, es = r.regalos, k = Math.min(r.n, es.length);
-    const t = r.t === undefined ? 0 : A.t - r.t, bote = 1 + Math.max(0, 1 - Math.abs(t - 46) / 12) * 0.4;      // la de hoy da un bote al encenderse
-    T.texto(gg, 'TU RACHA', 320, 96, 34, ui(T.PAPEL));
-    T.texto(gg, r.n + (r.n === 1 ? ' DÍA' : ' DÍAS'), 320, 164, 70, ui(T.AMARILLO));
-    P.busto(gg, 320, 370 + Math.sin(A.t * 0.05) * 4, 1.05, P.AJUSTE, 'contento', A.t);
+    const t = r.t === undefined ? 0 : A.t - r.t, th = rachaT(k - 1), entra = x => ZZ.e.outBack(ZZ.lim(x, 0, 1));
+    // el rótulo baja a su sitio y la cifra entra con rebote; cuando se enciende la bombilla de hoy, la cifra y el personaje dan un bote
+    const bote = ZZ.e.rebote(ZZ.lim((t - th) / 16, 0, 1));
+    gg.globalAlpha = ZZ.lim(t / 10, 0, 1);
+    T.texto(gg, 'TU RACHA', 320, 96 - 20 * (1 - ZZ.e.out3(ZZ.lim(t / 12, 0, 1))), 34, ui(T.PAPEL));
+    gg.globalAlpha = 1;
+    T.texto(gg, r.n + (r.n === 1 ? ' DÍA' : ' DÍAS'), 320, 164, 70, ui(T.AMARILLO, { esc: entra((t - 4) / 14) * (1 + bote * 0.12) }));
+    P.busto(gg, 320, 370 + Math.sin(A.t * 0.05) * 4 - bote * 26, 1.05, P.AJUSTE, 'contento', A.t);
+    // el cable, como en una feria: las bombillas cuelgan de él
+    gg.beginPath(); gg.moveTo(rachaX(r, 0), 560);
+    for (let i = 1; i < es.length; i++) gg.quadraticCurveTo((rachaX(r, i - 1) + rachaX(r, i)) / 2, 584, rachaX(r, i), 560);
+    T.linea(gg, 6);
     es.forEach((z, i) => {
-      const hoy = i === k - 1, on = i < k - 1 || (hoy && t >= 40), e = hoy ? bote : 1;
-      T.circ(gg, rachaX(r, i), 560, 38 * e); T.pinta(gg, on ? T.AMARILLO : T.mezcla(T.PAPEL, T.TINTA, 0.62), 6);
-      T.texto(gg, String(z), rachaX(r, i), 562, 22 * e, ui(T.TINTA));
+      const x = rachaX(r, i), hoy = i === k - 1, on = i < k && t >= rachaT(i);
+      // cada una da un bote al encenderse; la de hoy, más grande, y se queda latiendo
+      const e = 1 + (i < k ? ZZ.e.rebote(ZZ.lim((t - rachaT(i)) / 10, 0, 1)) * (hoy ? 0.45 : 0.22) : 0) + (hoy && on ? Math.sin(A.t * 0.12) * 0.03 : 0);
+      if (on) { gg.globalAlpha = 0.24 + Math.sin(A.t * 0.1 + i) * 0.07; T.circ(gg, x, 560, 54 * e); T.pinta(gg, T.AMARILLO, 0); gg.globalAlpha = 1; }
+      T.circ(gg, x, 560, 38 * e); T.pinta(gg, on ? T.AMARILLO : T.mezcla(T.PAPEL, T.TINTA, 0.62), 6);
+      T.texto(gg, String(z), x, 562, 22 * e, ui(T.TINTA));
     });
-    if (t >= 40) T.texto(gg, r.nuevo ? '+' + r.nuevo + ' zkcoins de bienvenida' : '+' + es[k - 1] + ' zkcoins de hoy', 320, 650, 36, ui(T.PAPEL));
+    if (t >= th + 4) T.texto(gg, r.nuevo ? '+' + r.nuevo + ' zkcoins de bienvenida' : '+' + es[k - 1] + ' zkcoins de hoy', 320, 650, 36, ui(T.PAPEL, { esc: entra((t - th - 4) / 10) }));
     // la regla, dicha sin apremiar: lo que toca mañana y que un día sin entrar la devuelve al principio
-    if (t >= 80) T.texto(gg, k < es.length ? 'Mañana: +' + es[k] + ' zk' : 'Regalo al tope: +' + es[k - 1] + ' cada día seguido', 320, 704, 24, ui(T.AMARILLO, { w: 5 }));
-    if (t >= 80) T.texto(gg, 'Si un día no entras, el regalo vuelve a ' + es[0], 320, 742, 18, ui(T.PAPEL, { w: 5, peso: 700 }));
-    if (t >= 80) T.texto(gg, 'Toca para seguir', 320, 790, 18, ui(T.PAPEL, { w: 5, peso: 700 }));
-    zona('racha', L.px, L.py, PW, PH, () => { A.racha = null; });
+    const tr = th + 44;
+    if (t >= tr) {
+      const a = ZZ.lim((t - tr) / 12, 0, 1);
+      gg.globalAlpha = a;
+      T.texto(gg, k < es.length ? 'Mañana: +' + es[k] + ' zk' : 'Regalo al tope: +' + es[k - 1] + ' cada día seguido', 320, 704, 24, ui(T.AMARILLO, { w: 5 }));
+      T.texto(gg, 'Si un día no entras, el regalo vuelve a ' + es[0], 320, 742, 18, ui(T.PAPEL, { w: 5, peso: 700 }));
+      gg.globalAlpha = a * (0.7 + Math.sin(A.t * 0.1) * 0.3);
+      T.texto(gg, 'Toca para seguir', 320, 790, 18, ui(T.PAPEL, { w: 5, peso: 700 }));
+      gg.globalAlpha = 1;
+    }
+    // si se quita antes de tiempo, la cifra del monedero ya no espera a la bombilla
+    zona('racha', L.px, L.py, PW, PH, () => { A.racha = null; A.zkEspera = 0; });
   }
 
   // --- ensayo ------------------------------------------------------------------------------------
@@ -8678,10 +8730,11 @@
   // shortcut: la ciudad se pide al entrar en la plaza y al comprar; lo que compre otro mientras tanto no sale hasta volver a entrar. Con gente, pedirla cada cierto tiempo.
   // Lo que dan cada día mi casa (la hucha) y la fuente de la plaza (1.21): lo dice y lo paga el servidor, una vez al día cada una.
   // «pon» apunta que ya está recogido en cuanto se toca, para que dos toques seguidos no pidan dos veces; si falla, lo deshace.
-  function recoge(que, pon) {
+  // «donde» dice de qué punto de la pantalla salen las monedas cuando el servidor paga.
+  function recoge(que, pon, donde) {
     pon(true);
     srv.llama({ accion: 'recoge', que }).then(f => {
-      if (ponFicha(f)) { A.aviso = { txt: (que === 'casa' ? 'Tu casa te da +' : 'La fuente te da +') + f.recoge + ' zkcoins', t: A.t }; son.gana(); }
+      if (ponFicha(f)) { A.aviso = { txt: (que === 'casa' ? 'Tu casa te da +' : 'La fuente te da +') + f.recoge + ' zkcoins', t: A.t }; son.gana(); const d = donde(); cobra(d[0], d[1], f.recoge); }
       else if (f && f.error === 'hoy') A.aviso = { txt: que === 'casa' ? 'Tu casa da más mañana' : 'La fuente da otra moneda mañana', t: A.t };
       else { pon(false); A.aviso = { txt: 'Ahora no se puede recoger', t: A.t }; son.fallo(); }
     });
@@ -8840,11 +8893,15 @@
       const ciu = A.ciudad, moneda = enLinea && !!ciu && !!ciu.moneda;
       pon(FUENTE, () => {
         fuentePlaza(gg);
-        if (moneda) { const y = FUENTE.y - 212 + Math.sin(A.t * 0.1) * 8; T.circ(gg, FUENTE.x, y, 26); T.pinta(gg, T.AMARILLO, 6); T.texto(gg, 'zk', FUENTE.x, y + 2, 23, ui(T.TINTA)); }
+        if (moneda) {      // gira sobre el chorro y destella
+          const y = FUENTE.y - 212 + Math.sin(A.t * 0.1) * 8;
+          monedaZ(gg, FUENTE.x, y, 26, A.t * 0.06);
+          for (const q of [0, 2.1, 4.2]) { const e = Math.max(0, Math.sin(A.t * 0.09 + q)) * 10; T.estrella(gg, FUENTE.x + Math.cos(q + 0.6) * 44, y + Math.sin(q + 0.6) * 34, e, e * 0.45, 4); T.pinta(gg, T.PAPEL, 3); }
+        }
       }, 270);
       zonaCalle('pzFu', FUENTE.x - 112, FUENTE.y - 180, 224, 190, () => aPuerta(FUENTE, () => {
         z.fu = A.t; gestoPlaza(3);
-        if (moneda) recoge('fuente', v => { ciu.moneda = !v; }); else if (enLinea && ciu) A.aviso = { txt: 'La fuente da otra moneda mañana', t: A.t };
+        if (moneda) recoge('fuente', v => { ciu.moneda = !v; }, () => [FUENTE.x - Math.round(z.cam), FUENTE.y - 212 - Math.round(z.camY)]); else if (enLinea && ciu) A.aviso = { txt: 'La fuente da otra moneda mañana', t: A.t };
       }));
       FAROLAS.forEach((q, i) => {
         pon(q, () => farolaPlaza(gg, q, z.luz[i]));
@@ -8974,7 +9031,14 @@
     if (!enLinea) di('Sin conexión: la tienda está cerrada');
     else if (perfil.zk < precio) di('Te faltan ' + (precio - perfil.zk) + ' zkcoins');
     // cobra el servidor: el mueble sale cuando contesta, porque vuelve en la ficha con la ropa
-    else srv.llama({ accion: 'compra', prenda: id, precio }).then(f => { if (ponFicha(f)) { son.gana(); if (A.casa) pideCasa(A.casa); } else di('Ahora no se puede comprar'); });      // con un mueble más, la hucha da más
+    else srv.llama({ accion: 'compra', prenda: id, precio }).then(f => { if (ponFicha(f)) { son.gana(); estrena(id); if (A.casa) pideCasa(A.casa); } else di('Ahora no se puede comprar'); });      // con un mueble más, la hucha da más
+  }
+  function estrena(id) {      // el mueble recién comprado sale entre estrellas, en su sitio
+    const m = MUEBLES.find(q => q.id === id), h = A.casa;
+    if (!m || !h) return;
+    const o = sitioMueble(h.deco || decoDe(null), m), c = m.caja, x = A.L.px + c[0] + o[0] + c[2] / 2, y = A.L.py + c[1] + o[1] + c[3] / 2;
+    T.estrellas(A.ch, x, y, 10, T.AMARILLO, 10, 22);
+    A.ch.mas({ tipo: 'anillo', x, y, r: 20, R: 150, w: 12, color: T.PAPEL, vida: 18 });
   }
   const pideCasa = h => srv.llama({ accion: 'visita', solar: h.k }).then(d => { if (A.casa === h) { h.d = d; h.deco = decoDe(d && d.deco); } });
 
@@ -9017,7 +9081,7 @@
         gg.save(); if (!tiene(m)) gg.globalAlpha = 0.3; gg.translate(o[0], o[1]); m.pinta(gg); gg.restore();
       }
       // decorando no sale el personaje, para que no tape: cada mueble mío se toca para elegirlo, y el elegido lleva un marco
-      if ((mio || r) && !h.edita) P.entero(gg, 220, 596, 1.5, mio ? miPinta() : P.PINTAS[(r.pinta | 0) % P.PINTAS.length], 'contento', A.t, 'saludo');
+      if ((mio || r) && !h.edita) P.entero(gg, 220, 596 - ZZ.e.rebote(ZZ.lim((A.t - (h.salto === undefined ? -99 : h.salto)) / 18, 0, 1)) * 42, 1.5, mio ? miPinta() : P.PINTAS[(r.pinta | 0) % P.PINTAS.length], 'contento', A.t, 'saludo');
       if (h.edita) MUEBLES.forEach((m, i) => {
         if (!tiene(m)) return;
         const o = sitioMueble(deco, m), c = m.caja;
@@ -9040,8 +9104,11 @@
       }
       else if (!r) di('Aún no ha dejado ningún duelo');
       if (mio && !h.edita && llaveMia()) boton(gg, 'csInv', 60, 698, 400, 58, 'INVITAR A UN AMIGO', T.MENTA, invita, { tam: 24 });
-      if (hu && !h.edita) boton(gg, 'csHucha', 472, 698, 156, 58, hu.hoy ? 'RECOGIDO' : '+' + hu.zk + ' zk', hu.hoy ? T.mezcla(T.PAPEL, T.TINTA, 0.45) : T.AMARILLO,
-        () => { if (hu.hoy) { A.aviso = { txt: 'Tu casa da más mañana', t: A.t }; son.fallo(); } else recoge('casa', v => { hu.hoy = v; }); }, { tam: hu.hoy ? 19 : 24, ctxt: T.TINTA });
+      // con algo dentro, el botón de la hucha da saltitos y lleva una moneda encima; al recogerla, las monedas salen de él
+      const late = hu && !hu.hoy ? Math.abs(Math.sin(A.t * 0.09)) : 0;
+      if (hu && !h.edita) boton(gg, 'csHucha', 472, 698 - late * 5, 156, 58, hu.hoy ? 'RECOGIDO' : '+' + hu.zk + ' zk', hu.hoy ? T.mezcla(T.PAPEL, T.TINTA, 0.45) : T.AMARILLO,
+        () => { if (hu.hoy) { A.aviso = { txt: 'Tu casa da más mañana', t: A.t }; son.fallo(); } else recoge('casa', v => { hu.hoy = v; }, () => { h.salto = A.t; return [550, 727]; }); }, { tam: hu.hoy ? 19 : 24, ctxt: T.TINTA });
+      if (late && !h.edita) monedaZ(gg, 612, 690 - late * 16, 14, A.t * 0.08);
       if (!mio && r) boton(gg, 'csJugar', 60, 698, 400, 58, 'JUGAR SU DUELO', T.ROJO, () => {
         A.duelo = creaRetado({ alias: h.v.nombre, pinta: r.pinta | 0, semilla: r.semilla, rondas: r.rondas }); ir('buscando');
       }, { tam: 28 });
@@ -9201,6 +9268,14 @@
     const E = EST[A.est];
     if (E.tic) E.tic();
     A.ch.paso();
+    // la cifra del monedero va detrás del saldo: sube o baja a la vista, y espera a las monedas que vuelan (cobra)
+    if (A.zkV === undefined) A.zkV = perfil.zk;
+    else if (A.zkV !== perfil.zk && A.t >= (A.zkEspera || 0)) {
+      const d = perfil.zk - A.zkV;
+      A.zkV += Math.sign(d) * Math.max(1, Math.ceil(Math.abs(d) / 12)); A.zkBote = 1;
+      if (A.t < (A.zkSon || 0) && A.t % 3 === 0) son.cuenta();
+    }
+    A.zkBote = (A.zkBote || 0) * 0.85;
     if (A.temblor > 0) A.temblor--;
     A.caras.yo.golpe *= 0.86; A.caras.rival.golpe *= 0.86;
   }
