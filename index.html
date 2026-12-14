@@ -45,7 +45,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.34';
+  ZZ.VERSION = '1.35';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.8';
@@ -9227,7 +9227,8 @@
     gg.save(); gg.translate(f.x, f.y); gg.scale(cara, 1);
     P.entero(gg, 0, 0, s, a, ge[1], tt, ge[0]);
     gg.restore();
-    const rot = () => { T.texto(gg, nombre, f.x, f.y + 17, 15, ui(color, { w: 5 })); if (ge[2]) bocadillo(gg, f.x, f.y - 258 * s, ge[2], ge[3] || T.PAPEL); };
+    const hasta = rotulosPz ? rotulosPz.hasta : Infinity;
+    const rot = () => { if (f.y + 17 < hasta) T.texto(gg, nombre, f.x, f.y + 17, 15, ui(color, { w: 5 })); if (ge[2]) bocadillo(gg, f.x, f.y - 258 * s, ge[2], ge[3] || T.PAPEL); };
     if (rotulosPz) rotulosPz.push(rot); else rot();
   }
   // Un edificio de la casa: el rótulo en la azotea, la fachada con dos ventanales y la puerta, por la que se entra.
@@ -9672,7 +9673,7 @@
         if (leReto) T.marca(gg, f.x, f.y - 258 * PZ.s - (ge ? 50 : 0), 0, 24);      // a quién he retado; por encima de su bocadillo
         zonaCalle('pz' + o.peer, f.x - h / 3, f.y - h, h / 1.5, h + 14, () => { if (leReto) { sl.reto = null; publica({ est: 'sala', a: null }); } else reta(o.peer); if (o.g) z.quiero = { id: P.ROPA[o.g - 1].id, quien: o.alias, t: A.t }; });
       }));
-      rotulosPz = [];
+      rotulosPz = []; rotulosPz.hasta = cy + ABAJO / k;      // más abajo están los botones: allí el nombre se pisaba con la cuota
       fichas.sort((a, b) => a.y - b.y).forEach(f => f.pinta());
       const rotulos = rotulosPz; rotulosPz = null;
       if (noche < 0.6) mariposas(gg, cam, cy, vw, vh, 1 - noche / 0.6);
