@@ -45,7 +45,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.35';
+  ZZ.VERSION = '1.37';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.8';
@@ -6849,6 +6849,9 @@
 
       'REFORMAS': 'MAKEOVER', '¡PERFECTO!': 'PERFECT!', '¡APILA!': 'STACK!', '¡CASA HECHA!': 'HOUSE DONE!', 'Toca para soltar cada piso encima del de abajo': 'Tap to drop each floor onto the one below',
       'REALITY: «UNA CASA EN DIEZ SEGUNDOS»': 'REALITY: “A HOUSE IN TEN SECONDS”',
+      'CARRERAS': 'RACES', 'SALIR': 'EXIT', 'VUELTA': 'LAP', 'OTRA CARRERA': 'RACE AGAIN',
+      'Mantén el dedo a un lado para girar': 'Hold a side of the screen to steer', '¡TE ESPERAN!': 'JOIN NOW!',
+      'Esperando a quien quiera correr': 'Waiting for other racers', 'Los huecos, para la casa': 'House bots fill the gaps',
       'CHARCA': 'POND',
       '¡AL AGUA!': 'SPLASH!',
       'Toca los patos que cruzan volando': 'Tap the ducks as they fly across',
@@ -6924,6 +6927,8 @@
     },
 
     patrones: [
+      [/^(\d+),(\d) s$/, '$1.$2 s'],
+      [/^Salida en (\d+) s$/, 'Start in $1 s'],
       [/^(\d) DE (\d)$/, '$1 OF $2'],
       [/^Tu mejor tanda: (\d) de (\d)$/, 'Best round: $1 of $2'],
       [/^(\d+) personas lo han jugado hoy$/, '$1 have played it today'],
@@ -7437,7 +7442,8 @@
   };
 
   // --- mi estado: siempre entero, nunca a trozos ---------------------------------------
-  const CLAVES = ['v', 'alias', 'pinta', 'est', 'a', 'd', 'i', 'f', 'p', 'm', 'r', 'n', 'g', 'k'];      // k: los retoques del personaje (1.31, con encargo del dueño)
+  // k: los retoques del personaje (1.31, con encargo del dueño); c: la carrera de karts (1.37, con encargo del dueño)
+  const CLAVES = ['v', 'alias', 'pinta', 'est', 'a', 'd', 'i', 'f', 'p', 'm', 'r', 'n', 'g', 'k', 'c'];
   let ultimo = '';
   R.pon = function (patch) {
     Object.assign(R.yo, patch);
@@ -7468,8 +7474,15 @@
       p: ent(q.p, 0, 1000, 0), k: ent(q.k, 0, ZZ.personaje.LOOKS, 0),
       m: Array.isArray(q.m) && q.m.length === 2 ? [ent(q.m[0], 0, 1e6, 0), ent(q.m[1], -1, 1, 0)] : [0, 0],
       r: Array.isArray(q.r) ? q.r.slice(0, 5).map(v => ent(v, 0, 1000, 0)) : [],
-      d: null,
+      d: null, c: null,
     };
+    // la carrera: i, cuándo sale (y su semilla); f, en qué va; q, dónde va su kart [x, y, ángulo × 1000, vuelta, tramo]; t, en cuántos pasos llegó
+    const c = q.c;
+    if (c && Number.isInteger(c.i) && c.i > 0 && ['espera', 'corre', 'meta'].indexOf(c.f) >= 0) {
+      const v = Array.isArray(c.q) && c.q.length === 5 ? c.q : null;
+      o.c = { i: c.i, f: c.f, t: ent(c.t, 0, 1e6, 0),
+        q: v && [ent(v[0], 0, 2000, 0), ent(v[1], 0, 2000, 0), ent(v[2], -3200, 3200, 0), ent(v[3], -1, 5, 0), ent(v[4], 0, 5000, 0)] };
+    }
     if (privada && !DE_CASA.test(o.alias)) o.alias = 'ALGUIEN';
     const d = q.d;
     if (d && Number.isInteger(d.s) && Array.isArray(d.r) && (d.r.length === 3 || d.r.length === 5) &&
@@ -7655,6 +7668,190 @@
   };
 })();
 //# sourceURL=zz/codigo.js
+</script>
+<script>
+/* ZikZak · carreras de karts (1.37)
+   Un circuito visto desde arriba, tres vueltas y hasta ocho karts: quien juega y, en los huecos, karts de la casa, que llevan
+   «DE LA CASA» en el nombre. Los karts no chocan entre sí: cada móvil lleva el suyo, como en los duelos en directo, y a los demás
+   los ve pasar. En la pista hay cajas de turbo y palomitas derramadas, que hacen trompear.
+   Aquí va lo que no depende de la pantalla: el circuito, cómo anda un kart, cómo conduce la casa y el dibujo del mundo.
+   La pantalla (los toques, la cámara, el marcador y la red) está en app.js. */
+(function () {
+  'use strict';
+  const ZZ = window.ZZ, T = ZZ.tinta, P = ZZ.personaje;
+  const C = ZZ.carrera = {};
+  C.W = 2000; C.VUELTAS = 3; C.PLAZAS = 8; C.ANCHO = 96; C.CUENTA = 180;      // ANCHO: media carretera; CUENTA: el 3, 2, 1
+  const VMAX = 6.4, GIRO = 0.05, PASO = 10, VALLA = C.ANCHO + 120;
+
+  // La línea del centro: pasa por estos puntos en el sentido de la marcha (la salida, en el primero), suavizada y repartida cada PASO.
+  const PUNTOS = [[360, 420], [1000, 300], [1600, 420], [1720, 820], [1380, 1040], [1300, 1300], [1640, 1560], [1500, 1820],
+    [900, 1800], [420, 1660], [300, 1220], [620, 960], [340, 700]];
+  const fino = [], n0 = PUNTOS.length;
+  for (let s = 0; s < n0; s++) {
+    const p0 = PUNTOS[(s - 1 + n0) % n0], p1 = PUNTOS[s], p2 = PUNTOS[(s + 1) % n0], p3 = PUNTOS[(s + 2) % n0];
+    for (let j = 0; j < 40; j++) {
+      const t = j / 40, t2 = t * t, t3 = t2 * t;
+      const f = (a, b, c, d) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3);
+      fino.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+    }
+  }
+  const via = C.via = [{ x: fino[0][0], y: fino[0][1] }];
+  let falta = PASO;
+  for (let i = 0; i < fino.length; i++) {
+    const a = fino[i], b = fino[(i + 1) % fino.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    let hecho = 0;
+    while (l - hecho >= falta) { hecho += falta; via.push({ x: a[0] + (b[0] - a[0]) * hecho / l, y: a[1] + (b[1] - a[1]) * hecho / l }); falta = PASO; }
+    falta -= l - hecho;
+  }
+  if (Math.hypot(via[via.length - 1].x - via[0].x, via[via.length - 1].y - via[0].y) < PASO / 2) via.pop();
+  // la salida, en la recta de arriba: la parrilla queda en recto
+  let sal = 0;
+  via.forEach((p, i) => { if ((p.x - 900) ** 2 + (p.y - 300) ** 2 < (via[sal].x - 900) ** 2 + (via[sal].y - 300) ** 2) sal = i; });
+  via.push(...via.splice(0, sal));
+  const N = C.N = via.length;
+  for (let i = 0; i < N; i++) { const a = via[(i - 1 + N) % N], b = via[(i + 1) % N]; via[i].a = Math.atan2(b.y - a.y, b.x - a.x); }
+  const vuelta = i => ((i % N) + N) % N;
+  // un sitio de la carretera: el tramo i, d a un lado de la línea del centro
+  C.lado = (i, d) => { const p = via[vuelta(i)]; return [p.x - Math.sin(p.a) * d, p.y + Math.cos(p.a) * d]; };
+
+  // Las cajas de turbo (tres a lo ancho, en tres sitios) y las palomitas derramadas.
+  C.turbos = [];
+  for (const f of [0.17, 0.48, 0.79]) for (const d of [-58, 0, 58]) { const q = C.lado(Math.round(N * f), d); C.turbos.push({ x: q[0], y: q[1] }); }
+  C.palomitas = [[0.33, 34], [0.62, -40], [0.9, 26]].map(c => { const q = C.lado(Math.round(N * c[0]), c[1]); return { x: q[0], y: q[1] }; });
+
+  // Una carrera nueva. `quienes` tiene un sitio por kart: { quien: 'yo' | 'otro' | 'casa', nombre, aspecto, color, peer }.
+  // La semilla reparte cómo conduce cada kart de la casa: con la misma semilla, todos los móviles ven a la casa igual.
+  C.nueva = function (semilla, quienes) {
+    const rng = ZZ.azar(semilla);
+    const karts = quienes.map((q, s) => {
+      const i = vuelta(-6 - (s >> 1) * 8), p = C.lado(i, s % 2 ? 40 : -40);
+      const max = rng.entre(0.82, 0.95), carril = rng.entre(-0.6, 0.6), fase = rng.entre(0, 6.28);
+      return Object.assign({ s, x: p[0], y: p[1], a: via[i].a, v: 0, i, vuelta: -1, turbo: 0, gira: 0, fin: 0, max: q.quien === 'casa' ? max : 1, carril, fase }, q);
+    });
+    return { semilla, n: 0, karts };
+  };
+
+  // Un paso (1/60 s) de un kart. giro: de -1 (izquierda) a 1 (derecha). Devuelve lo que le ha pasado: 'turbo', 'palomitas'.
+  C.paso = function (k, giro) {
+    if (k.gira > 0) { k.gira--; giro = 0; }
+    const p = via[k.i], dx = k.x - p.x, dy = k.y - p.y, d = Math.hypot(dx, dy);
+    const tope = VMAX * k.max * (k.turbo > 0 ? 1.5 : 1) * (d > C.ANCHO ? 0.45 : 1) * (k.gira > 0 ? 0.4 : 1);      // fuera de la carretera, la hierba frena
+    k.v += (tope - k.v) * (k.v < tope ? 0.03 : 0.1);
+    k.a += giro * GIRO * Math.min(1, k.v / 3);
+    k.x += Math.cos(k.a) * k.v; k.y += Math.sin(k.a) * k.v;
+    if (d > VALLA) { k.x = p.x + dx * VALLA / d; k.y = p.y + dy * VALLA / d; k.v *= 0.92; }      // la valla: de ahí no se pasa
+    if (k.turbo > 0) k.turbo--;
+    // el tramo más cercano, buscando cerca del de antes; al cruzar la salida se cuenta la vuelta (y hacia atrás se descuenta)
+    let m = k.i, md = 1e12;
+    for (let j = -10; j <= 24; j++) { const q = via[vuelta(k.i + j)], e = (q.x - k.x) ** 2 + (q.y - k.y) ** 2; if (e < md) { md = e; m = vuelta(k.i + j); } }
+    if (m < N / 4 && k.i > N * 3 / 4) k.vuelta++; else if (m > N * 3 / 4 && k.i < N / 4) k.vuelta--;
+    k.i = m;
+    const ev = [];
+    for (const t of C.turbos) if (k.turbo < 40 && (t.x - k.x) ** 2 + (t.y - k.y) ** 2 < 34 * 34) { k.turbo = 75; k.v += 1.5; ev.push('turbo'); }
+    for (const t of C.palomitas) if (!k.gira && (t.x - k.x) ** 2 + (t.y - k.y) ** 2 < 36 * 36) { k.gira = 50; k.v *= 0.6; ev.push('palomitas'); }
+    return ev;
+  };
+  C.avance = k => k.vuelta * N + k.i;      // para ordenar: vueltas y tramo
+
+  // Cómo conduce la casa: mira un poco por delante, por su carril, que se mueve despacio de un lado a otro.
+  C.casa = function (k, n) {
+    const c = Math.max(-1, Math.min(1, k.carril + 0.45 * Math.sin(n * 0.006 + k.fase)));
+    const q = C.lado(k.i + 15 + Math.round(k.v * 1.5), C.ANCHO * 0.55 * c);
+    const d = Math.atan2(q[1] - k.y, q[0] - k.x) - k.a;
+    return Math.max(-1, Math.min(1, Math.atan2(Math.sin(d), Math.cos(d)) * 3));
+  };
+
+  // El puesto de cada uno: primero quien ha llegado (antes, mejor), luego quien va más adelante.
+  C.orden = car => car.karts.slice().sort((a, b) => (a.fin || 1e9) - (b.fin || 1e9) || C.avance(b) - C.avance(a));
+
+  // Prueba al cargar: un kart de la casa, de los lentos, da las tres vueltas en un tiempo razonable (unos 50 s).
+  (function () {
+    const car = C.nueva(1, [{ quien: 'casa' }]), k = car.karts[0];
+    k.max = 0.88;
+    let n = 0;
+    for (; n < 6000 && k.vuelta < C.VUELTAS; n++) C.paso(k, C.casa(k, n));
+    console.assert(k.vuelta >= C.VUELTAS && n > 1800 && n < 4800, 'carrera: un kart de la casa da las tres vueltas (' + n + ' pasos)');
+  })();
+
+  // --- el dibujo del mundo (coordenadas del circuito) ------------------------------------------------
+  let lienzoPista = null;
+  function pista() {      // el césped, la carretera y lo de alrededor no cambian: se dibujan una vez
+    if (lienzoPista) return lienzoPista;
+    const c = document.createElement('canvas'); c.width = c.height = C.W;
+    const g = c.getContext('2d'), CESPED = T.mezcla(T.MENTA, T.AMARILLO, 0.18);
+    g.fillStyle = CESPED; g.fillRect(0, 0, C.W, C.W);
+    g.fillStyle = T.mezcla(CESPED, T.TINTA, 0.06);      // franjas en la hierba: se nota la velocidad
+    for (let x = -C.W; x < C.W; x += 180) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 90, 0); g.lineTo(x + 90 + C.W, C.W); g.lineTo(x + C.W, C.W); g.fill(); }
+    const camino = () => { g.beginPath(); via.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath(); };
+    g.lineJoin = 'round';
+    camino(); g.strokeStyle = T.TINTA; g.lineWidth = 2 * C.ANCHO + 36; g.stroke();
+    camino(); g.strokeStyle = T.PAPEL; g.lineWidth = 2 * C.ANCHO + 24; g.stroke();
+    g.setLineDash([34, 34]); camino(); g.strokeStyle = T.ROJO; g.stroke();      // el bordillo
+    g.setLineDash([]); camino(); g.strokeStyle = '#5A5470'; g.lineWidth = 2 * C.ANCHO; g.stroke();
+    g.setLineDash([46, 54]); camino(); g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 6; g.stroke(); g.setLineDash([]);
+    const s = via[0];      // la salida y la meta, a cuadros
+    g.save(); g.translate(s.x, s.y); g.rotate(s.a);
+    for (let r = 0; r < 2; r++) for (let q = -8; q < 8; q++) { g.fillStyle = (q + r) % 2 ? T.TINTA : T.PAPEL; g.fillRect(-12 + r * 12, q * 12, 12, 12); }
+    g.restore();
+    const rng = ZZ.azar(7);      // árboles y matas, lejos de la carretera
+    for (let t = 0; t < 170; t++) {
+      const x = rng.entre(30, C.W - 30), y = rng.entre(30, C.W - 30), r = rng.entre(26, 52);
+      let cerca = 1e12;
+      for (let j = 0; j < N; j += 3) cerca = Math.min(cerca, (via[j].x - x) ** 2 + (via[j].y - y) ** 2);
+      if (cerca < (VALLA + r + 20) ** 2) continue;
+      g.globalAlpha = 0.2; T.circ(g, x + 8, y + 10, r); g.fillStyle = T.TINTA; g.fill(); g.globalAlpha = 1;
+      T.circ(g, x, y, r); T.pinta(g, T.mezcla(T.MENTA, T.TINTA, 0.25 + (t % 3) * 0.08), 5);
+      T.circ(g, x - r * 0.3, y - r * 0.3, r * 0.4); T.pinta(g, T.mezcla(T.MENTA, T.PAPEL, 0.2), 0);
+    }
+    lienzoPista = c;
+    return c;
+  }
+
+  // Todo el mundo, con la cámara ya puesta. rot: lo que está girada la cámara (para que los conductores salgan derechos).
+  // nombre(g, k): lo que se escribe encima de cada kart (lo pone la pantalla).
+  C.pinta = function (g, car, t, rot, nombre) {
+    g.drawImage(pista(), 0, 0);
+    for (const q of C.turbos) {
+      g.save(); g.translate(q.x, q.y); g.rotate(t * 0.04);
+      T.rr(g, -19, -19, 38, 38, 9); T.pinta(g, T.AMARILLO, 4);
+      g.rotate(-t * 0.04 - rot); T.poli(g, [[4, -14], [-8, 3], [0, 3], [-4, 14], [8, -3], [0, -3]]); T.pinta(g, T.ROJO, 3);
+      g.restore();
+    }
+    for (const q of C.palomitas) {
+      g.save(); g.translate(q.x, q.y);
+      for (const d of [[-22, 6], [-8, -14], [10, -10], [22, 8], [2, 14], [-14, 18], [16, -22]]) { T.circ(g, d[0], d[1], 9); T.pinta(g, T.PAPEL, 3); }
+      g.rotate(0.9); T.rr(g, -12, -16, 24, 32, 4); T.pinta(g, T.ROJO, 4);
+      g.fillStyle = T.PAPEL; for (const x of [-6, 2]) g.fillRect(x, -14, 4, 28);
+      g.restore();
+    }
+    const sn = Math.sin(rot), cs = Math.cos(rot), abajo = k => k.x * sn + k.y * cs;      // se pinta primero lo de más arriba en la pantalla
+    for (const k of car.karts.slice().sort((a, b) => abajo(a) - abajo(b))) {
+      g.save(); g.translate(k.x, k.y);
+      g.save(); g.rotate(k.a + Math.PI / 2 + (k.gira > 0 ? k.gira * 0.25 : 0));
+      g.globalAlpha = 0.25; T.rr(g, -22, -30, 52, 70, 16); g.fillStyle = T.TINTA; g.fill(); g.globalAlpha = 1;
+      if (k.turbo > 0) { T.poli(g, [[-12, 28], [0, 46 + (t % 6) * 3], [12, 28]]); T.pinta(g, T.AMARILLO, 3); }
+      for (const w of [[-25, -22], [13, -22], [-25, 12], [13, 12]]) { T.rr(g, w[0], w[1], 12, 18, 4); T.pinta(g, T.TINTA, 0); }
+      T.rr(g, -19, -32, 38, 62, 14); T.pinta(g, k.color || T.ROJO, 4);
+      T.rr(g, -14, -37, 28, 10, 5); T.pinta(g, T.PAPEL, 3);
+      g.restore();
+      g.rotate(-rot);
+      if (k.aspecto) P.busto(g, 0, -14, 0.3, k.aspecto, k.gira > 0 ? 'susto' : k.turbo > 0 ? 'euforico' : 'contento', t + k.s * 20);
+      if (nombre) nombre(g, k);
+      g.restore();
+    }
+  };
+  // El circuito en pequeño, para el marcador: cabe en un cuadrado de lado `l` con la esquina en (x, y).
+  C.mapa = function (g, x, y, l, car, yo) {
+    const e = l / C.W;
+    g.save(); g.translate(x, y); g.scale(e, e);
+    g.beginPath(); via.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath();
+    g.lineJoin = 'round'; g.strokeStyle = T.TINTA; g.lineWidth = 90; g.stroke(); g.strokeStyle = T.PAPEL; g.lineWidth = 50; g.stroke();
+    for (const k of car.karts) if (k !== yo) { T.circ(g, k.x, k.y, 46); T.pinta(g, k.color || T.ROJO, 16); }
+    if (yo) { T.circ(g, yo.x, yo.y, 70); T.pinta(g, T.AMARILLO, 20); }
+    g.restore();
+  };
+})();
+//# sourceURL=zz/carrera.js
 </script>
 <script>
 /* ZikZak · la aplicación
@@ -7902,7 +8099,7 @@
       }
       return;
     }
-    if (EST[A.est].toca) EST[A.est].toca(p);
+    if (EST[A.est].toca) EST[A.est].toca(p, ev);
   });
   lienzo.addEventListener('pointermove', function (ev) {
     if (A.est === 'ensayo' && A.ensayoDedo === ev.pointerId) {
@@ -7935,6 +8132,7 @@
       A.dedo = null;
       if (A.est === 'juego') A.cola.push(aJuego(pos(ev), 'u'));
     }
+    if (EST[A.est].suelta) EST[A.est].suelta(ev);      // las carreras: se gira mientras el dedo está puesto
   }
   lienzo.addEventListener('pointerup', suelta);
   lienzo.addEventListener('pointercancel', suelta);
@@ -8326,6 +8524,8 @@
     const fila = [];
     if (guarda.lee('ultimo', null)) fila.push(['contrati', 'CONTRA TI', T.MENTA, () => { sale(); A.duelo = creaDuelo('yo'); ir('buscando'); }]);
     if (enLinea && llaveMia()) fila.push(['invita', 'INVITAR', T.ROJO, invita]);
+    const esperan = red.gente().some(q => q.c && q.c.f === 'espera' && q.c.i > Date.now() / 1000 + 1);      // alguien espera a que salga una carrera
+    fila.push(['carrera', esperan ? '¡TE ESPERAN!' : 'CARRERAS', '#FF9F43', () => { sale(); ir('carrera'); }]);
     const an = (652 - 12 * (fila.length - 1)) / (fila.length || 1);
     fila.forEach((b, i) => boton(gg, b[0], 34 + i * (an + 12), y0 + 520, an, 70, b[1], b[2], b[3], { tam: 27, fuera: true }));
     // la racha de días seguidos, la misión del día y la de grupo: las cuenta y las paga el servidor, y sus números vienen en la ficha
@@ -8582,6 +8782,138 @@
       boton(gg, 'volver', 430, 768, 180, 64, 'VOLVER', T.TINTA, () => ir(A.vuelve || 'plaza'), { tam: 24 });
     },
     fuera(gg, L) { miPlaca(gg, L); },
+  };
+  // Las carreras de karts (1.37): hasta ocho y, en los huecos, karts de la casa, que lo dicen en el nombre. La pista, en carrera.js.
+  // Se gira con el dedo puesto en una mitad de la pantalla; el kart acelera solo. No hay zkcoins en juego.
+  const CR = ZZ.carrera;
+  const CASA_KART = [['NIEVE', T.MENTA, 'corona'], ['BARRAS', T.AMARILLO, 'chistera'], ['MOSCA', T.AZUL, 'vikingo'], ['AJUSTE', T.PAPEL, null],
+    ['RAYAS', T.VIOLETA, 'aureola'], ['NIEBLA', '#8FD3F4', 'corona'], ['VOLUMEN', '#F6A7D5', 'chistera']];
+  const ZOOM_CR = 1.35, ESPERA_CR = 10;      // ESPERA_CR: segundos para que se apunten otros, si hay alguien más en la plaza
+  const ahoraS = () => Date.now() / 1000;
+  // La carrera `id` (el segundo en que sale, que es también su semilla): yo y quien se haya apuntado a ella, por orden de peer
+  // (así cada móvil pone a cada uno en el mismo sitio) y, en los huecos, la casa. Si corro sin nadie, salgo en medio: hay a quien adelantar.
+  function nuevaCarrera(id) {
+    const casa = CASA_KART.map(c => ({ quien: 'casa', nombre: c[0], color: c[1], aspecto: c[2] ? Object.assign({}, P.AJUSTE, { chaqueta: c[1], gorro: c[2] }) : P.AJUSTE }));
+    const yo = { quien: 'yo', peer: red.miPeer() || '', nombre: 'TÚ', aspecto: miPinta(), color: T.ROJO };
+    const otros = red.gente().filter(o => o.c && o.c.i === id).slice(0, CR.PLAZAS - 1).map(o => ({ quien: 'otro', peer: o.peer, nombre: o.alias,
+      aspecto: P.conRopa(P.conLook(P.PINTAS[o.pinta], lookDeOtro(o)), o.g ? P.ROPA[o.g - 1].id : null), color: '#FF9F43' }));
+    const gente = [yo].concat(otros).sort((a, b) => (a.peer < b.peer ? -1 : a.peer > b.peer ? 1 : 0)), quienes = [];
+    for (let s = 0; s < CR.PLAZAS; s++) quienes.push(otros.length ? gente[s] || casa.shift() : s === 4 ? yo : casa.shift());
+    A.car = CR.nueva(id, quienes);
+    A.car.id = id; A.car.t0 = A.t; A.car.dedos = new Map();
+  }
+  // Apuntarse: a la carrera que ya espera en la sala, si la hay; si no, a una nueva, que espera un poco si hay alguien más en la plaza.
+  function aLaCarrera() {
+    const ahora = ahoraS(), gente = red.gente();
+    const otra = gente.filter(o => o.c && o.c.f === 'espera' && o.c.i > ahora + 1).sort((a, b) => a.c.i - b.c.i)[0];
+    A.carEspera = otra ? otra.c.i : Math.ceil(ahora) + (gente.some(o => o.est === 'sala') ? ESPERA_CR : 0);
+    publica({ c: { i: A.carEspera, f: 'espera' } });
+    nuevaCarrera(A.carEspera);      // mientras, la parrilla con quien ya está
+  }
+  function dejaCarrera() { A.car = null; A.carEspera = 0; publica({ c: null }); ir('plaza'); }
+  const kartMio = car => car.karts.find(k => k.quien === 'yo');
+  EST.carrera = {
+    entra() { A.color = T.MENTA; aLaCarrera(); },
+    tic() {
+      const car = A.car, yo = kartMio(car), t = A.t - car.t0;
+      const quiere = -Math.PI / 2 - yo.a;      // la cámara gira con mi kart, con suavidad: siempre voy hacia arriba
+      car.rot = car.rot === undefined ? quiere : car.rot + Math.atan2(Math.sin(quiere - car.rot), Math.cos(quiere - car.rot)) * 0.12;
+      if (A.carEspera) {      // esperando la salida. Si otro espera a una carrera que sale antes, me paso a esa: así se juntan
+        const ahora = ahoraS(), otra = red.gente().filter(o => o.c && o.c.f === 'espera' && o.c.i < A.carEspera && o.c.i > ahora + 0.5).sort((a, b) => a.c.i - b.c.i)[0];
+        if (otra) { A.carEspera = otra.c.i; publica({ c: { i: otra.c.i, f: 'espera' } }); }
+        if (ahora >= A.carEspera) { nuevaCarrera(A.carEspera); A.carEspera = 0; }
+        else if (A.t % 30 === 0) { const r = car.rot; nuevaCarrera(A.carEspera); A.car.rot = r; }      // la parrilla, con quien se vaya apuntando
+        return;
+      }
+      if (t < CR.CUENTA) { if (t % 60 === 0) son.tic(); return; }
+      if (t === CR.CUENTA) son.golpe();
+      car.n++;
+      let giro = 0;
+      for (const v of car.dedos.values()) giro += v;
+      for (const k of car.karts) {
+        if (k.quien === 'otro') continue;
+        const ev = CR.paso(k, k.quien === 'casa' || k.fin || ZZ.depura.auto ? CR.casa(k, car.n) : ZZ.lim(giro, -1, 1));      // ya en la meta, mi kart sigue solo
+        if (k === yo) for (const e of ev) { if (e === 'turbo') son.soplo(); else son.fallo(); }
+        if (!k.fin && k.vuelta >= CR.VUELTAS) { k.fin = car.n; if (k === yo) { car.llego = A.t; son.gana(); } }
+      }
+      // la red: mi kart sale unas tres veces por segundo; los de los demás van, con suavidad, adonde dicen que están
+      if (car.n % 18 === 0) publica({ c: { i: car.id, f: yo.fin ? 'meta' : 'corre', t: yo.fin,
+        q: [Math.round(ZZ.lim(yo.x, 0, CR.W)), Math.round(ZZ.lim(yo.y, 0, CR.W)), Math.round(Math.atan2(Math.sin(yo.a), Math.cos(yo.a)) * 1000), yo.vuelta, yo.i] } });
+      const suyos = new Map(red.gente().filter(o => o.c && o.c.i === car.id && o.c.q).map(o => [o.peer, o.c]));
+      for (const k of car.karts) {
+        const c = k.quien === 'otro' && suyos.get(k.peer);
+        if (!c) continue;
+        const da = c.q[2] / 1000 - k.a;
+        k.x += (c.q[0] - k.x) * 0.2; k.y += (c.q[1] - k.y) * 0.2; k.a += Math.atan2(Math.sin(da), Math.cos(da)) * 0.2;
+        k.vuelta = c.q[3]; k.i = c.q[4];
+        if (c.f === 'meta' && c.t && !k.fin) k.fin = c.t;
+      }
+    },
+    toca(p, ev) { const car = A.car; if (car && !car.llego) car.dedos.set(ev ? ev.pointerId : 0, p.x < -A.ox / A.s + lienzo.width / A.s / 2 ? -1 : 1); },
+    suelta(ev) { if (A.car) A.car.dedos.delete(ev.pointerId); },
+    entera(gg, L) {
+      const car = A.car, yo = kartMio(car), x0 = -A.ox / A.s, w = lienzo.width / A.s, H = L.H, t = A.t - car.t0;
+      gg.fillStyle = T.mezcla(T.MENTA, T.TINTA, 0.2); gg.fillRect(x0, 0, w, H);
+      gg.save(); gg.translate(x0 + w / 2, H * 0.64); gg.scale(ZOOM_CR, ZOOM_CR); gg.rotate(car.rot); gg.translate(-yo.x, -yo.y);
+      CR.pinta(gg, car, A.t, car.rot, (g, k) => {      // encima de cada kart, quién es; los de la casa lo dicen debajo
+        if (k === yo) return;
+        T.texto(g, k.nombre, 0, k.quien === 'casa' ? -70 : -58, 15, ui(k.quien === 'casa' ? T.MENTA : T.PAPEL, { w: 5 }));
+        if (k.quien === 'casa') T.texto(g, 'DE LA CASA', 0, -53, 11, ui(T.MENTA, { w: 4 }));
+      });
+      gg.restore();
+      // el marcador: mi puesto, la vuelta y el circuito en pequeño
+      const orden = CR.orden(car), pos = orden.indexOf(yo) + 1;
+      T.texto(gg, String(pos), 336, 78, 76, { color: T.AMARILLO, w: 12 });
+      T.texto(gg, '/' + CR.PLAZAS, 392, 96, 28, ui(T.PAPEL, { w: 6 }));
+      T.texto(gg, 'VUELTA', 360, 146, 20, ui(T.PAPEL, { w: 5 }));
+      T.texto(gg, Math.max(1, Math.min(CR.VUELTAS, yo.vuelta + 1)) + '/' + CR.VUELTAS, 360, 178, 30, ui(T.AMARILLO, { w: 6 }));
+      gg.save(); gg.globalAlpha = 0.55; T.rr(gg, 548, 18, 156, 156, 22); T.pinta(gg, T.TINTA, 0); gg.restore();
+      CR.mapa(gg, 556, 26, 140, car, yo);
+      boton(gg, 'crSalir', 18, 22, 150, 62, 'SALIR', T.TINTA, dejaCarrera, { tam: 24, fuera: true });
+      if (A.carEspera) {      // la espera: cuánto falta y quién se ha apuntado; los huecos serán de la casa
+        const gente = car.karts.filter(k => k.quien !== 'casa'), y0 = 250, alto = 250 + gente.length * 50;
+        T.rr(gg, 46, y0 + 10, 640, alto, 30); T.pinta(gg, T.TINTA, 0);
+        T.rr(gg, 40, y0, 640, alto, 30); T.pinta(gg, T.PAPEL, 7);
+        T.texto(gg, 'Salida en ' + Math.max(1, Math.ceil(A.carEspera - ahoraS())) + ' s', 360, y0 + 66, 44, { color: T.AMARILLO, w: 9 });
+        T.texto(gg, 'Esperando a quien quiera correr', 360, y0 + 130, 22, ui(T.TINTA));
+        gente.forEach((k, i) => { T.circ(gg, 200, y0 + 186 + i * 50, 14); T.pinta(gg, k.color, 4); T.texto(gg, k.nombre, 228, y0 + 186 + i * 50, 24, ui(T.TINTA, { al: 'left' })); });
+        T.texto(gg, 'Los huecos, para la casa', 360, y0 + alto - 34, 18, ui(T.mezcla(T.TINTA, T.PAPEL, 0.35)));
+        return;
+      }
+      // abajo, dónde tocar para girar (se encienden con el dedo puesto)
+      if (!car.llego) {
+        const lados = [...car.dedos.values()];
+        for (const sg of [-1, 1]) {
+          const cx = sg < 0 ? 104 : 616, cy = H - 132, on = lados.includes(sg);
+          gg.save(); gg.globalAlpha = on ? 0.75 : 0.35; T.circ(gg, cx, cy, 66); T.pinta(gg, on ? T.AMARILLO : T.PAPEL, 5); gg.restore();
+          T.poli(gg, [[cx - sg * 26, cy - 30], [cx - sg * 26, cy + 30], [cx + sg * 30, cy]]); T.pinta(gg, T.TINTA, 0);
+        }
+        if (t < CR.CUENTA + 240) T.texto(gg, 'Mantén el dedo a un lado para girar', 360, H - 250, 21, ui(T.PAPEL, { w: 6 }));
+      }
+      // la salida: 3, 2, 1, ¡YA!
+      if (t < CR.CUENTA + 50) {
+        const txt = t < CR.CUENTA ? String(3 - Math.floor(t / 60)) : '¡YA!', e = 1 + 0.3 * (1 - (t % 60) / 60);
+        T.texto(gg, txt, 360, H * 0.4, 130 * e, { color: t < CR.CUENTA ? T.PAPEL : T.AMARILLO, w: 16 });
+      }
+      // la meta: la clasificación, que se va completando según llegan los demás
+      if (car.llego && A.t - car.llego > 50) {
+        const y0 = 230, fila = 66, alto = 150 + fila * orden.length + 110;
+        T.rr(gg, 46, y0 + 10, 640, alto, 30); T.pinta(gg, T.TINTA, 0);
+        T.rr(gg, 40, y0, 640, alto, 30); T.pinta(gg, T.PAPEL, 7);
+        T.texto(gg, '¡META!', 360, y0 + 70, 58, { color: T.AMARILLO, w: 10 });
+        orden.forEach((k, i) => {
+          const y = y0 + 150 + i * fila;
+          if (k === yo) { T.rr(gg, 60, y - 28, 600, 56, 16); T.pinta(gg, T.AMARILLO, 0); }
+          T.texto(gg, String(i + 1), 104, y, 34, ui(T.TINTA));
+          T.circ(gg, 160, y, 16); T.pinta(gg, k.color, 4);
+          T.texto(gg, k.quien === 'casa' ? k.nombre + ' · ' + ZZ.tr('DE LA CASA') : k.nombre, 192, y, 24, ui(T.TINTA, { al: 'left' }));
+          T.texto(gg, k.fin ? coma(k.fin / ZZ.HZ) + ' s' : '…', 640, y, 24, ui(T.TINTA, { al: 'right' }));
+        });
+        const yb = y0 + alto - 96;
+        boton(gg, 'crOtra', 64, yb, 340, 72, 'OTRA CARRERA', T.ROJO, aLaCarrera, { tam: 28, fuera: true });
+        boton(gg, 'crFin', 420, yb, 236, 72, 'SALIR', T.TINTA, dejaCarrera, { tam: 28, fuera: true });
+      }
+    },
   };
   EST.penaltis = {
     entra() { A.color = T.MENTA; A.pen = { goles: [], tiro: null }; },
@@ -9127,8 +9459,9 @@
   const CARTEL = { x: 720, y: 1090, caja: [0, 0, 0, 1106] };
   // La portería de los penaltis (1.29), en el césped de la derecha, entre dos solares. Tampoco estorba el paso.
   const PORT = { x: 1700, y: 1190, caja: [0, 0, 0, 1206] };
-  // El fotomatón (1.32), en el césped de la izquierda, entre dos solares, como la portería al otro lado.
-  const FOTO = { x: 250, y: 1190, caja: [0, 0, 0, 1206] };
+  // El fotomatón (1.32), en el césped de la izquierda, junto al solar 2. En x = 250 (1.32 a 1.35) su puerta caía dentro del solar 2
+  // y no se llegaba: el muñeco daba vueltas por las esquinas.
+  const FOTO = { x: 110, y: 1190, caja: [0, 0, 0, 1206] };
   // Los tres de la casa que andan por la plaza: nombre, color de la chaqueta, dónde empiezan y su gorro (1.31).
   const DE_LA_CASA = [['NIEVE', T.MENTA, 620, 760, 'corona'], ['BARRAS', T.AMARILLO, 1380, 780, 'chistera'], ['MOSCA', T.AZUL, 1180, 1160, 'vikingo']];
   const deLaCasa = c => Object.assign({}, P.AJUSTE, { chaqueta: c[1], gorro: c[4] });
@@ -9148,6 +9481,7 @@
   console.assert(MAPA.every(e => !tapa(e.x, e.caja[3] + 2) && e.caja[3] + 2 <= PZ.y1 && e.caja[0] > 0 && e.caja[1] < PZ.W
     && MAPA.every(o => o === e || o.caja[0] > e.caja[1] || o.caja[1] < e.caja[0] || o.caja[2] > e.caja[3] + 4 || o.caja[3] + 4 < e.caja[2])), 'plaza: los edificios no se pisan');
   console.assert(FAROLAS.every(q => !tapa(q.x, q.y) && !tapa(q.x - 34, q.y + 8)), 'plaza: las farolas, fuera de los edificios');
+  console.assert([FOTO, PORT, CARTEL].every(e => !tapa(e.x, e.caja[3] + 4)), 'plaza: se llega a la puerta del fotomatón, la portería y la cartelera');
   // El pueblo por fuera (1.25). Es solo dibujo y nada de esto estorba el paso: césped, caminos de losas de cada puerta a la plazoleta,
   // flores y matas, árboles y setos en los bordes (donde no se anda) y una ristra de banderines entre las dos farolas de la entrada.
   // Los colores son los del día (1.26): la tarde y la noche los pone la luz de la hora, por encima.
