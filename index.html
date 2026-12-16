@@ -45,7 +45,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.40';
+  ZZ.VERSION = '1.42';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.8';
@@ -6705,6 +6705,8 @@
       'Tu casa da más mañana': 'More zk here tomorrow',
       'La fuente da otra moneda mañana': 'Another fountain coin tomorrow',
       'Ahora no se puede recoger': 'Can’t collect right now',
+      'Vuelve a pulsar «atrás» para salir': 'Press back again to exit',
+      'PAUSA': 'PAUSE',
       'Hoy la fuente tiene una moneda para ti': 'The fountain has a coin for you today',
       'TU RACHA': 'STREAK',
       '1 DÍA': '1 DAY',
@@ -7689,9 +7691,21 @@
   C.W = 2000; C.VUELTAS = 3; C.PLAZAS = 8; C.ANCHO = 96; C.CUENTA = 180;      // ANCHO: media carretera; CUENTA: el 3, 2, 1
   const VMAX = 6.4, GIRO = 0.05, PASO = 10, VALLA = C.ANCHO + 120;
 
-  // La línea del centro: pasa por estos puntos en el sentido de la marcha (la salida, en el primero), suavizada y repartida cada PASO.
-  const PUNTOS = [[360, 420], [1000, 300], [1600, 420], [1720, 820], [1380, 1040], [1300, 1300], [1640, 1560], [1500, 1820],
-    [900, 1800], [420, 1660], [300, 1220], [620, 960], [340, 700]];
+  const ang = a => Math.atan2(Math.sin(a), Math.cos(a));
+  // Los circuitos (el segundo, de la 1.42). La línea del centro pasa por sus puntos en el sentido de la marcha, suavizada y repartida
+  // cada PASO; la salida, en el tramo más cercano a `sal`. Cuál se corre lo dice la semilla de la carrera: todos los móviles, el mismo.
+  const CIRCUITOS = [
+    { puntos: [[360, 420], [1000, 300], [1600, 420], [1720, 820], [1380, 1040], [1300, 1300], [1640, 1560], [1500, 1820],
+      [900, 1800], [420, 1660], [300, 1220], [620, 960], [340, 700]], sal: [900, 300] },
+    { puntos: [[300, 300], [1100, 260], [1700, 300], [1760, 700], [1400, 760], [1000, 700], [700, 820], [760, 1150], [1300, 1150],
+      [1700, 1250], [1720, 1650], [1300, 1760], [700, 1720], [300, 1600], [240, 1000]], sal: [900, 280], arboles: [450, -300] },      // árboles: intentos y borde
+  ];
+  C.CIRCUITOS = CIRCUITOS.length;
+  let via = [], N = 1;
+  const vuelta = i => ((i % N) + N) % N;
+  // un sitio de la carretera: el tramo i, d a un lado de la línea del centro
+  C.lado = (i, d) => { const p = via[vuelta(i)]; return [p.x - Math.sin(p.a) * d, p.y + Math.cos(p.a) * d]; };
+  function traza(PUNTOS, S) {
   const fino = [], n0 = PUNTOS.length;
   for (let s = 0; s < n0; s++) {
     const p0 = PUNTOS[(s - 1 + n0) % n0], p1 = PUNTOS[s], p2 = PUNTOS[(s + 1) % n0], p3 = PUNTOS[(s + 2) % n0];
@@ -7701,7 +7715,7 @@
       fino.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
     }
   }
-  const via = C.via = [{ x: fino[0][0], y: fino[0][1] }];
+  const via = [{ x: fino[0][0], y: fino[0][1] }];
   let falta = PASO;
   for (let i = 0; i < fino.length; i++) {
     const a = fino[i], b = fino[(i + 1) % fino.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -7712,25 +7726,38 @@
   if (Math.hypot(via[via.length - 1].x - via[0].x, via[via.length - 1].y - via[0].y) < PASO / 2) via.pop();
   // la salida, en la recta de arriba: la parrilla queda en recto
   let sal = 0;
-  via.forEach((p, i) => { if ((p.x - 900) ** 2 + (p.y - 300) ** 2 < (via[sal].x - 900) ** 2 + (via[sal].y - 300) ** 2) sal = i; });
+  via.forEach((p, i) => { if ((p.x - S[0]) ** 2 + (p.y - S[1]) ** 2 < (via[sal].x - S[0]) ** 2 + (via[sal].y - S[1]) ** 2) sal = i; });
   via.push(...via.splice(0, sal));
-  const N = C.N = via.length;
-  for (let i = 0; i < N; i++) { const a = via[(i - 1 + N) % N], b = via[(i + 1) % N]; via[i].a = Math.atan2(b.y - a.y, b.x - a.x); }
-  const vuelta = i => ((i % N) + N) % N;
-  // un sitio de la carretera: el tramo i, d a un lado de la línea del centro
-  C.lado = (i, d) => { const p = via[vuelta(i)]; return [p.x - Math.sin(p.a) * d, p.y + Math.cos(p.a) * d]; };
-
-  // Las cajas de turbo (tres a lo ancho, en tres sitios) y las palomitas derramadas.
-  C.turbos = [];
-  for (const f of [0.17, 0.48, 0.79]) for (const d of [-58, 0, 58]) { const q = C.lado(Math.round(N * f), d); C.turbos.push({ x: q[0], y: q[1] }); }
-  C.palomitas = [[0.33, 34], [0.62, -40], [0.9, 26]].map(c => { const q = C.lado(Math.round(N * c[0]), c[1]); return { x: q[0], y: q[1] }; });
-  // Las cajas sorpresa: dos filas de cuatro, en rectas. Al cogerlas se van un rato (car.cajas: hasta qué paso no están).
-  C.cajas = [];
-  for (const f of [0.08, 0.55]) for (const d of [-66, -22, 22, 66]) { const q = C.lado(Math.round(N * f), d); C.cajas.push({ x: q[0], y: q[1] }); }
+  const n = via.length;
+  for (let i = 0; i < n; i++) { const a = via[(i - 1 + n) % n], b = via[(i + 1) % n]; via[i].a = Math.atan2(b.y - a.y, b.x - a.x); }
+  return via;
+  }
+  // Pone el circuito k para la carrera que empieza: la primera vez lo monta (la línea, lo de la pista y lo de junto a ella) y lo
+  // guarda; luego solo lo vuelve a poner.
+  const DEL_CIRCUITO = ['turbos', 'palomitas', 'cajas', 'arboles', 'arco', 'gradas', 'ruedas', 'senales'];
+  let actual = null;
+  C.usa = function (k) {
+    const c = CIRCUITOS[k];
+    actual = c;
+    if (c.via) { via = C.via = c.via; N = C.N = via.length; Object.assign(C, c.cosas); return; }
+    via = C.via = c.via = traza(c.puntos, c.sal); N = C.N = via.length;
+    // Las cajas de turbo (tres a lo ancho, en tres sitios) y las palomitas derramadas.
+    C.turbos = [];
+    for (const f of [0.17, 0.48, 0.79]) for (const d of [-58, 0, 58]) { const q = C.lado(Math.round(N * f), d); C.turbos.push({ x: q[0], y: q[1] }); }
+    C.palomitas = [[0.33, 34], [0.62, -40], [0.9, 26]].map(c => { const q = C.lado(Math.round(N * c[0]), c[1]); return { x: q[0], y: q[1] }; });
+    // Las cajas sorpresa: dos filas de cuatro, en rectas. Al cogerlas se van un rato (car.cajas: hasta qué paso no están).
+    C.cajas = [];
+    for (const f of [0.08, 0.55]) for (const d of [-66, -22, 22, 66]) { const q = C.lado(Math.round(N * f), d); C.cajas.push({ x: q[0], y: q[1] }); }
+    adorna();
+    c.cosas = {};
+    for (const q of DEL_CIRCUITO) c.cosas[q] = C[q];
+  };
+  C.usa(0);
 
   // Una carrera nueva. `quienes` tiene un sitio por kart: { quien: 'yo' | 'otro' | 'casa', nombre, aspecto, color, peer }.
   // La semilla reparte cómo conduce cada kart de la casa: con la misma semilla, todos los móviles ven a la casa igual.
   C.nueva = function (semilla, quienes) {
+    C.usa(semilla % CIRCUITOS.length);
     const rng = ZZ.azar(semilla);
     const karts = quienes.map((q, s) => {
       const i = vuelta(-6 - (s >> 1) * 8), p = C.lado(i, s % 2 ? 40 : -40);
@@ -7833,11 +7860,13 @@
 
   // Prueba al cargar: un kart de la casa, de los lentos, da las tres vueltas en un tiempo razonable (unos 50 s).
   (function () {
-    const car = C.nueva(1, [{ quien: 'casa' }]), k = car.karts[0];
-    k.max = 0.88;
     let n = 0;
-    for (; n < 6000 && k.vuelta < C.VUELTAS; n++) C.paso(k, C.casa(k, n));
-    console.assert(k.vuelta >= C.VUELTAS && n > 1800 && n < 4800, 'carrera: un kart de la casa da las tres vueltas (' + n + ' pasos)');
+    for (let s = 0; s < CIRCUITOS.length; s++) {      // en cada circuito (la semilla s es la del circuito s)
+      const k = C.nueva(s, [{ quien: 'casa' }]).karts[0];
+      k.max = 0.88;
+      for (n = 0; n < 6000 && k.vuelta < C.VUELTAS; n++) C.paso(k, C.casa(k, n));
+      console.assert(k.vuelta >= C.VUELTAS && n > 1800 && n < 4800, 'carrera: un kart de la casa da las tres vueltas en el circuito ' + s + ' (' + n + ' pasos)');
+    }
     // y mi kart, lanzado, con el giro puesto 2,3 s a la derecha, derrapa hasta las chispas naranjas y al soltar sale con miniturbo largo
     const yo = C.nueva(1, [{ quien: 'yo' }]).karts[0];
     yo.v = 6;
@@ -7855,18 +7884,19 @@
   const ALTO = 75, TRAS = 90, FOCO = 600, HOR = 0.36;
   const CESPED = T.mezcla(T.MENTA, T.AMARILLO, 0.18), FRANJA = T.mezcla(CESPED, T.TINTA, 0.06);
   const CIELO = T.mezcla(T.AZUL, T.PAPEL, 0.5), BRUMA = T.mezcla(T.AZUL, T.PAPEL, 0.84), NARANJA = T.mezcla(T.ROJO, T.AMARILLO, 0.45);
-  const ang = a => Math.atan2(Math.sin(a), Math.cos(a));
-  const rgba = (h, a) => { const n = parseInt(h.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')'; };
+  const rgba =(h, a) => { const n = parseInt(h.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')'; };
   const px32 = h => { const n = parseInt(h.slice(1), 16); return (0xFF000000 | (n & 255) << 16 | (n & 0xFF00) | n >> 16) >>> 0; };      // un color como lo guarda ImageData (little-endian)
   const P_CESPED = px32(CESPED), P_FRANJA = px32(FRANJA);
   const bruma = z => Math.max(0, Math.min(1, (z - 350) / 1600));      // cuánto se pierde en la neblina lo que está a z
 
+  // Lo de junto a la pista de cada circuito; lo llama C.usa al montarlo.
+  function adorna() {
   // Los árboles, lejos de la carretera: se dibujan de pie.
   C.arboles = [];
   {
-    const rng = ZZ.azar(7);
-    for (let t = 0; t < 170; t++) {
-      const x = rng.entre(30, C.W - 30), y = rng.entre(30, C.W - 30), r = rng.entre(26, 52);
+    const rng = ZZ.azar(7), [veces, borde] = actual.arboles || [170, 30];      // el segundo circuito llena el terreno: también fuera
+    for (let t = 0; t < veces; t++) {
+      const x = rng.entre(borde, C.W - borde), y = rng.entre(borde, C.W - borde), r = rng.entre(26, 52);
       let cerca = 1e12;
       for (let j = 0; j < N; j += 3) cerca = Math.min(cerca, (via[j].x - x) ** 2 + (via[j].y - y) ** 2);
       if (cerca >= (VALLA + r + 20) ** 2) C.arboles.push({ x, y, r, pino: t % 4 === 0, c: T.mezcla(T.MENTA, T.TINTA, 0.25 + (t % 3) * 0.08) });
@@ -7896,14 +7926,14 @@
       for (let j = i - 12; j <= f + 8; j += 4) pon(C.ruedas, j, VALLA + 6, { c: m++ % 2 ? T.ROJO : T.PAPEL });
       for (const j of [i - 4, Math.round((i + f) / 2), f + 4]) pon(C.senales, j, VALLA + 30, { dir });      // dir: 1, gira a la derecha
     }
-    console.assert(C.senales.length === 18 && C.ruedas.length > 40 && C.gradas.length > 25, 'carrera: seis curvas con señales y gradas en la recta');
+    console.assert(C.senales.length >= 12 && C.ruedas.length > 30 && C.gradas.length > 20 && C.arboles.length > 25, 'carrera: curvas con señales, gradas en la recta y árboles');
+  }
   }
 
   // El suelo (césped, carretera, bordillo y salida) no cambia: se pinta una vez a media resolución y se guardan sus píxeles,
   // a tres tamaños: lo lejano se lee del pequeño, para que no centellee.
-  let suelo = null;
-  function pista() {
-    if (suelo) return suelo;
+  function pista() {      // el de cada circuito se guarda con él
+    if (actual.suelo) return actual.suelo;
     const L = C.W / 2, c = document.createElement('canvas'); c.width = c.height = L;
     const g = c.getContext('2d');
     g.scale(L / C.W, L / C.W);
@@ -7921,7 +7951,7 @@
     g.save(); g.translate(s.x, s.y); g.rotate(s.a);
     for (let r = 0; r < 2; r++) for (let q = -8; q < 8; q++) { g.fillStyle = (q + r) % 2 ? T.TINTA : T.PAPEL; g.fillRect(-12 + r * 12, q * 12, 12, 12); }
     g.restore();
-    suelo = [L, L / 2, L / 4].map(l => {
+    const suelo = actual.suelo = [L, L / 2, L / 4].map(l => {
       let x = g;
       if (l < L) { const d = document.createElement('canvas'); d.width = d.height = l; x = d.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, l, l); }
       return { l, e: l / C.W, px: new Uint32Array(x.getImageData(0, 0, l, l).data.buffer) };
@@ -8707,9 +8737,28 @@
     const L = A.L;
     return { t: tipo, x: Math.round(ZZ.lim(p.x - L.px, 0, PW)), y: Math.round(ZZ.lim(p.y - L.py, 0, PH)) };
   }
+  // El botón «atrás» del móvil (1.41, objetivo 3 de ROADMAP): hace lo mismo que tocar el VOLVER, SALIR, X o PLAZA de la pantalla;
+  // si no hay (en mitad de un duelo), nada. En la plaza, la primera vez avisa y la segunda sale de la página. Para que «atrás» no
+  // salga a la primera, el historial lleva una entrada de más, que se repone al volver a tocar la pantalla.
+  const ATRAS = ['menuX', 'volver', 'crSalir', 'crFin', 'menu'];
+  let trampa = false;
+  const ponTrampa = () => { try { history.pushState({ zz: 1 }, ''); trampa = true; } catch (e) { /* sin historial (dentro de claude.ai) */ } };
+  window.addEventListener('popstate', () => {
+    trampa = false;
+    const b = ATRAS.map(id => A.botones.find(x => x.id === id)).find(x => x && !(x.id === 'menu' && A.est === 'plaza'));      // en la plaza, «menu» abre el menú
+    if (b) { son.boton(); b.accion(); ponTrampa(); }
+    else if (A.est === 'plaza') A.aviso = { txt: 'Vuelve a pulsar «atrás» para salir', t: A.t };
+    else ponTrampa();
+  });
+  ponTrampa();
+  // Pausa al salir (1.41, objetivo 3): si la página se esconde en mitad de un minijuego o de una carrera, al volver todo espera
+  // quieto hasta que se toca la pantalla (ese toque no cuenta para jugar).
+  document.addEventListener('visibilitychange', () => { if (document.hidden && (A.est === 'juego' || (A.est === 'carrera' && !A.carEspera))) A.pausaApp = true; });
   lienzo.addEventListener('pointerdown', function (ev) {
     ev.preventDefault();
     son.inicia();
+    if (!trampa) ponTrampa();
+    if (A.pausaApp) { A.pausaApp = false; return; }
     const p = pos(ev);
     if (A.est === 'ensayo') {
       A.ensayoDedo = ev.pointerId; A.ensayoUltimoY = p.y; A.ensayoArranqueScroll = A.ensayoScroll; A.ensayoArrastre = false;
@@ -11240,6 +11289,13 @@
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = 'rgba(23,20,31,' + f.toFixed(2) + ')'; g.fillRect(0, 0, lienzo.width, lienzo.height);
   }
 
+  function pausada() {      // encima de todo, mientras dura la pausa al salir
+    if (!A.pausaApp) return;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = 'rgba(23,20,31,0.72)'; g.fillRect(0, 0, lienzo.width, lienzo.height);
+    g.setTransform(A.s, 0, 0, A.s, A.ox, 0);
+    T.texto(g, 'PAUSA', 360, A.L.H * 0.42, 96, { color: T.AMARILLO, w: 14 });
+    T.texto(g, 'Toca para seguir', 360, A.L.H * 0.42 + 90, 32, ui(T.PAPEL, { w: 6 }));
+  }
   function pinta() {
     const L = A.L, E = EST[A.est];
     colocaCaja();
@@ -11249,6 +11305,7 @@
       E.entera(g, L);
       A.ch.dibuja(g, 0);
       fundido();
+      pausada();
       return;
     }
     const tx = A.temblor > 0 ? (Math.random() - 0.5) * A.temblor * 1.4 : 0, ty = A.temblor > 0 ? (Math.random() - 0.5) * A.temblor * 1.4 : 0;
@@ -11266,6 +11323,7 @@
     g.restore();
     A.ch.dibuja(g, 0);
     fundido();
+    pausada();
   }
 
   let antes = 0, acum = 0;
@@ -11274,7 +11332,7 @@
     acum += Math.min(100, ts - antes); antes = ts;
     const paso = 1000 / ZZ.HZ;
     let n = 0;
-    if (ZZ.depura.pausa) acum = 0;
+    if (ZZ.depura.pausa || A.pausaApp) acum = 0;
     while (acum >= paso && n < 5) { tic(); acum -= paso; n++; }
     if (acum > paso) acum = 0;
     pinta();
@@ -11297,6 +11355,7 @@
 
   // Para las pruebas automáticas y para mirar una pantalla concreta.
   Object.assign(ZZ.depura, { ir, creaDuelo, creaEnsayo, creaTurnos, creaReto, empiezaRonda, EST, guarda, pinta, mide, pasos: n => { for (let i = 0; i < n; i++) tic(); mide(); pinta(); },
+    est: () => A.est,      // en qué pantalla se está
     car: () => A.car,      // la carrera en marcha: para darse un objeto (car.obj, car.usos) o mover el kart
     // Manda el lienzo al servidor de este equipo, que lo guarda en .tmp/capturas/.
     captura: nombre => new Promise(res => { mide(); pinta(); lienzo.toBlob(b => fetch('/captura/' + nombre, { method: 'POST', body: b }).then(r => res(r.status), () => res(0)), 'image/png'); }) });
