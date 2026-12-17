@@ -49,7 +49,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.101';
+  ZZ.VERSION = '1.102';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.9';      // 1.99: canales 22 y 23, PENALTIS y CANASTA, también en el servidor
@@ -9526,10 +9526,11 @@
     .map(([nombre, desde, color]) => ({ nombre, desde, color }));
   const ligaDe = c => LIGAS.reduce((n, l, i) => (c >= l.desde ? i : n), 0);
   console.assert(ligaDe(0.1) === 0 && ligaDe(0.45) === 1 && ligaDe(0.45 + 0.06) === 2 && ligaDe(0.45 + 0.06 * 5) === 4 && ligaDe(undefined) === 0, 'ligas: cada cuota en su franja');
-  // 1.96: qué sitio (con su juego) abre cada liga. Los demás, abiertos desde el principio: la plaza (los duelos), el Circuito y la Playa.
-  const SITIO_LIGA = { estadio: 2, bosque: 2, cancha: 3, pico: 3, golf: 4 };
+  // 1.96: qué sitio (con su juego) abre cada liga. Los demás, abiertos desde el principio: la plaza (los duelos), el Circuito, la Playa
+  // y, desde la 1.102, la Cancha (el dueño: «Ábrela ya», para jugar el baloncesto de 3 contra 3).
+  const SITIO_LIGA = { estadio: 2, bosque: 2, pico: 3, golf: 4 };
   const abreSitio = (est, max, viejos) => viejos.includes(est) || !(SITIO_LIGA[est] > max);
-  console.assert(abreSitio('plaza', 0, []) && abreSitio('circuito', 0, []) && abreSitio('playa', 0, []) && !abreSitio('estadio', 1, []) && abreSitio('estadio', 2, [])
+  console.assert(abreSitio('plaza', 0, []) && abreSitio('circuito', 0, []) && abreSitio('playa', 0, []) && abreSitio('cancha', 0, []) && !abreSitio('estadio', 1, []) && abreSitio('estadio', 2, [])
     && abreSitio('pico', 0, ['pico']) && !abreSitio('golf', 3, ['pico']) && abreSitio('golf', 4, []), 'ligas: qué sitio abre cada una');
   const sitioAbierto = est => abreSitio(est, guarda.lee('ligaMax', 0), VIEJOS);
   const cerrado = est => { A.aviso = { txt: 'Se abre en ' + LIGAS[SITIO_LIGA[est]].nombre, t: A.t }; son.sinPunto(); };
