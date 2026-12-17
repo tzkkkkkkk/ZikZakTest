@@ -49,7 +49,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.77';
+  ZZ.VERSION = '1.82';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.8';
@@ -6680,11 +6680,13 @@
 
       // --- a distancia: el código ---------------------------------------------------------------------
       'RETO LISTO': 'CODE READY',
-      'Copia este código y mándaselo por mensaje. Quien lo pegue en su ZikZak jugará contra esta partida tuya.': 'Copy this code and text it over. Whoever pastes it into their ZikZak plays this game of yours.',
+      'Copia el reto y mándaselo por mensaje. Al abrir el enlace jugará contra esta partida tuya.': 'Copy the challenge and text it. Opening the link plays this game of yours.',
+      'Te reto en ZikZak. Ábrelo aquí:': 'ZikZak challenge. Open it:',
       '¡COPIADO!': 'COPIED!',
       'COPIAR CÓDIGO': 'COPY CODE',
+      'COPIAR RETO': 'COPY IT',
       'No se ha podido copiar solo. Mantén pulsado el código y elige «Copiar».': "Couldn't copy it. Press and hold the code and pick “Copy”.",
-      'Pégalo en un mensaje. En su ZikZak: «Con un amigo» y «Tengo un código».': 'Paste it in a message. In their ZikZak: “VS a friend”, “I have a code”.',
+      'Pégalo en un mensaje. Al abrir el enlace, el reto sale solo.': 'Paste it in a message. The link opens the duel.',
       'MENÚ': 'MENU',
       'Mantén pulsado aquí y pega el código': 'Hold here and paste the code',
       'Código del reto': 'Challenge code',
@@ -6732,7 +6734,7 @@
       'GESTOS': 'EMOTES',
       'SE VENDE': 'FOR SALE',
       'FLORES': 'BLOOMS', 'TOLDOS': 'SHADES', 'FAROL': 'LAMP', 'LUCES': 'BULBS', 'Tu casa luce más bonita': 'Your home looks nicer', '¿COMPRAR?': 'BUY?', 'PARA TU FACHADA': 'FOR YOUR HOME',
-      'PICO NEVADO': 'SNOW PEAK', 'EL BOSQUE': 'THE WOODS', 'BOSQUE': 'WOODS', 'LA PLAYA': 'BEACH', 'PLAYA': 'BEACH', 'HELADOS': 'ICES', 'MAPA': 'MAP', 'LA PLAZA': 'TOWN', 'IR': 'GO', 'AQUÍ': 'HERE', 'Nadie ahora': 'Nobody now', '1 persona': '1 person', 'Duelos, casas y la fuente': 'Duels, homes, fountain', 'Su juego ya pagó hoy': 'Its game paid today', 'Hoy paga su juego': 'Game pays today', 'Hoy ya has cobrado aquí': 'Already paid here today', 'Sin conexión: no se cobra': 'Offline: no payout', 'No se ha podido cobrar': 'Payout failed', 'Cobrando…': 'Paying…', 'A LA PLAZA': 'TO TOWN', 'REFUGIO': 'CABIN', '¡HECHO!': 'DONE!', 'MUESTRA': 'SAMPLE', 'VER POR DENTRO': 'SEE INSIDE', 'Así puede quedar tu casa': 'This could be your home', 'Los muebles se compran dentro de tu casa': 'Buy furniture inside your home',
+      'PICO NEVADO': 'SNOW PEAK', 'EL BOSQUE': 'THE WOODS', 'BOSQUE': 'WOODS', 'LA PLAYA': 'BEACH', 'PLAYA': 'BEACH', 'HELADOS': 'ICES', 'La cuota de pantalla es tu nivel: sube al ganar a la casa y baja al perder.': 'Audience share is your level: win to raise it, lose and it drops.', 'MONEDA': 'COIN', 'CRISTALES DE HIELO': 'ICE CRYSTALS', 'BELLOTAS': 'ACORNS', 'CONCHAS': 'SHELLS', 'Encuentra los 5 cristales del Pico': 'Find the 5 Peak crystals', 'Encuentra las 5 bellotas del Bosque': 'Find the 5 Woods acorns', 'Encuentra las 5 conchas de la Playa': 'Find the 5 beach shells', '¡TODAS!': 'ALL!', 'MAPA': 'MAP', 'LA PLAZA': 'TOWN', 'IR': 'GO', 'AQUÍ': 'HERE', 'Nadie ahora': 'Nobody now', '1 persona': '1 person', 'Duelos, casas y la fuente': 'Duels, homes, fountain', 'Su juego ya pagó hoy': 'Its game paid today', 'Hoy paga su juego': 'Game pays today', 'Hoy ya has cobrado aquí': 'Already paid here today', 'Sin conexión: no se cobra': 'Offline: no payout', 'No se ha podido cobrar': 'Payout failed', 'Cobrando…': 'Paying…', 'A LA PLAZA': 'TO TOWN', 'REFUGIO': 'CABIN', '¡HECHO!': 'DONE!', 'MUESTRA': 'SAMPLE', 'VER POR DENTRO': 'SEE INSIDE', 'Así puede quedar tu casa': 'This could be your home', 'Los muebles se compran dentro de tu casa': 'Buy furniture inside your home',
       'TIENDA': 'SHOP', 'TUYO': 'MINE', 'ANUNCIOS': 'ADS', 'ACCESORIOS': 'EXTRAS', 'VER UN ANUNCIO · +50 zk': 'WATCH AN AD · +50 zk', 'Hoy ya has visto los 3': 'All 3 watched today', 'ANUNCIO DE PRUEBA': 'TEST AD', 'Aquí irá un anuncio de verdad': 'A real ad will go here',
       'Gracias por ver el anuncio': 'Thanks for watching', 'El anuncio no se ha podido cobrar': 'The ad could not pay out', 'El anuncio no se ha visto entero': 'The ad was not watched',
       'Precios con IVA. Los zkcoins no se cambian por dinero.': 'VAT included. zkcoins are never cashed out.', 'Si eres menor, pide permiso a un adulto antes de pagar.': 'Under 18? Ask an adult before paying.',
@@ -7047,6 +7049,7 @@
       [/^(\d+),(\d+) €$/, '€$1.$2'],
       [/^Hoy: (\d+) de (\d+)$/, 'Today: $1 of $2'],
       [/^(\d+) personas$/, '$1 people'],
+      [/^CRISTALES (\d)\/5$/, 'CRYSTALS $1/5'], [/^BELLOTAS (\d)\/5$/, 'ACORNS $1/5'], [/^CONCHAS (\d)\/5$/, 'SHELLS $1/5'],
       // título, placas y vestuario
       [/^Cuota: (\d+),(\d) % · (\d+) zkcoins de prueba$/, 'Share: $1.$2% · $3 test zkcoins'],
       [/^Cuota: (\d+),(\d) % · prueba (.+)$/, 'Share: $1.$2% · test $3'],
@@ -7062,6 +7065,7 @@
       [/^¡Misión de grupo! \+(\d+) zkcoins$/, 'Group mission! +$1 zkcoins'],
       [/^(\d+) DÍAS$/, '$1 DAYS'],
       [/^MISIÓN (\d+)\/(\d+)$/, 'MISSION $1/$2'],
+      [/^JUEGOS (\d+)\/(\d+)$/, 'GAMES $1/$2'], [/^ANUNCIOS (\d+)\/(\d+)$/, 'ADS $1/$2'], [/^COLECCIÓN (\d+)\/(\d+)$/, 'FINDS $1/$2'],
       [/^\+(\d+) zkcoins de bienvenida$/, '+$1 welcome zkcoins'],
       [/^Mañana: \+(\d+) zk$/, 'Tomorrow: +$1 zk'],
       [/^Regalo al tope: \+(\d+) cada día seguido$/, 'Top gift: +$1 every day in a row'],
@@ -8981,6 +8985,9 @@
   function sincroniza() { cierraPendiente().then(() => srv.llama({ accion: 'perfil' })).then(ponFicha).then(haceAmigo); }
   // Un enlace de amistad (#amigo-<llave de quien invita, o la de su casa en los enlaces de antes>) se guarda al abrirlo y se gasta en cuanto conteste el servidor.
   { const m = /^#amigo-([0-9a-f]{16})$/.exec(location.hash); if (m) { guarda.pon('amigo', m[1]); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* nada */ } } }
+  // Un reto en diferido por enlace (1.79): #reto-ZZ1-…, el mismo código de «Tengo un código». Al arrancar se va derecho a aceptarlo.
+  let retoEnlace = null;
+  { const m = /^#reto-(ZZ1-[A-Za-z0-9_-]+)$/.exec(location.hash); if (m) { retoEnlace = m[1]; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* nada */ } } }
   function haceAmigo() {
     const llave = guarda.lee('amigo', null);
     if (!llave || !enLinea) return;
@@ -9692,11 +9699,23 @@
       if (aqui) T.texto(gg, 'AQUÍ', 616, y + 58, 26, ui(T.TINTA));
       else boton(gg, 'mapa' + s.est, 562, y + 30, 108, 56, 'IR', T.AZUL, () => { z.menu = false; ir(s.est); }, { tam: 26, fuera: true });
     });
+    // Lo de hoy (1.81): lo que queda, todo junto y con las cifras de verdad; en amarillo lo que falta, en verde lo hecho, y cada uno lleva allí.
+    // Sin «¡que se acaba!»: es una lista, no una prisa. Lo que paga zk solo sale con conexión.
+    const va = est => { z.menu = false; if (A.est !== est) ir(est); };
+    const falta = hecho => { const S = SITIOS.find(S => !hecho(S)); if (S) va(S.est); };      // al primer sitio donde aún queda
+    const mi = perfil.mis, nCol = SITIOS.reduce((a, S) => a + colesMias(S).length, 0), hoy = [];
+    if (enLinea && mi) hoy.push(['MISIÓN ' + mi.hechos + '/' + mi.de, mi.hechos >= mi.de, () => { z.menu = false; publica(menuRed); A.duelo = creaDuelo('casa'); ir('buscando'); }]);
+    if (enLinea) hoy.push(['JUEGOS ' + cobrados.length + '/' + SITIOS.length, cobrados.length >= SITIOS.length, () => falta(S => cobrados.includes(S.est))]);
+    if (enLinea) hoy.push(['ANUNCIOS ' + anunciosHoy() + '/' + ANUNCIOS_DIA, anunciosHoy() >= ANUNCIOS_DIA, () => { z.menu = 'tienda'; }]);
+    if (enLinea && A.ciudad) hoy.push(['MONEDA', !A.ciudad.moneda, () => va('plaza')]);
+    hoy.push(['COLECCIÓN ' + nCol + '/' + 5 * SITIOS.length, nCol >= 5 * SITIOS.length, () => falta(S => colesMias(S).length >= 5)]);
+    hoy.forEach(([txt, hecho, accion], i) => boton(gg, 'hoy' + i, 34 + (i % 3) * 220, y0 + 662 + Math.floor(i / 3) * 62, 208, 52, txt, hecho ? T.MENTA : T.AMARILLO, accion, { tam: 20, ctxt: T.TINTA, fuera: true }));
   }
   // «Cómo se juega» y los ajustes (1.57): dos hojas dentro del menú; VOLVER (o «atrás») vuelve a él.
   // zurdo: en las carreras, el joystick y el botón del objeto cambiados de lado; quieto: sin temblores de pantalla y con el flash de la foto suave
   let zurdo = guarda.lee('zurdo', false), quieto = guarda.lee('quieto', false);
   const AYUDA = [[T.ROJO, 'Duelos de 3 o 5 canales. Antes de cada canal sale la orden: hazla y suma puntos. Gana quien gane más canales.'],
+    [T.VIOLETA, 'La cuota de pantalla es tu nivel: sube al ganar a la casa y baja al perder.'],      // 1.82: sale en el final de cada duelo y nadie lo explicaba
     [T.MENTA, 'En la plaza, toca el suelo para andar y una puerta para entrar.'],
     ['#FF9F43', 'En las carreras el kart acelera solo: arrastra el dedo a los lados para girar, bájalo para derrapar y toca el botón para lanzar.'],
     [T.AZUL, 'Cada canal da medallas de bronce, plata y oro por tu mejor marca: se ven en CANALES. Las pegatinas, en el ÁLBUM.'],
@@ -10043,6 +10062,10 @@
       T.rr(g, -30, -20, 60, 46, 10); T.pinta(g, T.PAPEL, 5); T.rr(g, -22, -13, 44, 32, 6); T.pinta(g, T.AZUL, 4);
       T.estrella(g, 0, 3, 11, 5, 5); T.pinta(g, T.AMARILLO, 3);
     }],
+    // las de los coleccionables de los sitios (1.80): con estas tres, el álbum se llena (caben 20)
+    ['col_pico', 'CRISTALES DE HIELO', 'Encuentra los 5 cristales del Pico', T.AZUL, g => { g.scale(1.35, 1.35); cristal(g, 0, 26); }],
+    ['col_bosque', 'BELLOTAS', 'Encuentra las 5 bellotas del Bosque', T.MENTA, g => { g.scale(1.45, 1.45); bellota(g, 0, 24); }],
+    ['col_playa', 'CONCHAS', 'Encuentra las 5 conchas de la Playa', T.VIOLETA, g => { g.scale(1.4, 1.4); concha(g, 0, 28); }],
   ].map(([id, nombre, pista, color, dib], i) => ({ id, nombre, pista, color, dib, giro: ((i * 5) % 7 - 3) * 0.04 }));
   const pegas = Object.assign({}, guarda.lee('pegatinas', {}));      // las mías: { id: 1 }
   A.pegCola = []; A.pegT = 0;      // los avisos que faltan por salir, uno tras otro
@@ -11331,18 +11354,22 @@
   // --- a distancia: el código de un reto ----------------------------------------------------------------
   function copia() {
     const fin = ok => { A.copiado = ok ? 1 : -1; if (!ok) { try { cajaCod.focus(); cajaCod.select(); } catch (e) { /* nada */ } } };
-    try { navigator.clipboard.writeText(A.codigo).then(() => fin(true), () => fin(false)); } catch (e) { fin(false); }
+    // 1.79: con un enlace que abre el reto directamente; el código va dentro, así que pegar el mensaje entero en «Tengo un código» también vale.
+    // shortcut: dentro de la app de Android la dirección es la de la propia app, así que allí solo va el código; si se publica en una web fija, que apunte a ella
+    const app = CAP && CAP.isNativePlatform && CAP.isNativePlatform();
+    const txt = app ? A.codigo : ZZ.tr('Te reto en ZikZak. Ábrelo aquí:') + ' ' + location.origin + location.pathname + '#reto-' + A.codigo;
+    try { navigator.clipboard.writeText(txt).then(() => fin(true), () => fin(false)); } catch (e) { fin(false); }
   }
   EST.codListo = {
     entra() { A.color = T.MENTA; A.duelo = null; A.ronda = null; A.copiado = 0; cajaCod.readOnly = true; cajaCod.value = A.codigo; },
     pinta(gg) {
       fondoPantalla(gg, T.MENTA, 320, 200);
       T.texto(gg, 'RETO LISTO', 320, 80, 62, { color: T.AMARILLO, w: 13 });
-      parrafo(gg, 'Copia este código y mándaselo por mensaje. Quien lo pegue en su ZikZak jugará contra esta partida tuya.', 320, 142, 540, 22, T.PAPEL, true);
+      parrafo(gg, 'Copia el reto y mándaselo por mensaje. Al abrir el enlace jugará contra esta partida tuya.', 320, 142, 540, 22, T.PAPEL, true);
       T.texto(gg, 'Tus puntos: ' + A.misPts.join(' · '), 320, 428, 24, ui(T.PAPEL));
-      boton(gg, 'copia', 90, 470, 460, 100, A.copiado > 0 ? '¡COPIADO!' : 'COPIAR CÓDIGO', A.copiado > 0 ? T.AZUL : T.ROJO, copia, { tam: 42 });
+      boton(gg, 'copia', 90, 470, 460, 100, A.copiado > 0 ? '¡COPIADO!' : 'COPIAR RETO', A.copiado > 0 ? T.AZUL : T.ROJO, copia, { tam: 42 });
       if (A.copiado < 0) parrafo(gg, 'No se ha podido copiar solo. Mantén pulsado el código y elige «Copiar».', 320, 616, 520, 22, T.PAPEL, true);
-      else if (A.copiado > 0) parrafo(gg, 'Pégalo en un mensaje. En su ZikZak: «Con un amigo» y «Tengo un código».', 320, 616, 520, 22, T.PAPEL, true);
+      else if (A.copiado > 0) parrafo(gg, 'Pégalo en un mensaje. Al abrir el enlace, el reto sale solo.', 320, 616, 520, 22, T.PAPEL, true);
       boton(gg, 'menu', 220, 742, 200, 62, 'PLAZA', T.TINTA, () => ir('plaza'), { tam: 26 });
     },
     fuera(gg, L) { miPlaca(gg, L); },
@@ -11373,8 +11400,8 @@
     pinta(gg) {
       fondoPantalla(gg, T.MENTA, 320, 200);
       T.texto(gg, 'TENGO UN CÓDIGO', 320, 80, 50, { color: T.AMARILLO, w: 12 });
-      parrafo(gg, 'Pega en el recuadro el código que te han mandado.', 320, 156, 540, 22, T.PAPEL, true);
       const c = A.reto;
+      if (!c) parrafo(gg, 'Pega en el recuadro el código que te han mandado.', 320, 156, 540, 22, T.PAPEL, true);      // con el reto puesto (o venido por enlace), sobra
       if (c) {
         T.circ(gg, 136, 506, 62); T.pinta(gg, T.TINTA, 0);
         gg.save(); T.circ(gg, 130, 498, 62); gg.fillStyle = T.AZUL; gg.fill(); gg.clip();
@@ -12822,6 +12849,8 @@
         S.fondo(gg, cam, cy, vw, vh);
         const fichas = [], pon = (y, pinta) => fichas.push({ y, pinta });
         S.cosas(gg, pon, z, ocupado);
+        const mias = colesMias(S), coles = colesDe(S, semanaUTC()).filter(i => !mias.includes(i));      // los de esta semana que aún no he cogido
+        coles.forEach(i => { const p = S.coles.en[i]; pon(p[1], () => colSuelo(gg, S, i, p[0], p[1])); });
         pon(S.llega.y + 20, () => poste(gg, S.llega.x, S.llega.y + 20, 'A LA PLAZA'));
         const paga = !cobradosHoy().includes(S.est);
         pon(S.juego.y, () => puesto(gg, S.juego.x, S.juego.y, ZZ.canales[S.juego.canal].orden, paga));
@@ -12836,6 +12865,7 @@
         rotulos.forEach(f => f());
         gg.restore();
         S.zonas(zonaS, ve, z);
+        coles.forEach(i => { const p = S.coles.en[i]; zonaS('stCol' + i, p[0] - 60, p[1] - 90, 120, 110, () => ve(p[0], p[1] + 12, () => cogeCol(S, i, p[0], p[1]))); });
         zonaS('stJuego', S.juego.x - 110, S.juego.y - 180, 220, 190, () => ve(S.juego.x, S.juego.y + 30, () => juegaSitio(S)));
         zonaS('stBaja', S.llega.x - 30, S.llega.y - 170, 230, 190, () => ve(S.llega.x, S.llega.y, saleSitio));
         // arriba, el saldo y el nombre del sitio; abajo, volver a la plaza
@@ -12843,6 +12873,7 @@
         gg.fillStyle = v; gg.fillRect(V.x0, 0, V.w, 220);
         monedero(gg, 18, 16);
         T.texto(gg, S.nombre, 520, 56, 32, { color: T.AMARILLO, w: 8 });
+        T.texto(gg, S.coles.que + ' ' + mias.length + '/5', 520, 96, 20, ui(mias.length >= 5 ? T.MENTA : T.PAPEL));      // los coleccionables de esta semana (1.80)
         boton(gg, 'stPlaza', 470, H - 146, 234, 70, 'A LA PLAZA', T.AZUL, saleSitio, { tam: 26, fuera: true });
         boton(gg, 'stMapa', 16, H - 146, 170, 70, 'MAPA', T.VIOLETA, () => { z.menu = 'mapa'; z.menuT = A.t; }, { tam: 26, fuera: true });      // de un sitio a otro sin pasar por la plaza (1.77)
         if (z.menu) hojaMenu(gg, V, z);
@@ -13129,6 +13160,47 @@
   EST.playa = creaSitio(PLAYA);
   const SITIOS = [PICO, BOSQUE, PLAYA];      // en este orden salen en el mapa
 
+  // Los coleccionables (1.80): en cada sitio hay 5 cosas escondidas, que cambian de sitio cada semana (de lunes a domingo, UTC).
+  // Se cogen andando hasta ellas, y las 5 de un sitio dan su pegatina, una sola vez. Solo en este móvil: sin zk y sin servidor.
+  // Los 10 huecos de cada sitio se eligieron para que no los tape nada (árboles, casas, sombrillas) ni pisen otra cosa que se toca.
+  PICO.coles = { que: 'CRISTALES', pinta: cristal, en: [[660, 690], [1180, 890], [820, 1010], [220, 1050], [380, 1290], [1100, 1290], [140, 1370], [660, 1370], [140, 1610], [1180, 1610]] };
+  BOSQUE.coles = { que: 'BELLOTAS', pinta: bellota, en: [[900, 720], [140, 880], [540, 880], [740, 1080], [260, 1120], [1020, 1160], [460, 1280], [620, 1520], [900, 1600], [140, 1680]] };
+  PLAYA.coles = { que: 'CONCHAS', pinta: concha, en: [[660, 1240], [580, 1320], [820, 1360], [660, 1400], [780, 1480], [140, 1520], [300, 1520], [140, 1600], [460, 1600], [240, 1440]] };
+  const semanaUTC = () => Math.floor((Date.now() / 864e5 + 3) / 7);      // el día 0 fue jueves: con +3, la semana empieza en lunes
+  const mezcla = x => { x = Math.imul(x ^ (x >>> 16), 2246822507); x = Math.imul(x ^ (x >>> 13), 3266489909); return (x ^ (x >>> 16)) >>> 0; };      // un número revuelto, siempre el mismo para el mismo x
+  const colesDe = (S, sem) => S.coles.en.map((p, i) => [mezcla(sem * 7919 + i * 104729 + S.fmt), i]).sort((a, b) => a[0] - b[0]).slice(0, 5).map(q => q[1]);
+  function colesMias(S) { const c = guarda.lee('coles', null); return c && c.sem === semanaUTC() && c.s[S.est] ? c.s[S.est] : []; }
+  function cogeCol(S, i, x, y) {
+    const sem = semanaUTC(), c0 = guarda.lee('coles', null), c = c0 && c0.sem === sem ? c0 : { sem, s: {} }, mias = c.s[S.est] || [];
+    if (mias.includes(i)) return;
+    c.s[S.est] = mias.concat(i); guarda.pon('coles', c);
+    const p = pagSitio(x, y - 30), n = c.s[S.est].length;
+    T.estrellas(A.ch, p[0], p[1], 8, T.AMARILLO, 8, 18);
+    if (n >= 5) { son.gana(); T.palabra(A.ch, '¡TODAS!', p[0], p[1] - 90, T.AMARILLO, 40); pega('col_' + S.est); } else { son.hecho(); T.palabra(A.ch, n + '/5', p[0], p[1] - 90, T.AMARILLO, 34); }
+  }
+  function colSuelo(gg, S, i, x, y) {      // con su sombra, un poco de vaivén y un destello de vez en cuando, para que se vea entre las cosas
+    gg.save(); gg.globalAlpha *= 0.2; T.elip(gg, x, y, 26, 7); gg.fillStyle = T.TINTA; gg.fill(); gg.restore();
+    S.coles.pinta(gg, x, y - 4 - Math.abs(Math.sin(A.t * 0.06 + i)) * 6);
+    const s = Math.max(0, Math.sin(A.t * 0.09 + i * 1.7)) * 11;
+    if (s > 1) { T.estrella(gg, x + 18, y - 56, s, s * 0.3, 4); T.pinta(gg, T.PAPEL, 0); }
+  }
+  function cristal(gg, x, y) {      // un cristal de hielo
+    T.poli(gg, [[x, y - 56], [x + 17, y - 28], [x, y], [x - 17, y - 28]]); T.pinta(gg, '#9EDCFF', 4);
+    T.poli(gg, [[x, y - 50], [x + 11, y - 28], [x, y - 28]]); T.pinta(gg, '#EAF8FF', 0);
+  }
+  function bellota(gg, x, y) {
+    T.elip(gg, x, y - 18, 15, 19); T.pinta(gg, '#D9A441', 4);
+    gg.beginPath(); gg.moveTo(x - 19, y - 27); gg.quadraticCurveTo(x, y - 54, x + 19, y - 27); gg.closePath(); T.pinta(gg, '#7A4B2E', 4);
+    gg.beginPath(); gg.moveTo(x, y - 44); gg.lineTo(x + 5, y - 55); T.linea(gg, 4, '#7A4B2E');
+  }
+  function concha(gg, x, y) {      // una vieira, en abanico
+    gg.beginPath(); gg.moveTo(x, y - 6); gg.lineTo(x - 27, y - 30); gg.quadraticCurveTo(x, y - 62, x + 27, y - 30); gg.closePath(); T.pinta(gg, '#FFB4A2', 4);
+    for (const d of [-15, 0, 15]) { gg.beginPath(); gg.moveTo(x, y - 8); gg.lineTo(x + d, y - 44); T.linea(gg, 2.5); }
+    T.rr(gg, x - 9, y - 10, 18, 9, 3); T.pinta(gg, '#FF8A80', 3);
+  }
+  console.assert(SITIOS.every(S => { const a = colesDe(S, 2900); return a.length === 5 && new Set(a).size === 5 && S.coles.en.every(p => p[0] >= S.x0 && p[0] <= S.x1 && p[1] >= S.y0 && p[1] <= S.y1); })
+    && SITIOS.every(S => new Set([0, 1, 2, 3, 4, 5, 6, 7].map(k => colesDe(S, 2900 + k).join())).size >= 6) && SITIOS.every(S => PEGATINAS.some(p => p.id === 'col_' + S.est)), 'coleccionables: 5 distintos por sitio, dentro de él, que cambian cada semana y dan su pegatina');
+
   // --- dentro de una casa: la mía o la de un amigo (paso C). Dentro se juega contra el último duelo de su dueño, que guarda el servidor.
   EST.casa = {
     entra() {
@@ -13307,6 +13379,15 @@
           boton(gg, 'revancha', 36, 738, 268, 76, 'OTRO DUELO', T.ROJO, () => { A.duelo = creaDuelo('casa', d.fijo); ir('buscando'); }, { tam: 30 });
           boton(gg, 'comparte', 320, 738, 186, 76, 'COMPARTIR', T.MENTA, comparte, { tam: 21 });      // «CONTRA TI» sigue en el menú
           boton(gg, 'menu', 522, 738, 84, 76, 'PLAZA', T.AZUL, () => ir('plaza'), { tam: 16 });
+          // 1.78: la misión del día sobre «OTRO DUELO», que es donde se decide si se juega otro. Las cifras son las del servidor (llegan al cerrar el duelo)
+          const mi = perfil.mis;
+          if (enLinea && mi && d.tipo === 'casa') {
+            const hecha = mi.hechos >= mi.de, tm = ZZ.tr(hecha ? 'MISIÓN HECHA' : 'MISIÓN ' + mi.hechos + '/' + mi.de), tp = '+' + mi.premio;
+            const wp = T.ancho(gg, tp, 16, T.F_UI, 900), am = T.ancho(gg, tm, 16, T.F_UI, 900) + (hecha ? 26 : 56 + wp), x = 296 - am;
+            T.rr(gg, x, 720, am, 32, 16); T.pinta(gg, hecha ? T.MENTA : T.AMARILLO, 4);
+            T.texto(gg, tm, x + 13, 737, 16, ui(T.TINTA, { al: 'left' }));
+            if (!hecha) { monedaZ(gg, x + am - 28 - wp, 736, 9, 0); T.texto(gg, tp, x + am - 13, 737, 16, ui(T.TINTA, { al: 'right' })); }
+          }
         }
       }
     },
@@ -13479,6 +13560,7 @@
     if (A.est !== 'carga') return;
     let s = null;
     try { s = sessionStorage.getItem('zz-a-sala'); sessionStorage.removeItem('zz-a-sala'); } catch (e) { /* nada */ }
+    if (!s && retoEnlace) { ir('codPega'); cajaCod.value = retoEnlace; return; }      // el reto del enlace, ya pegado: solo falta «¡ACEPTO!»
     ir(s ? 'sala' : 'plaza');
   };
   if (document.fonts && document.fonts.load) {
@@ -13490,6 +13572,7 @@
   Object.assign(ZZ.depura, { ir, creaDuelo, creaEnsayo, creaTurnos, creaReto, creaMaraton, empiezaRonda, EST, duelo: () => A.duelo, guarda, pinta, mide, pasos: n => { for (let i = 0; i < n; i++) tic(); mide(); pinta(); },
     est: () => A.est,      // en qué pantalla se está
     tele: () => A.L,      // dónde está la tele: un botón de la tele en (x, y) se toca en (L.px + x, L.py + y) del lienzo
+    ficha: f => ponFicha(f),      // como si contestara el servidor (pasa a «en línea» y guarda el perfil): solo para pruebas
     car: () => A.car,      // la carrera en marcha: para darse un objeto (car.obj, car.usos) o mover el kart
     plaza: () => A.plaza, sitio: () => A.sitio, ciudad: c => { A.ciudad = c; },      // para mirar casas sin servidor: ZZ.depura.ciudad({ precio, fachada, vendidos })
     contra: c => { A.contra = c; A.gp = null; ir('carrera'); },      // la contrarreloj en el circuito c
