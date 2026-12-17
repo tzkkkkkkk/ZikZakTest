@@ -49,7 +49,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.66';
+  ZZ.VERSION = '1.76';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.8';
@@ -6731,6 +6731,12 @@
       'DUELO GRATIS': 'FREE DUEL',
       'GESTOS': 'EMOTES',
       'SE VENDE': 'FOR SALE',
+      'FLORES': 'BLOOMS', 'TOLDOS': 'SHADES', 'FAROL': 'LAMP', 'LUCES': 'BULBS', 'Tu casa luce más bonita': 'Your home looks nicer', '¿COMPRAR?': 'BUY?', 'PARA TU FACHADA': 'FOR YOUR HOME',
+      'PICO NEVADO': 'SNOW PEAK', 'EL BOSQUE': 'THE WOODS', 'BOSQUE': 'WOODS', 'LA PLAYA': 'BEACH', 'PLAYA': 'BEACH', 'HELADOS': 'ICES', 'MAPA': 'MAP', 'LA PLAZA': 'TOWN', 'IR': 'GO', 'AQUÍ': 'HERE', 'Nadie ahora': 'Nobody now', '1 persona': '1 person', 'Duelos, casas y la fuente': 'Duels, homes, fountain', 'Su juego ya pagó hoy': 'Its game paid today', 'Hoy paga su juego': 'Game pays today', 'Hoy ya has cobrado aquí': 'Already paid here today', 'Sin conexión: no se cobra': 'Offline: no payout', 'No se ha podido cobrar': 'Payout failed', 'Cobrando…': 'Paying…', 'A LA PLAZA': 'TO TOWN', 'REFUGIO': 'CABIN', '¡HECHO!': 'DONE!', 'MUESTRA': 'SAMPLE', 'VER POR DENTRO': 'SEE INSIDE', 'Así puede quedar tu casa': 'This could be your home', 'Los muebles se compran dentro de tu casa': 'Buy furniture inside your home',
+      'TIENDA': 'SHOP', 'TUYO': 'MINE', 'ANUNCIOS': 'ADS', 'ACCESORIOS': 'EXTRAS', 'VER UN ANUNCIO · +50 zk': 'WATCH AN AD · +50 zk', 'Hoy ya has visto los 3': 'All 3 watched today', 'ANUNCIO DE PRUEBA': 'TEST AD', 'Aquí irá un anuncio de verdad': 'A real ad will go here',
+      'Gracias por ver el anuncio': 'Thanks for watching', 'El anuncio no se ha podido cobrar': 'The ad could not pay out', 'El anuncio no se ha visto entero': 'The ad was not watched',
+      'Precios con IVA. Los zkcoins no se cambian por dinero.': 'VAT included. zkcoins are never cashed out.', 'Si eres menor, pide permiso a un adulto antes de pagar.': 'Under 18? Ask an adult before paying.',
+      'Los pagos aún no están abiertos': 'Payments are not open yet',
       'TU CASA': 'YOURS',
       '¿Compras este solar?': 'Buy this plot?',
       'COMPRAR': 'BUY',
@@ -7038,6 +7044,9 @@
       [/^(\d+) personas lo han jugado hoy$/, '$1 have played it today'],
       [/^TU MARCA: (\d+)$/, 'SCORE: $1'],
       [/^DUELO · (\d+) zk$/, 'DUEL · $1 zk'],
+      [/^(\d+),(\d+) €$/, '€$1.$2'],
+      [/^Hoy: (\d+) de (\d+)$/, 'Today: $1 of $2'],
+      [/^(\d+) personas$/, '$1 people'],
       // título, placas y vestuario
       [/^Cuota: (\d+),(\d) % · (\d+) zkcoins de prueba$/, 'Share: $1.$2% · $3 test zkcoins'],
       [/^Cuota: (\d+),(\d) % · prueba (.+)$/, 'Share: $1.$2% · test $3'],
@@ -9620,6 +9629,8 @@
     T.rr(gg, 10, y0, 700, 880, 44); T.pinta(gg, T.PAPEL, 8);
     zona('menuH', 10, y0, 700, 880, () => {});      // la hoja no deja pasar el toque a lo de detrás
     T.rr(gg, 320, y0 + 16, 80, 8, 4); T.pinta(gg, T.mezcla(T.PAPEL, T.TINTA, 0.3), 0);
+    if (z.menu === 'tienda') return hojaTienda(gg, y0, z, V);
+    if (z.menu === 'mapa') return hojaMapa(gg, y0, z, cierra);
     if (z.menu !== true) return hojaAyuda(gg, y0, z);      // dentro del menú, «cómo se juega» o los ajustes
     logo(gg, 124, y0 + 82, 0.2, A.t);
     P.busto(gg, 462, y0 + 116 + Math.sin(A.t * 0.05) * 3, 0.64, P.AJUSTE, 'contento', A.t, { ladeo: -0.2 });
@@ -9648,14 +9659,39 @@
     const an = (652 - 12 * (fila.length - 1)) / (fila.length || 1);
     const tam = Math.min(27, ...fila.map(b => 27 * (an - 22) / T.ancho(gg, b[1], 27)));      // con cuatro botones, la letra encoge hasta que cabe la más larga
     fila.forEach((b, i) => boton(gg, b[0], 34 + i * (an + 12), y0 + 520, an, 70, b[1], b[2], b[3], { tam, fuera: true }));
-    boton(gg, 'comoJuega', 34, y0 + 608, 400, 58, 'CÓMO SE JUEGA', T.TINTA, () => { z.menu = 'ayuda'; }, { tam: 24, fuera: true });
-    boton(gg, 'ajustes', 446, y0 + 608, 240, 58, 'AJUSTES', T.TINTA, () => { z.menu = 'ajustes'; }, { tam: 24, fuera: true });
+    boton(gg, 'tienda', 34, y0 + 608, 200, 58, 'TIENDA', T.AMARILLO, () => { z.menu = 'tienda'; }, { tam: 24, ctxt: T.TINTA, fuera: true });
+    boton(gg, 'comoJuega', 246, y0 + 608, 260, 58, 'CÓMO SE JUEGA', T.TINTA, () => { z.menu = 'ayuda'; }, { tam: 22, fuera: true });
+    boton(gg, 'ajustes', 518, y0 + 608, 168, 58, 'AJUSTES', T.TINTA, () => { z.menu = 'ajustes'; }, { tam: 22, fuera: true });
     // la racha de días seguidos, la misión del día y la de grupo: las cuenta y las paga el servidor, y sus números vienen en la ficha
     const mi = perfil.mis, gr = perfil.gru;
     if (enLinea && perfil.racha > 0 && mi) T.texto(gg, 'Racha de ' + perfil.racha + (perfil.racha === 1 ? ' día' : ' días') + ' · '
       + (mi.hechos < mi.de ? 'Misión: ' + mi.hechos + '/' + mi.de + ' duelos, +' + mi.premio + ' zk' : 'Misión de hoy cumplida'), 360, y0 + 708, 18, ui(T.TINTA));
     if (enLinea && gr) T.texto(gg, !gr.amigos ? 'Misión de grupo: te falta un amigo' : gr.cobrada ? 'Misión de grupo cumplida'
       : gr.hechos < gr.de ? 'Grupo: ' + gr.hechos + '/' + gr.de + ' duelos entre amigos, +' + gr.premio + ' zk' : 'Grupo: juega un duelo y cobras +' + gr.premio + ' zk', 360, y0 + 736, 17, ui(T.TINTA, { peso: 700 }));
+  }
+  // El mapa (1.76): la plaza y los sitios, cuánta gente hay ahora en cada uno (la de verdad: la que llega por la red, sin los de la casa)
+  // y si su juego aún paga hoy. Se abre con MAPA, arriba en la plaza, y lleva a cualquiera de ellos.
+  function hojaMapa(gg, y0, z, cierra) {
+    T.texto(gg, 'MAPA', 360, y0 + 76, 44, { color: T.AMARILLO, w: 10 });
+    boton(gg, 'menuX', 616, y0 + 40, 70, 58, 'X', T.TINTA, cierra, { tam: 30, fuera: true });
+    const gente = red.gente().filter(o => (o.est === 'sala' || o.est === 'reto') && o.r && o.r.length === 5), cobrados = cobradosHoy();
+    const icono = {      // un dibujo pequeño de cada sitio, dentro de su círculo
+      plaza: (x, y) => { T.rr(gg, x - 26, y - 6, 52, 40, 4); T.pinta(gg, T.PAPEL, 4); T.poli(gg, [[x - 34, y - 4], [x, y - 34], [x + 34, y - 4]]); T.pinta(gg, T.ROJO, 4); },
+      pico: (x, y) => { T.poli(gg, [[x - 44, y + 40], [x, y - 28], [x + 44, y + 40]]); T.pinta(gg, '#A9BFDF', 4); T.poli(gg, [[x - 14, y - 6], [x, y - 28], [x + 14, y - 6]]); T.pinta(gg, '#FFFFFF', 3); },
+      bosque: (x, y) => pino(gg, x, y + 40, 0.28, false),
+      playa: (x, y) => { gg.fillStyle = '#F3DDA6'; gg.fillRect(x - 50, y + 22, 100, 30); palmera(gg, x - 12, y + 36, 0.24); },
+    };
+    [{ est: 'plaza', nombre: 'LA PLAZA', fmt: PZ.fmt, fondo: '#8ACB6A' }].concat(SITIOS.map((S, i) => ({ est: S.est, nombre: S.nombre, fmt: S.fmt, fondo: ['#7CC4FF', '#8ACB6A', '#5CCBEB'][i] }))).forEach((s, i) => {
+      const y = y0 + 128 + i * 132, aqui = s.est === 'plaza', n = gente.filter(o => o.r[4] === s.fmt).length;
+      T.rr(gg, 34, y, 652, 116, 22); T.pinta(gg, aqui ? T.mezcla(T.AMARILLO, T.PAPEL, 0.55) : T.PAPEL, 5);
+      gg.save(); T.circ(gg, 98, y + 58, 44); gg.fillStyle = s.fondo; gg.fill(); gg.clip(); icono[s.est](98, y + 58); gg.restore();
+      T.circ(gg, 98, y + 58, 44); T.linea(gg, 5);
+      T.texto(gg, s.nombre, 164, y + 34, 28, ui(T.TINTA, { al: 'left' }));
+      T.texto(gg, n ? n + (n === 1 ? ' persona' : ' personas') : 'Nadie ahora', 164, y + 68, 20, ui(n ? T.AZUL : T.TINTA, { al: 'left' }));
+      T.texto(gg, aqui ? 'Duelos, casas y la fuente' : cobrados.includes(s.est) ? 'Su juego ya pagó hoy' : 'Hoy paga su juego', 164, y + 95, 17, ui(T.TINTA, { al: 'left', peso: 700 }));
+      if (aqui) T.texto(gg, 'AQUÍ', 616, y + 58, 26, ui(T.TINTA));
+      else boton(gg, 'mapa' + s.est, 562, y + 30, 108, 56, 'IR', T.AZUL, () => { z.menu = false; ir(s.est); }, { tam: 26, fuera: true });
+    });
   }
   // «Cómo se juega» y los ajustes (1.57): dos hojas dentro del menú; VOLVER (o «atrás») vuelve a él.
   // zurdo: en las carreras, el joystick y el botón del objeto cambiados de lado; quieto: sin temblores de pantalla y con el flash de la foto suave
@@ -9675,6 +9711,92 @@
     ].forEach(([txt, si, accion, linea], i) => {
       boton(gg, 'aj' + i, 34, y0 + 130 + i * 150, 652, 72, txt, si ? T.MENTA : T.TINTA, accion, { tam: 26, fuera: true });
       T.texto(gg, linea, 360, y0 + 240 + i * 150, 19, ui(T.TINTA, { peso: 700 }));
+    });
+    boton(gg, 'volver', 250, y0 + 660, 220, 72, 'VOLVER', T.TINTA, () => { z.menu = true; }, { tam: 30, fuera: true });
+  }
+  // La tienda (1.68), otra hoja del menú; también se abre tocando el saldo en la plaza. Tiene tres partes:
+  // - zkcoins por euros: los paquetes del modelo A de ECONOMY.md (se compran y se apuestan, nunca se cambian por dinero);
+  // - un anuncio que da +50 zk, hasta 3 al día (desde la 1.69, uno de prueba: ver «anuncioPrueba»);
+  // - los accesorios, que llevan al vestuario para probárselos y comprarlos con zk, como siempre.
+  // Pagar pide un proveedor de pagos, con una cuenta que solo puede abrir el dueño: hasta entonces esos botones salen en gris y, al
+  // tocarlos, lo dicen. Todo a la vista y sin prisas: el precio en euros con IVA, sin cuentas atrás ni
+  // «el más vendido», nada elegido de antemano y un aviso para menores.
+  const PAQUETES = [[1000, '0,99 €'], [5500, '4,99 €'], [12000, '9,99 €']];
+  // El anuncio de prueba (1.69), como el de la otra app del dueño: ocupa la pantalla 3 s sin dejar tocar nada, dice bien claro que es
+  // de prueba y al acabar lo cobra el servidor (acción «anuncio»: +50, hasta 3 al día, que cuenta él). Aquí solo se lleva la cuenta del
+  // día para no enseñar un anuncio que ya no se va a cobrar. Cuando haya red de anuncios, el de verdad va en lugar de este.
+  const ANUNCIO_PASOS = 180, ANUNCIOS_DIA = 3, hoyUTC = () => new Date().toISOString().slice(0, 10);
+  const anunciosHoy = () => { const a = guarda.lee('anuncios', null); return a && a.d === hoyUTC() ? a.n : 0; };
+  const apuntaAnuncios = n => guarda.pon('anuncios', { d: hoyUTC(), n });
+  function anuncioPrueba(gg, z, V) {
+    const H = V.h, k = ZZ.lim((A.t - z.anuncio) / ANUNCIO_PASOS, 0, 1);
+    gg.fillStyle = T.TINTA; gg.fillRect(V.x0, 0, V.w, H);
+    zona('tdAnuncioF', V.x0, 0, V.w, H, () => {});      // mientras dura no se toca nada
+    T.texto(gg, 'ANUNCIO DE PRUEBA', 360, H * 0.22, 46, { color: T.AMARILLO, w: 10 });
+    P.busto(gg, 360, H * 0.5 + Math.sin(A.t * 0.08) * 6, 1.1, P.AJUSTE, 'contento', A.t, {});
+    T.texto(gg, 'Aquí irá un anuncio de verdad', 360, H * 0.7, 24, ui(T.PAPEL));
+    T.rr(gg, 110, H * 0.78, 500, 26, 13); T.pinta(gg, T.mezcla(T.TINTA, T.PAPEL, 0.25), 0);
+    T.rr(gg, 110, H * 0.78, Math.max(26, 500 * k), 26, 13); T.pinta(gg, T.AMARILLO, 0);
+    if (k < 1) return;
+    z.anuncio = null;
+    cobraAnuncio(H - 790 + 431);
+  }
+  // Cobra un anuncio visto entero; «y», la altura de la página de la que salen las monedas (la del botón).
+  function cobraAnuncio(y) {
+    srv.llama({ accion: 'anuncio' }).then(r => {
+      if (ponFicha(r)) { apuntaAnuncios(anunciosHoy() + 1); son.gana(); A.aviso = { txt: 'Gracias por ver el anuncio', t: A.t }; cobra(...aTele([360, y]), r.anuncio); }
+      else if (r && r.error === 'hoy') { apuntaAnuncios(ANUNCIOS_DIA); A.aviso = { txt: 'Hoy ya has visto los 3', t: A.t }; }
+      else { A.aviso = { txt: 'El anuncio no se ha podido cobrar', t: A.t }; son.fallo(); }      // p. ej., con el servidor sin desplegar
+    });
+  }
+  // En la app de Android (1.70, carpeta app-android) el anuncio es de AdMob, como en las otras apps del dueño, con los identificadores
+  // de prueba de Google: salen anuncios de prueba de verdad. No se comprueba la edad (puede haber menores): se piden como para niños,
+  // sin personalizar. Se cobra solo si AdMob dice que se vio entero.
+  // shortcut: identificadores de prueba y sin el aviso de consentimiento (UMP); cuando el dueño abra AdMob, van los suyos y el aviso.
+  const CAP = window.Capacitor, ADMOB = CAP && CAP.isNativePlatform && CAP.isNativePlatform() && CAP.Plugins && CAP.Plugins.AdMob;
+  let admobListo = null;
+  async function anuncioAdmob() {
+    let visto = false, acaba;
+    const fin = new Promise(r => { acaba = r; }), tope = new Promise(r => setTimeout(r, 90000)), hs = [];
+    try {
+      await (admobListo = admobListo || ADMOB.initialize({ initializeForTesting: true, tagForChildDirectedTreatment: true, tagForUnderAgeOfConsent: true, maxAdContentRating: 'General' }).catch(() => {}));
+      hs.push(await ADMOB.addListener('onRewardedVideoAdReward', () => { visto = true; }));
+      for (const ev of ['onRewardedVideoAdDismissed', 'onRewardedVideoAdFailedToShow']) hs.push(await ADMOB.addListener(ev, () => acaba()));
+      await ADMOB.prepareRewardVideoAd({ adId: 'ca-app-pub-3940256099942544/5224354917', isTesting: true, npa: true });
+      await Promise.race([ADMOB.showRewardVideoAd(), fin, tope]);
+      if (!visto) await Promise.race([fin, tope]);      // según la versión, «show» acaba al premiar o al cerrar
+    } catch (e) { /* sin anuncio: no se cobra */ }
+    hs.forEach(h => h && h.remove && h.remove());
+    return visto;
+  }
+  function hojaTienda(gg, y0, z, V) {
+    if (z.anuncio && A.t - z.anuncio > ANUNCIO_PASOS + 30) z.anuncio = null;      // se cerró a medias (con «atrás»): no cuenta
+    if (z.anuncio) return anuncioPrueba(gg, z, V);
+    const gris = T.mezcla(T.PAPEL, T.TINTA, 0.45), cerrado = txt => { A.aviso = { txt, t: A.t }; son.fallo(); }, nota = ui(T.TINTA, { peso: 700 });
+    T.texto(gg, 'TIENDA', 360, y0 + 76, 44, { color: T.AMARILLO, w: 10 });
+    T.texto(gg, perfil.zk + ' zkcoins', 360, y0 + 124, 20, ui(T.TINTA));
+    T.texto(gg, 'ZKCOINS', 360, y0 + 170, 18, ui(T.TINTA));
+    PAQUETES.forEach(([n, eur], i) => {
+      const x = 34 + i * 222;
+      boton(gg, 'tdZk' + i, x, y0 + 186, 208, 92, '', gris, () => cerrado('Los pagos aún no están abiertos'), { fuera: true });
+      T.texto(gg, n + ' zk', x + 104, y0 + 220, 28, ui(T.PAPEL)); T.texto(gg, eur, x + 104, y0 + 256, 22, ui(T.PAPEL));
+    });
+    T.texto(gg, 'Precios con IVA. Los zkcoins no se cambian por dinero.', 360, y0 + 304, 17, nota);
+    T.texto(gg, 'Si eres menor, pide permiso a un adulto antes de pagar.', 360, y0 + 328, 17, nota);
+    T.texto(gg, 'ANUNCIOS', 360, y0 + 380, 18, ui(T.TINTA));
+    const vistos = anunciosHoy(), queda = vistos < ANUNCIOS_DIA;
+    boton(gg, 'tdAnuncio', 34, y0 + 396, 652, 70, 'VER UN ANUNCIO · +50 zk', queda ? T.ROJO : gris,
+      () => {
+        if (!enLinea) cerrado('Sin conexión: la tienda está cerrada'); else if (!queda) cerrado('Hoy ya has visto los 3');
+        else if (!ADMOB) z.anuncio = A.t;      // en la web, el de prueba dibujado
+        else if (!z.admob) { z.admob = true; anuncioAdmob().then(v => { z.admob = false; if (v) cobraAnuncio(y0 + 431); else cerrado('El anuncio no se ha visto entero'); }); }
+      }, { tam: 26, fuera: true });
+    T.texto(gg, 'Hoy: ' + vistos + ' de ' + ANUNCIOS_DIA, 360, y0 + 490, 17, nota);
+    T.texto(gg, 'ACCESORIOS', 360, y0 + 536, 18, ui(T.TINTA));
+    P.ROPA.forEach((r, i) => {
+      const x = 34 + i * 166, mia = perfil.ropa.indexOf(r.id) >= 0;
+      boton(gg, 'tdRopa' + i, x, y0 + 552, 154, 84, '', mia ? T.MENTA : T.AZUL, () => { z.menu = false; publica(menuRed); A.vuelve = 'plaza'; A.ropaVer = r.id; ir('vestuario'); }, { fuera: true });
+      T.texto(gg, r.nombre, x + 77, y0 + 582, r.nombre.length > 9 ? 14 : 17, ui(T.PAPEL)); T.texto(gg, mia ? 'TUYO' : r.precio + ' zk', x + 77, y0 + 614, 19, ui(T.PAPEL));
     });
     boton(gg, 'volver', 250, y0 + 660, 220, 72, 'VOLVER', T.TINTA, () => { z.menu = true; }, { tam: 30, fuera: true });
   }
@@ -10272,6 +10394,53 @@
       'globos: se pierde uno al empezar a trompear y ninguno más mientras dura la protección'); }
   console.assert(porGlobos([{ globos: 0, perdio: 500 }, { globos: 1, perdio: 300 }, { globos: 0, perdio: 800 }, { globos: 1, perdio: 900 }]).map(k => k.perdio).join() === '900,300,800,500',
     'globos: la clasificación, por globos y por quién aguantó más');
+  // El kart de otro móvil. Su sitio q llega unas tres veces por segundo: su móvil lo manda cada 18 pasos suyos y llega con algo de
+  // baile por la red. Hasta la 1.66 su kart iba hacia el último sitio y allí se paraba a esperar el siguiente: se le veía a saltos.
+  // Ahora se pinta un poco en el pasado, recorriendo los sitios que ya han llegado (en `b`, cada uno con su paso del otro móvil, `s`:
+  // 18 más que el anterior, o 36 o 54 si se ha perdido alguno, que se nota en que llega tarde y con el doble de camino). Así nunca se
+  // pasa de largo ni recula. `p`, el paso suyo que se pinta, va unos RETRASO por detrás del último: algo más deprisa si se queda
+  // atrás y más despacio si se acerca; si no llega nada nuevo (se ha parado o ha cambiado de aplicación), se queda en el último.
+  // Si salta más de 250 de golpe, se pinta allí sin más. n: mi paso.
+  const RETRASO = 24;
+  function sigueOtro(k, q, n) {
+    let r = k.llega;
+    if (!r || q.join() !== r.q.join()) {
+      const u = r && r.b[r.b.length - 1], d = u ? Math.hypot(q[0] - u.x, q[1] - u.y) : 0;
+      if (!u || d > 250) r = k.llega = { b: [], d: 0, p: 0, lag: RETRASO };
+      const b = r.b, ult = b[b.length - 1], veces = ult && n - r.n >= 30 && r.d > 20 ? ZZ.lim(Math.round(d / r.d), 1, 3) : 1;
+      const s = ult ? ult.s + 18 * veces : n;
+      if (ult) r.d = d / veces; else r.p = s - RETRASO;
+      b.push({ x: q[0], y: q[1], a: q[2] / 1000, s }); if (b.length > 8) b.shift();
+      r.q = q; r.n = n;
+    }
+    const b = r.b, fin = b[b.length - 1].s;
+    if (r.p < fin) r.lag += (fin - r.p - r.lag) * 0.02;
+    r.p = Math.min(fin, r.p + ZZ.lim(1 + (r.lag - RETRASO) * 0.02, 0.75, 1.3));
+    let j = 0;
+    while (j < b.length - 2 && b[j + 1].s <= r.p) j++;
+    const P = b[j], Q = b[Math.min(j + 1, b.length - 1)], u = Q.s > P.s ? ZZ.lim((r.p - P.s) / (Q.s - P.s), 0, 1) : 1;
+    const da = Math.atan2(Math.sin(Q.a - P.a), Math.cos(Q.a - P.a));
+    k.x = P.x + (Q.x - P.x) * u; k.y = P.y + (Q.y - P.y) * u; k.a = P.a + da * u;
+  }
+  // otro que va a 5 por paso; sus avisos llegan con 0 a 12 pasos de baile, el 10 se pierde (llega detrás del 11), entre el 20 y el 21
+  // cambia de aplicación 5 s, y para en el 40. Mientras corre no se para, salvo un momento (menos de medio segundo) al perderse el 10,
+  // porque no tiene por dónde seguir; no recula nunca ni se pasa de donde paró
+  { const k = { x: 0, y: 0, a: 0 }, corre = [], llega = m => 18 * m + [0, 6, 2, 12, 4, 0, 9, 3][m % 8] + (m > 20 ? 300 : 0) + (m === 10 ? 30 : 0);
+    let atras = 0, max = 0, sigue = 0, quieto = 0;
+    for (let n = 0; n < 1400; n++) {
+      let m = 0;
+      for (let i = 0; i <= 45; i++) if (llega(i) <= n) m = i;
+      const antes = k.x;
+      sigueOtro(k, [Math.min(m, 40) * 90, 0, 0, 0, 0], n);
+      const paso = k.x - antes;
+      if (n > 60 && n < 340 && (n < 180 || n > 250)) corre.push(paso);
+      if (n >= 180 && n <= 250 && paso === 0) quieto++;
+      if (n > 760 && n < 1000) sigue = Math.max(sigue, paso);
+      atras = Math.min(atras, paso); max = Math.max(max, k.x);
+    }
+    ZZ.depura.pasosOtro = [Math.min(...corre), Math.max(...corre), atras, sigue, max, k.x, quieto];
+    console.assert(Math.min(...corre) > 2.5 && Math.max(...corre) < 8 && quieto < 28 && atras > -1e-9 && sigue > 3 && max <= 3600 && k.x === 3600,
+      'carreras en red: el kart de otro avanza sin pararse ni recular, aguanta un aviso perdido y una pausa, y acaba donde paró'); }
   // Un globo de radio r centrado en (x, y), con su nudo y un trozo de hilo.
   function globo(gg, x, y, r, c) {
     gg.beginPath(); gg.moveTo(x, y + r); gg.quadraticCurveTo(x + r * 0.5, y + r * 1.5, x, y + r * 2.1); T.linea(gg, 2.5);
@@ -10524,8 +10693,7 @@
       for (const k of car.karts) {
         const c = k.quien === 'otro' && suyos.get(k.peer);
         if (!c) continue;
-        const da = c.q[2] / 1000 - k.a;
-        k.x += (c.q[0] - k.x) * 0.2; k.y += (c.q[1] - k.y) * 0.2; k.a += Math.atan2(Math.sin(da), Math.cos(da)) * 0.2;
+        sigueOtro(k, c.q, car.n);
         k.vuelta = c.q[3]; k.i = c.q[4];
         if (c.e & 1) { if (!k.girando && !k.gira) k.gira = 50; k.girando = true; } else k.girando = false;      // un trompo por aviso, no uno tras otro
         const foco = (c.e & 6) === 6;
@@ -11015,6 +11183,7 @@
           const k = r.canal.id + r.nivel;
           r.record = r.pYo > (r.med ? r.med.previa : perfil.mejores[k] || 0);      // el récord es contra todas las marcas, como las medallas
           if (r.record) { perfil.mejores[k] = r.pYo; guardaPerfil(); son.punto(); confetiLados(); } else son.golpe();
+          if (d.sitio) cobraSitio(d, r);
         } else if (d.tipo === 'maraton') {
           r.liston = paraSeguir(d, r.canal.id, r.nivel); r.supera = cuentaMaraton(d, r.canal.id, r.nivel, r.pYo);      // el listón, antes de contar: la tarjeta enseña con el que se juzgó
           if (r.supera) son.punto(); else son.sinPunto();
@@ -11074,14 +11243,14 @@
       T.texto(gg, ens || mar || d.tipo === 'dia' ? 'TU PUNTUACIÓN' : yoNombre(), 0, -98, 26, ui(T.TINTA));
       T.texto(gg, String(Math.round(r.pYo * kc)), 0, 0, 120, { color: T.AMARILLO, w: 18, ds: 7 });
       const mej = marcas[r.canal.id + r.nivel] || 0;
-      T.texto(gg, ens ? 'NIVEL ' + r.nivel + ' · MEJOR MARCA: ' + mej : mar ? 'NIVEL ' + r.nivel + ' · PARA SEGUIR: ' + (r.liston || paraSeguir(d, r.canal.id, r.nivel))
+      T.texto(gg, ens && d.sitio ? r.cobro || '' : ens ? 'NIVEL ' + r.nivel + ' · MEJOR MARCA: ' + mej : mar ? 'NIVEL ' + r.nivel + ' · PARA SEGUIR: ' + (r.liston || paraSeguir(d, r.canal.id, r.nivel))
         : d.tipo === 'reto' ? 'Queda grabado para tu rival' : d.tipo === 'dia' ? 'Va a la tabla del canal del día' : 'Después le toca a JUGADOR 2', 0, 104, 24, ui(T.TINTA));
       if (listo && r.record) TV.sello(gg, '¡RÉCORD!', 160, 152, 36, T.MENTA, (A.te - 58) / 8);
       if (listo && mar) TV.sello(gg, r.supera ? '¡SUPERADO!' : 'UNA VIDA MENOS', 0, 162, 36, r.supera ? T.MENTA : T.ROJO, (A.te - 58) / 8);
       gg.restore();
       if (listo && ens) {
-        boton(gg, 'otra', 60, 640, 250, 86, 'OTRA VEZ', T.ROJO, () => { A.duelo = creaEnsayo(r.canal.id, r.nivel); empiezaRonda(); }, { tam: 34 });
-        boton(gg, 'niveles', 330, 640, 250, 86, 'CANALES', T.AZUL, () => ir('ensayo'), { tam: 34 });
+        boton(gg, 'otra', 60, 640, 250, 86, 'OTRA VEZ', T.ROJO, () => { if (d.sitio) juegaSitio(d.sitio); else { A.duelo = creaEnsayo(r.canal.id, r.nivel); empiezaRonda(); } }, { tam: 34 });
+        boton(gg, 'niveles', 330, 640, 250, 86, d.sitio ? 'VOLVER' : 'CANALES', T.AZUL, () => (d.sitio ? vuelveSitio(d.sitio) : ir('ensayo')), { tam: 34 });
       }
       if (listo && mar) boton(gg, 'volver', 195, 640, 250, 86, 'SALIR', T.TINTA, () => finMaraton(d), { tam: 34 });      // dejarlo aquí: la marca cuenta igual
       return;
@@ -11581,7 +11750,7 @@
       gg.globalAlpha = p * 0.4; T.circ(gg, x, y, 17); gg.fillStyle = c; gg.fill();
       gg.globalAlpha = p; T.circ(gg, x, y, 5); gg.fillStyle = T.PAPEL; gg.fill();
     }
-    gg.globalAlpha = 1;
+    if (luz) gg.globalAlpha = 1;      // sin luz no se ha tocado: quien la llama puede estar pintando en fantasma
   }
   // Luciérnagas, de noche: unas luces que van y vienen por todo el pueblo, cada una alrededor de su sitio. De día las relevan las mariposas.
   function luciernagas(gg, vx, vy, vw, vh, alfa) {
@@ -11917,21 +12086,75 @@
     });
   }
   function pideCiudad() { srv.llama({ accion: 'ciudad' }).then(c => { if (c && Array.isArray(c.vendidos)) A.ciudad = c; }); }
-  function solarPlaza(gg, e) {
-    const x = 0, k = e.k, up = e.alta, v = vendido(k);
+  // La fachada de la casa (1.67): cuatro cosas que se ven desde la plaza, y las ve todo el que pase. Se cobran como los muebles
+  // (acción «compra») y se guardan con la ropa. El precio lo dice el servidor en «ciudad»: sin él (sin red, o con un servidor de antes)
+  // no se vende nada. Su dueño, cerca de su casa, ve en fantasma las que le faltan y debajo un cartel con el precio. No dan hucha.
+  // Se pintan en el sitio de la casa (el centro de la fachada en x = 0, el suelo en y = 358); `luz`, su brillo en la pasada de la noche.
+  const lucesTejado = (gg, e, luz) => { const up = e.alta; ristra(gg, -126, 198 - up, 0, 112 - up, 2, 5, 3, luz); ristra(gg, 0, 112 - up, 126, 198 - up, 2, 5, 3, luz); };
+  const FACHADA = [
+    { id: 'flores', nombre: 'FLORES', pinta(gg) {
+      for (const d of [-98, 52]) {
+        for (let i = 0; i < 5; i++) { T.circ(gg, d + 3 + i * 10, 312 - (i % 2) * 5, 7); T.pinta(gg, BOMBILLAS[(i + (d > 0 ? 2 : 0)) % 5], 3); }
+        T.rr(gg, d - 6, 314, 58, 18, 5); T.pinta(gg, '#8B5A3C', 4);
+      } } },
+    { id: 'toldos', nombre: 'TOLDOS', pinta(gg) {
+      for (const d of [-98, 52]) {
+        for (let i = 0; i < 4; i++) { T.poli(gg, [[d - 2 + i * 12.5, 250], [d + 10.5 + i * 12.5, 250], [d + 7 + i * 15, 270], [d - 8 + i * 15, 270]]); T.pinta(gg, i % 2 ? T.PAPEL : T.ROJO, 0); }
+        T.poli(gg, [[d - 2, 250], [d + 48, 250], [d + 52, 270], [d - 8, 270]]); T.linea(gg, 4);
+      } } },
+    { id: 'farol', nombre: 'FAROL', pinta(gg) {
+      T.elip(gg, -142, 356, 16, 6); T.pinta(gg, T.TINTA, 0);
+      gg.beginPath(); gg.moveTo(-142, 354); gg.lineTo(-142, 252); T.linea(gg, 7);
+      T.rr(gg, -156, 224, 28, 32, 6); T.pinta(gg, T.AMARILLO, 5);
+      T.poli(gg, [[-162, 226], [-142, 210], [-122, 226]]); T.pinta(gg, T.TINTA, 0);
+    } },
+    { id: 'luces', nombre: 'LUCES', pinta(gg, e) { lucesTejado(gg, e); } },
+  ];
+  const fachadaDe = v => (v.mio ? perfil.ropa : Array.isArray(v.fachada) ? v.fachada : []);
+  const precioFachada = id => { const t = A.ciudad && A.ciudad.fachada, p = t && typeof t === 'object' ? t[id] : 0; return Number.isInteger(p) && p > 0 ? p : 0; };
+  const cercaDeCasa = e => Math.abs(A.plaza.x - e.x) < 330 && Math.abs(A.plaza.y - e.y) < 300;
+  const elegida = id => { const s = A.plaza.faSel; return !!s && s.id === id && A.t - s.t < 240; };
+  // lo que el dueño tiene a la venta cuando está cerca de su casa. Sale en una fila de botones fija sobre los de abajo (en la calle,
+  // los carteles quedaban bajo los pies de quien llega a la puerta o bajo el saldo). El primer toque lo elige y lo enseña puesto en
+  // la casa; el segundo, antes de 4 s, lo compra
+  const fachadaVenta = (e, v) => (v.mio && cercaDeCasa(e) ? FACHADA.map(f => ({ f, p: precioFachada(f.id) })).filter(q => q.p && perfil.ropa.indexOf(q.f.id) < 0) : []);
+  function compraFachada(f, precio) {
+    const di = txt => { A.aviso = { txt, t: A.t }; son.fallo(); };
+    if (!enLinea) di('Sin conexión: la tienda está cerrada');
+    else if (perfil.zk < precio) di('Te faltan ' + (precio - perfil.zk) + ' zkcoins');
+    else srv.llama({ accion: 'compra', prenda: f.id, precio }).then(r => { if (ponFicha(r)) { son.gana(); A.aviso = { txt: 'Tu casa luce más bonita', t: A.t }; } else { di('Ahora no se puede comprar'); pideCiudad(); } });      // quizá ha cambiado el precio
+  }
+  // La casa de muestra (1.71): a quien aún no tiene casa, el solar libre más cercano le enseña en fantasma una casa terminada, con toda
+  // la fachada, y su cartel de compra deja verla por dentro, con todos los muebles. No llama al servidor ni inventa precios: lo que se
+  // vende sigue en el cartel y dentro de cada casa. Solo en un solar y solo de cerca: siete fantasmas parecerían casas con gente.
+  const MUESTRA = { nombre: 'MUESTRA', muestra: true, fachada: FACHADA.map(f => f.id) };
+  function solarMuestra() {
+    const c = A.ciudad, z = A.plaza;
+    if (!c || c.vendidos.some(s => s.mio)) return 0;
+    const libres = SOLARES.filter(e => !vendido(e.k) && cercaDeCasa(e)), d = e => Math.hypot(z.x - e.x, z.y - e.y);
+    return libres.length ? libres.reduce((a, b) => (d(b) < d(a) ? b : a)).k : 0;
+  }
+  function solarPlaza(gg, e, vf) {      // vf: una casa de mentira (la muestra) en lugar de la que diga la ciudad
+    const x = 0, k = e.k, up = e.alta, v = vf || vendido(k);
     if (v) {      // una casa: fachada, tejado, puerta, ventanas (otra fila si tiene dos pisos) y la placa con el nombre de la casa de su dueño
       // con volumen (1.26): la sombra, el costado, el otro faldón del tejado y la chimenea, que echa humo
       const col = [T.MENTA, T.ROJO, T.VIOLETA, T.AZUL][k % 4], tej = v.mio ? T.AMARILLO : T.PAPEL;
-      gg.save(); gg.globalAlpha = 0.24; T.elip(gg, x + 14, 362, 146, 16); gg.fillStyle = T.TINTA; gg.fill(); gg.restore();
+      gg.save(); gg.globalAlpha *= 0.24; T.elip(gg, x + 14, 362, 146, 16); gg.fillStyle = T.TINTA; gg.fill(); gg.restore();
       T.poli(gg, [[x + 116, 204 - up], [x + 150, 180 - up], [x + 150, 332], [x + 116, 358]]); T.pinta(gg, T.mezcla(col, T.TINTA, 0.4), 6);
       T.poli(gg, [[x, 112 - up], [x + 136, 204 - up], [x + 170, 180 - up], [x + 34, 88 - up]]); T.pinta(gg, T.mezcla(tej, T.TINTA, 0.28), 6);
       T.rr(gg, x + 66, 118 - up, 28, 56, 6); T.pinta(gg, T.mezcla(col, T.TINTA, 0.4), 5);
-      for (let i = 0; i < 3; i++) { const u = (A.t * 0.006 + i / 3 + k * 0.37) % 1; gg.save(); gg.globalAlpha = (1 - u) * 0.7; T.circ(gg, x + 80 + Math.sin(u * 5 + k) * 10, 108 - up - u * 96, 9 + u * 14); gg.fillStyle = T.PAPEL; gg.fill(); gg.restore(); }
+      for (let i = 0; i < 3; i++) { const u = (A.t * 0.006 + i / 3 + k * 0.37) % 1; gg.save(); gg.globalAlpha *= (1 - u) * 0.7; T.circ(gg, x + 80 + Math.sin(u * 5 + k) * 10, 108 - up - u * 96, 9 + u * 14); gg.fillStyle = T.PAPEL; gg.fill(); gg.restore(); }
       T.vol(gg, c => T.rr(c, x - 116, 196 - up, 232, 162 + up, 12), col);
       T.vol(gg, c => T.poli(c, [[x - 136, 204 - up], [x, 112 - up], [x + 136, 204 - up]]), tej);
       T.rr(gg, x - 36, 262, 72, 96, 10); T.pinta(gg, '#2B2536', 5);
       for (const d of [-98, 52]) { T.rr(gg, x + d, 270, 46, 46, 10); T.pinta(gg, T.AMARILLO, 5); }
       if (up) for (const d of [-98, -23, 52]) { T.rr(gg, x + d, 136, 46, 46, 10); T.pinta(gg, T.AMARILLO, 5); }
+      const tiene = fachadaDe(v), venta = fachadaVenta(e, v);
+      for (const f of FACHADA) {
+        const mia = tiene.indexOf(f.id) >= 0, fantasma = !mia && venta.some(q => q.f === f);
+        if (!mia && !fantasma) continue;
+        gg.save(); if (fantasma) gg.globalAlpha = elegida(f.id) ? 0.75 : 0.2; f.pinta(gg, e); gg.restore();
+      }
       T.rr(gg, x - 100, 212, 200, 34, 10); T.pinta(gg, T.PAPEL, 5);      // la placa, por encima de quien esté en la puerta
       const txt = ZZ.tr(v.mio ? 'TU CASA' : v.nombre);
       T.texto(gg, txt, x, 230, Math.min(19, 19 * 180 / T.ancho(gg, txt, 19, T.F_UI, 900)), ui(T.TINTA));
@@ -11953,8 +12176,7 @@
     else if (v && (v.mio || v.amigo)) { publica(menuRed); A.casa = { k, v, d: null }; ir('casa'); }      // en una casa entran su dueño y sus amigos
     else if (v) A.aviso = { txt: 'Solo entran sus amigos', t: A.t };
     else if (c.vendidos.some(s => s.mio)) di('Ya tienes una casa');
-    else if (perfil.zk < c.precio) di('Te faltan ' + (c.precio - perfil.zk) + ' zkcoins');
-    else A.plaza.compra = k;      // sale el cartel de comprar
+    else A.plaza.compra = k;      // sale el cartel de comprar, aunque no te llegue: desde él se ve la casa de muestra
   }
   function compraSolar() {
     const z = A.plaza, k = z.compra, c = A.ciudad;
@@ -12124,9 +12346,15 @@
         zonaCalle('pzEd' + i, e.x - 222 * e.s, e.y - 292 * e.s, 444 * e.s, 300 * e.s, () => aPuerta(e, e.entra));
       });
       // los solares: con su casa si tienen dueño; si no, con su valla y, si hay servidor, en venta
+      const kMuestra = solarMuestra();
       for (const e of SOLARES) {
-        enSitio(e, () => solarPlaza(gg, e));
+        enSitio(e, () => { if (e.k === kMuestra) { gg.save(); gg.globalAlpha = 0.45; solarPlaza(gg, e, MUESTRA); gg.restore(); } solarPlaza(gg, e); });
         zonaCalle('pzSo' + e.k, e.x - 125 * e.s, e.y - e.al * e.s, 250 * e.s, (e.al + 7) * e.s, () => aPuerta(e, () => llegaSolar(e.k)));
+      }
+      for (const S of SITIOS) {      // los postes de los caminos a los otros sitios (1.72)
+        const q = S.poste;
+        pon(q, () => poste(gg, q.x, q.y, S.letrero), 170);
+        zonaCalle('pz' + S.est, q.x - 30, q.y - 170, 230, 180, () => aLado(q.x, q.y + 20, () => ir(S.est)));
       }
       // cosas que tocar: la fuente salpica, las farolas se encienden y se apagan, y al balón se le da una patada pisándolo
       // la moneda del día está sobre la fuente hasta que se va a por ella: es para lo que sirve pasar por la plaza
@@ -12234,7 +12462,14 @@
             gg.globalAlpha = 1;
           }
         }
-        for (const e of SOLARES) if (vendido(e.k)) dentro(e, () => { vent(-98, 270, 46, 46); vent(52, 270, 46, 46); if (e.alta) for (const d of [-98, -23, 52]) vent(d, 136, 46, 46); halo(gg, 0, 372, 110, 34, AMB, 0.35 * enc); });
+        for (const e of SOLARES) {
+          const v = vendido(e.k), t = v ? fachadaDe(v) : [];
+          if (v) dentro(e, () => {
+            vent(-98, 270, 46, 46); vent(52, 270, 46, 46); if (e.alta) for (const d of [-98, -23, 52]) vent(d, 136, 46, 46); halo(gg, 0, 372, 110, 34, AMB, 0.35 * enc);
+            if (t.indexOf('farol') >= 0) { halo(gg, -142, 240, 70, 60, AMB, 0.85 * enc); halo(gg, -142, 356, 90, 26, AMB, 0.4 * enc); }
+            if (t.indexOf('luces') >= 0) lucesTejado(gg, e, enc);
+          });
+        }
         halo(gg, FUENTE.x, FUENTE.y - 40, 190, 90, '#8FD0FF', 0.3 * enc);
         if (moneda) halo(gg, FUENTE.x, FUENTE.y - 212, 64, 64, AMB, 0.6 * enc);
         gg.globalAlpha = 0.14 * enc; gg.fillStyle = AMB;      // los focos del estreno se cruzan en el cielo
@@ -12261,6 +12496,8 @@
       let v = gg.createLinearGradient(0, 0, 0, 220); v.addColorStop(0, 'rgba(23,20,31,0.62)'); v.addColorStop(1, 'rgba(23,20,31,0)');
       gg.fillStyle = v; gg.fillRect(V.x0, 0, V.w, 220);
       monedero(gg, 18, 16);
+      if (!quieta) zona('pzTienda', 18, 16, 250, 78, () => { z.menu = 'tienda'; z.menuT = A.t; z.gestos = false; A.aviso = null; });      // el saldo abre la tienda
+      boton(gg, 'pzMapa', 410, 22, 124, 56, 'MAPA', T.AZUL, () => { z.menu = 'mapa'; z.menuT = A.t; z.gestos = false; A.aviso = null; }, { tam: 24, fuera: true });
       boton(gg, 'idioma', 546, 22, 76, 56, ZZ.idioma.toUpperCase(), T.PAPEL, cambiaIdioma, { tam: 24, fuera: true, ctxt: T.TINTA });
       boton(gg, 'son', 632, 22, 76, 56, '', perfil.mudo ? T.mezcla(T.PAPEL, T.TINTA, 0.45) : T.AMARILLO, cambiaSonido, { fuera: true });
       {      // el altavoz, sonando o tachado
@@ -12344,6 +12581,15 @@
         for (const d of [82, 90, 98]) { T.circ(gg, d, yd - 114, 2.5); T.pinta(gg, T.TINTA, 0); }
         T.texto(gg, 'GESTOS', 58, yd - 28, 14, ui(T.PAPEL));      // si no, las dos caras de abajo parecían el mismo botón
       } else if (z.banda && !z.menu) boton(gg, 'pzDeja', 200, yd - 108, 320, 64, 'DEJAR DE TOCAR', T.MENTA, () => { z.banda = false; }, { tam: 26, fuera: true });
+      // cerca de mi casa, lo que le puedo poner a la fachada (1.67)
+      const venta = !quieta && !z.gestos && miSolar ? fachadaVenta(miSolar, mia) : [];
+      if (venta.length) T.texto(gg, 'PARA TU FACHADA', 400, yd - 122, 15, ui(T.PAPEL));
+      venta.forEach((q, i) => {
+        const sel = elegida(q.f.id), c = sel ? T.TINTA : T.PAPEL, x = 112 + i * 144;
+        boton(gg, 'pzFach' + q.f.id, x, yd - 108, 134, 64, '', sel ? T.AMARILLO : perfil.zk >= q.p ? T.ROJO : T.mezcla(T.PAPEL, T.TINTA, 0.45),
+          () => { if (elegida(q.f.id)) { z.faSel = null; compraFachada(q.f, q.p); } else { z.faSel = { id: q.f.id, t: A.t }; son.cara(); } }, { fuera: true });
+        T.texto(gg, sel ? '¿COMPRAR?' : q.f.nombre, x + 67, yd - 85, 16, ui(c)); T.texto(gg, q.p + ' zk', x + 67, yd - 61, 19, ui(c));
+      });
       cara('pinta', 64, yd + 36, 46, exprDe('yo', 'neutro'), A.t, () => { publica(menuRed); A.vuelve = 'plaza'; ir('vestuario'); });
       T.texto(gg, 'VESTUARIO', 64, yd + 100, 14, ui(T.PAPEL));
       boton(gg, 'pzJugar', 132, yd - 4, 388, 86, '¡A ZAPEAR!', T.ROJO, () => { publica(menuRed); A.duelo = creaDuelo('casa'); ir('buscando'); }, { tam: 46, fuera: true });
@@ -12363,13 +12609,15 @@
         boton(gg, 'pzQuiero', 396, y0 + 16, 186, 64, '¡LO QUIERO!', T.ROJO, () => { publica(menuRed); A.vuelve = 'plaza'; A.ropaVer = rq.id; z.quiero = null; ir('vestuario'); }, { tam: 22, fuera: true });
       }
       if (z.compra) {      // el cartel de comprar: mientras está, la calle no se toca
-        const y0 = Math.round(H * 0.4);
+        const y0 = Math.round(H * 0.4), falta = A.ciudad.precio - perfil.zk;
         gg.fillStyle = 'rgba(23,20,31,0.5)'; gg.fillRect(V.x0, 0, V.w, H);
         zona('pzNoF', V.x0, 0, V.w, H, () => { z.compra = 0; });
-        T.rr(gg, 124, y0, 472, 196, 22); T.pinta(gg, T.PAPEL, 6);
+        T.rr(gg, 124, y0, 472, 272, 22); T.pinta(gg, T.PAPEL, 6);
         T.texto(gg, '¿Compras este solar?', 360, y0 + 40, 27, ui(T.TINTA));
         T.texto(gg, A.ciudad.precio + ' zk', 360, y0 + 78, 24, ui(T.ROJO));
-        boton(gg, 'pzSi', 144, y0 + 108, 254, 66, 'COMPRAR', T.ROJO, compraSolar, { tam: 28, fuera: true });
+        boton(gg, 'pzSi', 144, y0 + 108, 254, 66, 'COMPRAR', falta > 0 ? T.mezcla(T.PAPEL, T.TINTA, 0.45) : T.ROJO,
+          () => { if (falta > 0) { A.aviso = { txt: 'Te faltan ' + falta + ' zkcoins', t: A.t }; son.fallo(); } else compraSolar(); }, { tam: 28, fuera: true });
+        boton(gg, 'pzVer', 144, y0 + 186, 432, 66, 'VER POR DENTRO', T.AZUL, () => { const k = z.compra; z.compra = 0; publica(menuRed); A.casa = { k, v: MUESTRA, d: null }; ir('casa'); }, { tam: 24, fuera: true });
         boton(gg, 'pzNo', 412, y0 + 108, 164, 66, 'AHORA NO', T.TINTA, () => { z.compra = 0; }, { tam: 21, fuera: true });
       }
       if (z.descanso && !A.racha) {      // la despedida amable: tocar fuera también la cierra
@@ -12471,13 +12719,422 @@
   }
   const pideCasa = h => srv.llama({ accion: 'visita', solar: h.k }).then(d => { if (A.casa === h) { h.d = d; h.deco = decoDe(d && d.deco); } });
 
+  // --- los sitios fuera de la plaza (1.72, el Pico Nevado; 1.73, el Bosque). A cada uno se va por su poste de la plaza y se vuelve por
+  // su poste «A LA PLAZA» o con el botón. Quien está en uno ve a los demás que están en ese: van por la misma calle de la red que la
+  // plaza, con el quinto número de su sitio distinto (plaza 3, pico 4, bosque 5), y cada sitio enseña solo a los suyos (red.js no se toca).
+  // Un sitio trae su tamaño, su llegada, su fondo, sus cosas y lo que se toca; creaSitio le pone el andar, la cámara y la gente.
+  // «ocupa»: desde cuándo está en el trineo o en el columpio; mientras dura (S.dura pasos) lo mueve el sitio y no se toca nada.
+  // shortcut: en los sitios se anda en línea recta y las cosas no se rodean; si alguno se llena, que use un mapa como el de la plaza.
+  const vistaSitio = () => { const w = lienzo.width / A.s, k = PZ.z; return { k, x0: -A.ox / A.s, w, h: A.L.H, vw: w / k, vh: A.L.H / k }; };
+  const camSitio = (z, V) => { const S = z.S; return [V.vw >= S.W ? (S.W - V.vw) / 2 : ZZ.lim(z.x - V.vw / 2, 0, S.W - V.vw), ZZ.lim(z.y - V.vh * 0.56, 0, Math.max(0, S.H + 210 / V.k - V.vh))]; };
+  const pagSitio = (x, y) => { const z = A.sitio, V = vistaSitio(); return [V.x0 + (x - z.cam) * V.k, (y - z.camY) * V.k]; };
+  const sitioRed = z => [Math.round(z.dx / PZ.k), Math.round(z.dy / PZ.k), tengoBicho() ? 50 : 0, 0, z.S.fmt];
+  function anda(f, v) {      // en línea recta hasta (dx, dy)
+    const ax = f.dx - f.x, ay = f.dy - f.y, h = Math.hypot(ax, ay);
+    f.mov = h > v;
+    if (f.mov) { f.x += ax / h * v; f.y += ay / h * v; if (Math.abs(ax) > 2) f.cara = ax < 0 ? -1 : 1; } else { f.x = f.dx; f.y = f.dy; }
+  }
+  function poste(gg, x, y, txt) {      // un poste con una tabla en flecha
+    T.rr(gg, x - 8, y - 150, 16, 150, 4); T.pinta(gg, '#8B5A3C', 5);
+    T.poli(gg, [[x - 24, y - 166], [x + 150, y - 166], [x + 176, y - 143], [x + 150, y - 120], [x - 24, y - 120]]); T.pinta(gg, T.AMARILLO, 5);
+    T.texto(gg, txt, x + 70, y - 142, 17, ui(T.TINTA));
+  }
+  function obra(n, x, y, color) {      // un toque más al muñeco o al castillo: de 0 a 4, y el siguiente lo deshace
+    n = (n + 1) % 5;
+    const p = pagSitio(x, y);
+    if (n === 4) { son.gana(); T.estrellas(A.ch, p[0], p[1], 10, T.AMARILLO, 10, 22); T.palabra(A.ch, '¡HECHO!', p[0], p[1] - 120, T.AMARILLO, 40); }
+    else { son.boton(); T.polvo(A.ch, p[0], p[1] + 60, 8, color, 3, 14); }
+    return n;
+  }
+  // El juego de cada sitio (1.75): un canal de la tele que pega con el sitio, a nivel 1. Paga una vez al día en cada sitio, de 1 a 10 zk
+  // según los puntos (1 por cada 100); lo decide el servidor (acción «sitio»). Después se puede seguir jugando, sin cobrar.
+  const zkSitio = p => Math.max(1, Math.min(10, Math.floor(p / 100)));      // la misma cuenta que el servidor, para las pruebas
+  console.assert(zkSitio(0) === 1 && zkSitio(950) === 9 && zkSitio(2000) === 10, 'sitios: lo que paga el juego');
+  const cobradosHoy = () => { const c = guarda.lee('sitiosHoy', null); return c && c.d === hoyUTC() ? c.s : []; };
+  const apuntaCobro = est => guarda.pon('sitiosHoy', { d: hoyUTC(), s: cobradosHoy().concat(est) });
+  function puesto(gg, x, y, txt, paga) {      // el cartel del juego, con una moneda si hoy aún paga
+    for (const d of [-70, 62]) { T.rr(gg, x + d, y - 96, 8, 96, 3); T.pinta(gg, '#8B5A3C', 4); }
+    T.rr(gg, x - 100, y - 154, 200, 64, 12); T.pinta(gg, T.ROJO, 5);
+    T.texto(gg, txt, x, y - 121, 26, { color: T.PAPEL, w: 6 });
+    if (paga) { T.circ(gg, x + 96, y - 158, 24); T.pinta(gg, T.AMARILLO, 4); T.texto(gg, 'zk', x + 96, y - 157, 18, ui(T.TINTA)); }
+  }
+  function juegaSitio(S) { A.duelo = creaEnsayo(S.juego.canal, 1); A.duelo.sitio = S; empiezaRonda(); }
+  function vuelveSitio(S) { S.vuelta = { x: S.juego.x, y: S.juego.y + 30 }; ir(S.est); }
+  function cobraSitio(d, r) {
+    const est = d.sitio.est;
+    if (cobradosHoy().includes(est)) { r.cobro = 'Hoy ya has cobrado aquí'; return; }
+    if (!enLinea) { r.cobro = 'Sin conexión: no se cobra'; return; }
+    r.cobro = 'Cobrando…';
+    srv.llama({ accion: 'sitio', sitio: est, puntos: Math.round(r.pYo) }).then(x => {
+      if (ponFicha(x)) { apuntaCobro(est); r.cobro = '+' + x.sitio + ' zk'; son.gana(); cobra(320, 430, x.sitio); }
+      else if (x && x.error === 'hoy') { apuntaCobro(est); r.cobro = 'Hoy ya has cobrado aquí'; }
+      else { r.cobro = 'No se ha podido cobrar'; son.fallo(); }
+    });
+  }
+  function saleSitio() {      // de vuelta a la plaza, al pie del poste de este sitio
+    const p = A.plaza, q = A.sitio.S.poste;
+    if (p) { p.x = p.dx = q.x; p.y = p.dy = q.y + 40; p.va = null; }
+    ir('plaza');
+  }
+  function creaSitio(S) {
+    console.assert(S.W <= 1000 * PZ.k && S.H <= 1000 * PZ.k && S.fmt !== PZ.fmt, 'sitios: ' + S.nombre + ' cabe en el sitio de la red y no es la plaza');
+    console.assert(!tapa(S.poste.x, S.poste.y + 20) && ![FOTO, PORT, CARTEL, GARAJE].some(e => Math.hypot(e.x - S.poste.x, e.y - S.poste.y) < 160), 'sitios: se llega al poste de ' + S.nombre + ' y no tapa nada de la plaza');
+    return {
+      entra() {
+        A.color = T.AZUL; A.aviso = null;
+        const v = S.vuelta || { x: S.llega.x, y: S.llega.y - 40 }; S.vuelta = null;      // al volver de su juego, junto al cartel
+        const z = A.sitio = { S, x: v.x, y: v.y, dx: v.x, dy: v.y, cara: 1, va: null, otros: new Map(), gente: [], ocupa: -9999 };
+        const c = camSitio(z, vistaSitio()); z.cam = c[0]; z.camY = c[1];
+        red.inicia(); red.calle(true, PZ.fmt);      // la misma calle que la plaza
+        publica({ est: 'sala', a: null, d: null, i: 0, f: 'espera', p: 0, m: [0, 0], r: sitioRed(z) });
+      },
+      tic() {
+        const z = A.sitio, u = (A.t - z.ocupa) / S.dura;
+        if (u < 1) S.mueve(z, u); else anda(z, PZ.v);
+        if (z.mov && A.t % 9 === 0) { const p = pagSitio(z.x, z.y - 2); T.polvo(A.ch, p[0], p[1], 2, T.PAPEL, 1.6, 6); }
+        const c = camSitio(z, vistaSitio());
+        z.cam += (c[0] - z.cam) * 0.14; z.camY += (c[1] - z.camY) * 0.14;
+        z.gente = [];
+        for (const o of red.gente()) {
+          if ((o.est !== 'sala' && o.est !== 'reto') || o.r.length !== 5 || o.r[4] !== S.fmt || z.gente.length >= 12) continue;
+          const sx = ZZ.lim(o.r[0] * PZ.k, S.x0, S.x1), sy = ZZ.lim(o.r[1] * PZ.k, S.y0, S.y1);
+          let f = z.otros.get(o.peer);
+          if (!f) { f = { x: sx, y: sy }; z.otros.set(o.peer, f); }
+          f.dx = sx; f.dy = sy; anda(f, PZ.v); f.o = o; z.gente.push(f);
+        }
+        if (z.va && !z.mov && u >= 1) { const e = z.va; z.va = null; e(); }      // ha llegado adonde iba
+      },
+      toca(p) {
+        const z = A.sitio, V = vistaSitio();
+        if (A.t - z.ocupa < S.dura || p.y < 96 || p.y > V.h - 164) return;
+        A.ch.mas({ tipo: 'anillo', x: p.x, y: p.y, r: 8, R: 44, w: 7, color: T.AMARILLO, vida: 12 });
+        z.va = null;
+        z.dx = Math.round(ZZ.lim(z.cam + (p.x - V.x0) / V.k, S.x0, S.x1)); z.dy = Math.round(ZZ.lim(z.camY + p.y / V.k, S.y0, S.y1));
+        publica({ r: sitioRed(z) });
+      },
+      entera(gg) {
+        const z = A.sitio, V = vistaSitio(), k = V.k, cam = z.cam, cy = z.camY, H = V.h, vw = V.vw, vh = V.vh;
+        const hl = luzPlaza(horaPlaza()), noche = hl[0], tarde = hl[1], ocupado = A.t - z.ocupa < S.dura;
+        const aPag = (x, y) => [V.x0 + (x - cam) * k, (y - cy) * k];
+        const zonaS = (id, x, y, w, h, accion) => { if (ocupado) return; const a = aPag(x, y), b = Math.max(a[1], 96); zona(id, a[0], b, w * k, Math.min(a[1] + h * k, H - 164) - b, accion); };
+        const ve = (x, y, accion) => { z.va = accion; z.dx = x; z.dy = y; publica({ r: sitioRed(z) }); };
+        gg.save(); gg.translate(V.x0, 0); gg.scale(k, k); gg.translate(-cam, -cy);
+        S.fondo(gg, cam, cy, vw, vh);
+        const fichas = [], pon = (y, pinta) => fichas.push({ y, pinta });
+        S.cosas(gg, pon, z, ocupado);
+        pon(S.llega.y + 20, () => poste(gg, S.llega.x, S.llega.y + 20, 'A LA PLAZA'));
+        const paga = !cobradosHoy().includes(S.est);
+        pon(S.juego.y, () => puesto(gg, S.juego.x, S.juego.y, ZZ.canales[S.juego.canal].orden, paga));
+        pon(z.y, () => { if (ocupado) S.bajo(gg, z); fichaPlaza(gg, z, miPinta(), 'TÚ', T.AMARILLO, ocupado ? S.gesto : null, A.t, tengoBicho() && !ocupado); });
+        z.gente.forEach((f, i) => pon(f.y, () => { const o = f.o; fichaPlaza(gg, f, P.conRopa(P.conLook(P.PINTAS[o.pinta], lookDeOtro(o)), o.g ? P.ROPA[o.g - 1].id : null), o.alias, T.PAPEL, null, A.t + 31 + i * 31, o.r[2] >= 50); }));
+        rotulosPz = []; rotulosPz.hasta = cy + (H - 164) / k;
+        fichas.sort((a, b) => a.y - b.y).forEach(f => f.pinta());
+        const rotulos = rotulosPz; rotulosPz = null;
+        S.aire(gg, cam, cy, vw, vh, noche);
+        const oscuro = Math.max(noche * 0.5, tarde * 0.18);      // de noche, más oscuro; lo que da luz sigue encendido
+        if (oscuro > 0.01) { gg.fillStyle = 'rgba(18,24,60,' + oscuro.toFixed(2) + ')'; gg.fillRect(cam - 10, cy - 10, vw + 20, vh + 20); S.luz(gg, noche); }
+        rotulos.forEach(f => f());
+        gg.restore();
+        S.zonas(zonaS, ve, z);
+        zonaS('stJuego', S.juego.x - 110, S.juego.y - 180, 220, 190, () => ve(S.juego.x, S.juego.y + 30, () => juegaSitio(S)));
+        zonaS('stBaja', S.llega.x - 30, S.llega.y - 170, 230, 190, () => ve(S.llega.x, S.llega.y, saleSitio));
+        // arriba, el saldo y el nombre del sitio; abajo, volver a la plaza
+        const v = gg.createLinearGradient(0, 0, 0, 220); v.addColorStop(0, 'rgba(23,20,31,0.62)'); v.addColorStop(1, 'rgba(23,20,31,0)');
+        gg.fillStyle = v; gg.fillRect(V.x0, 0, V.w, 220);
+        monedero(gg, 18, 16);
+        T.texto(gg, S.nombre, 520, 56, 32, { color: T.AMARILLO, w: 8 });
+        boton(gg, 'stPlaza', 470, H - 146, 234, 70, 'A LA PLAZA', T.AZUL, saleSitio, { tam: 26, fuera: true });
+      },
+    };
+  }
+  const cieloSitio = (gg, cam, cy, vw, arriba, abajo) => {
+    const ci = gg.createLinearGradient(0, 0, 0, 640); ci.addColorStop(0, arriba); ci.addColorStop(1, abajo);
+    gg.fillStyle = ci; gg.fillRect(cam - 10, cy - 10, vw + 20, Math.max(0, 660 - cy));
+  };
+  const sueloSitio = (gg, cam, cy, vw, vh, color, manchas, mancha) => {
+    gg.fillStyle = color; gg.fillRect(cam - 10, 630, vw + 20, Math.max(0, cy + vh - 620));
+    gg.fillStyle = mancha; for (const m of manchas) { T.elip(gg, m[0], m[1], m[2], m[2] * 0.22); gg.fill(); }
+  };
+  function pino(gg, x, y, s, nevado) {
+    gg.save(); gg.translate(x, y); gg.scale(s, s);
+    gg.save(); gg.globalAlpha *= 0.2; T.elip(gg, 0, 0, 80, 14); gg.fillStyle = T.TINTA; gg.fill(); gg.restore();
+    T.rr(gg, -10, -40, 20, 40, 4); T.pinta(gg, '#8B5A3C', 5);
+    for (const [w, a, b] of [[90, -150, -30], [72, -210, -100], [52, -262, -160]]) {
+      T.poli(gg, [[-w, b], [0, a], [w, b]]); T.pinta(gg, '#2E7D5B', 5);
+      if (nevado) { T.poli(gg, [[-w * 0.42, a + (b - a) * 0.42], [0, a], [w * 0.42, a + (b - a) * 0.42]]); T.pinta(gg, '#FFFFFF', 0); }
+    }
+    gg.restore();
+  }
+
+  // El Pico Nevado (1.72): nieve que cae siempre, montañas al fondo, un refugio, un lago helado, una pista que se baja tocando el trineo
+  // y un muñeco de nieve que se hace tocándolo (solo lo ve quien lo hace).
+  const PISTA = [[300, 660], [640, 1130]], MUNECO = { x: 960, y: 1540 }, REFUGIO = { x: 1080, y: 780 }, LAGO = { x: 820, y: 1280, rx: 230, ry: 86 };
+  const PINOS = [[120, 720], [210, 1010], [100, 1330], [260, 1580], [470, 1700], [1310, 1000], [1220, 1270], [1330, 1580], [790, 690], [520, 700]];
+  let munecoN = 0;
+  function montePico(gg, a, b, px, py, col) {      // una montaña del fondo, con la cumbre nevada
+    T.poli(gg, [[a, 640], [px, py], [b, 640]]); T.pinta(gg, col, 6);
+    const u = 0.32, l = [px + (a - px) * u, py + (640 - py) * u], r = [px + (b - px) * u, py + (640 - py) * u], z = t => [r[0] + (l[0] - r[0]) * t, l[1] + (t * 4 % 2 < 1 ? 16 : -2)];
+    T.poli(gg, [l, [px, py], r, z(0.25), z(0.5), z(0.75)]); T.pinta(gg, '#FFFFFF', 5);
+  }
+  const humo = (gg, x, y) => { for (let i = 0; i < 3; i++) { const u = (A.t * 0.006 + i / 3) % 1; gg.save(); gg.globalAlpha *= (1 - u) * 0.7; T.circ(gg, x + Math.sin(u * 5) * 10, y - u * 96, 9 + u * 14); gg.fillStyle = T.PAPEL; gg.fill(); gg.restore(); } };
+  function refugio(gg, x, y) {      // la casa de madera, con nieve en el tejado y humo en la chimenea
+    gg.save(); gg.globalAlpha *= 0.22; T.elip(gg, x, y + 2, 180, 18); gg.fillStyle = T.TINTA; gg.fill(); gg.restore();
+    T.rr(gg, x + 70, y - 290, 34, 80, 5); T.pinta(gg, '#6B6470', 5); humo(gg, x + 87, y - 300);
+    T.rr(gg, x - 150, y - 170, 300, 170, 10); T.pinta(gg, '#9B6340', 6);
+    for (let j = 1; j < 5; j++) { gg.beginPath(); gg.moveTo(x - 147, y - 170 + j * 34); gg.lineTo(x + 147, y - 170 + j * 34); T.linea(gg, 3); }
+    T.poli(gg, [[x - 186, y - 156], [x, y - 282], [x + 186, y - 156]]); T.pinta(gg, '#6B3F2A', 6);
+    T.poli(gg, [[x - 192, y - 154], [x, y - 292], [x + 192, y - 154], [x + 150, y - 146], [x + 90, y - 158], [x + 20, y - 144], [x - 60, y - 158], [x - 130, y - 146]]); T.pinta(gg, '#FFFFFF', 5);
+    T.rr(gg, x - 32, y - 104, 64, 104, 8); T.pinta(gg, '#4A2B1C', 5);
+    for (const d of [-122, 66]) { T.rr(gg, x + d, y - 126, 56, 50, 8); T.pinta(gg, T.AMARILLO, 5); }
+    T.rr(gg, x - 76, y - 226, 152, 36, 8); T.pinta(gg, T.PAPEL, 5);
+    T.texto(gg, 'REFUGIO', x, y - 207, 18, ui(T.TINTA));
+  }
+  function muneco(gg, x, y, n) {      // el muñeco de nieve, de 0 (un montón de nieve) a 4 (con sombrero y bufanda)
+    if (!n) { T.elip(gg, x, y - 10, 60, 18); T.pinta(gg, '#FFFFFF', 5); return; }
+    T.circ(gg, x, y - 46, 50); T.pinta(gg, '#FFFFFF', 5);
+    if (n >= 2) { T.circ(gg, x, y - 122, 36); T.pinta(gg, '#FFFFFF', 5); for (const b of [-130, -108]) { T.circ(gg, x, y + b, 5); gg.fillStyle = T.TINTA; gg.fill(); } }
+    if (n >= 3) {
+      for (const d of [-1, 1]) { gg.beginPath(); gg.moveTo(x + d * 30, y - 128); gg.lineTo(x + d * 74, y - 160); T.linea(gg, 6, '#6B3F2A'); }
+      T.circ(gg, x, y - 182, 27); T.pinta(gg, '#FFFFFF', 5);
+      for (const d of [-9, 9]) { T.circ(gg, x + d, y - 188, 4); gg.fillStyle = T.TINTA; gg.fill(); }
+      T.poli(gg, [[x, y - 182], [x + 30, y - 177], [x, y - 172]]); T.pinta(gg, '#FF8A3D', 3);
+    }
+    if (n >= 4) {
+      T.rr(gg, x - 30, y - 158, 60, 13, 6); T.pinta(gg, T.ROJO, 4);
+      T.rr(gg, x - 32, y - 210, 64, 9, 4); T.pinta(gg, T.TINTA, 0); T.rr(gg, x - 21, y - 244, 42, 38, 5); T.pinta(gg, T.TINTA, 0);
+    }
+  }
+  function trineo(gg, x, y) {
+    T.rr(gg, x - 46, y - 22, 92, 18, 8); T.pinta(gg, T.ROJO, 5);
+    gg.beginPath(); gg.moveTo(x - 50, y); gg.lineTo(x + 44, y); gg.quadraticCurveTo(x + 62, y, x + 58, y - 16); T.linea(gg, 5);
+  }
+  const PICO = {
+    nombre: 'PICO NEVADO', letrero: 'PICO NEVADO', est: 'pico', juego: { canal: 'tiempo', x: 1120, y: 1130 }, fmt: 4, W: 1400, H: 1700, x0: 80, x1: 1320, y0: 650, y1: 1640,
+    llega: { x: 700, y: 1640 }, poste: { x: 1285, y: 470 }, dura: 80, gesto: ['dosArriba', 'euforico'],
+    mueve(z, u) {      // en trineo: acelera pista abajo
+      const e = u * u; z.x = PISTA[0][0] + (PISTA[1][0] - PISTA[0][0]) * e; z.y = PISTA[0][1] + (PISTA[1][1] - PISTA[0][1]) * e; z.mov = false; z.cara = 1;
+      if (A.t % 3 === 0) { const p = pagSitio(z.x, z.y); T.polvo(A.ch, p[0], p[1], 3, T.PAPEL, 2, 8); }
+    },
+    bajo(gg, z) { trineo(gg, z.x, z.y + 4); },
+    fondo(gg, cam, cy, vw, vh) {
+      cieloSitio(gg, cam, cy, vw, '#7CC4FF', '#E4F4FF');
+      montePico(gg, -160, 520, 200, 250, '#A9BFDF'); montePico(gg, 860, 1600, 1230, 230, '#A9BFDF'); montePico(gg, 240, 1180, 700, 70, '#C3D5EE');
+      sueloSitio(gg, cam, cy, vw, vh, '#F4F9FF', [[300, 900, 220], [1100, 1100, 260], [500, 1480, 240], [1150, 1500, 200]], '#E2EEFA');
+      const nx = -0.822 * 60, ny = 0.57 * 60;
+      T.poli(gg, [[PISTA[0][0] + nx, PISTA[0][1] + ny], [PISTA[1][0] + nx, PISTA[1][1] + ny], [PISTA[1][0] - nx, PISTA[1][1] - ny], [PISTA[0][0] - nx, PISTA[0][1] - ny]]); T.pinta(gg, '#D6E8FB', 4);
+      T.elip(gg, LAGO.x, LAGO.y, LAGO.rx, LAGO.ry); T.pinta(gg, '#BFE6F7', 6);
+      for (const r of [[-120, -20, 60], [20, 10, 90], [90, -40, 50]]) { gg.beginPath(); gg.moveTo(LAGO.x + r[0], LAGO.y + r[1]); gg.lineTo(LAGO.x + r[0] + r[2], LAGO.y + r[1] - r[2] * 0.25); T.linea(gg, 4, '#FFFFFF'); }
+    },
+    cosas(gg, pon, z, ocupado) {
+      PINOS.forEach(p => pon(p[1], () => pino(gg, p[0], p[1], 0.9 + (p[0] % 3) * 0.1, true)));
+      pon(REFUGIO.y, () => refugio(gg, REFUGIO.x, REFUGIO.y));
+      pon(MUNECO.y, () => muneco(gg, MUNECO.x, MUNECO.y, munecoN));
+      if (!ocupado) pon(PISTA[0][1] - 4, () => trineo(gg, PISTA[0][0], PISTA[0][1] - 4));
+    },
+    aire(gg, cam, cy, vw, vh) { nieve(gg, cam, cy, vw, vh, 0.85); },
+    luz(gg, noche) { halo(gg, REFUGIO.x, REFUGIO.y - 100, 240, 110, T.AMARILLO, noche * 0.55); },
+    zonas(zonaS, ve, z) {
+      zonaS('pcTrineo', PISTA[0][0] - 80, PISTA[0][1] - 90, 160, 110, () => ve(PISTA[0][0], PISTA[0][1], () => { z.ocupa = A.t; z.dx = PISTA[1][0]; z.dy = PISTA[1][1]; publica({ r: sitioRed(z) }); son.boton(); }));
+      zonaS('pcMuneco', MUNECO.x - 80, MUNECO.y - 260, 160, 270, () => ve(MUNECO.x - 100, MUNECO.y + 8, () => {
+        munecoN = obra(munecoN, MUNECO.x, MUNECO.y - 90, T.PAPEL);
+      }));
+    },
+  };
+  EST.pico = creaSitio(PICO);
+
+  // El Bosque (1.73): árboles altos, setas, una hoguera que se enciende y se apaga tocándola (solo en este móvil) y un columpio en el
+  // árbol grande, que se usa tocándolo. De día, mariposas; de noche, luciérnagas y la luz de la hoguera.
+  const HOGUERA = { x: 640, y: 1220 }, RAMA = { x: 1000, y: 640, l: 250 };      // el columpio cuelga de la rama a l de largo
+  const ARBOLES_B = [[130, 760, 1], [300, 1040, 0], [110, 1400, 1], [280, 1640, 0], [1320, 1160, 1], [1250, 1450, 0], [1340, 1680, 1], [560, 720, 1], [760, 760, 0], [480, 1720, 1], [930, 1560, 0], [1060, 1760, 1]];
+  const SETAS = [[420, 1100], [870, 1330], [1150, 1580], [230, 1300], [980, 1120]];
+  let hogueraOn = false;
+  function arbolRedondo(gg, x, y, s) {
+    gg.save(); gg.translate(x, y); gg.scale(s, s);
+    gg.save(); gg.globalAlpha *= 0.2; T.elip(gg, 0, 0, 90, 16); gg.fillStyle = T.TINTA; gg.fill(); gg.restore();
+    T.rr(gg, -14, -120, 28, 120, 6); T.pinta(gg, '#7A4B2E', 5);
+    for (const c of [[-46, -150, 62], [46, -160, 58], [0, -220, 70]]) { T.circ(gg, c[0], c[1], c[2]); T.pinta(gg, '#3FA45B', 5); }
+    gg.restore();
+  }
+  function arbolColumpio(gg) {      // el árbol grande, con la rama de la que cuelga el columpio
+    const x = 1150, y = 920;
+    gg.save(); gg.globalAlpha *= 0.2; T.elip(gg, x, y, 120, 20); gg.fillStyle = T.TINTA; gg.fill(); gg.restore();
+    T.poli(gg, [[x - 34, y], [x - 24, RAMA.y - 40], [x + 24, RAMA.y - 60], [x + 36, y]]); T.pinta(gg, '#7A4B2E', 6);
+    T.poli(gg, [[x - 20, RAMA.y - 12], [RAMA.x - 70, RAMA.y - 4], [RAMA.x - 70, RAMA.y + 14], [x - 20, RAMA.y + 20]]); T.pinta(gg, '#7A4B2E', 5);
+    for (const c of [[-110, -330, 90], [60, -350, 100], [-20, -440, 100], [130, -440, 70]]) { T.circ(gg, x + c[0], y + c[1], c[2]); T.pinta(gg, '#2F8A4A', 6); }
+  }
+  function columpio(gg, sx, sy) {      // las dos cuerdas desde la rama y el asiento
+    for (const d of [-30, 30]) { gg.beginPath(); gg.moveTo(RAMA.x + d, RAMA.y); gg.lineTo(sx + d, sy - 8); T.linea(gg, 4, '#5B4636'); }
+    T.rr(gg, sx - 40, sy - 12, 80, 14, 5); T.pinta(gg, '#C98A4B', 4);
+  }
+  function seta(gg, x, y) {
+    T.rr(gg, x - 7, y - 22, 14, 22, 5); T.pinta(gg, T.PAPEL, 4);
+    gg.beginPath(); gg.moveTo(x - 24, y - 20); gg.quadraticCurveTo(x, y - 54, x + 24, y - 20); gg.closePath(); T.pinta(gg, T.ROJO, 4);
+    for (const d of [[-9, -32], [8, -36], [0, -26]]) { T.circ(gg, x + d[0], y + d[1], 4); gg.fillStyle = T.PAPEL; gg.fill(); }
+  }
+  function hoguera(gg, x, y, on) {
+    for (const d of [[-44, 0], [44, 0], [-30, 16], [30, 16], [0, 22], [-30, -16], [30, -16], [0, -22]]) { T.elip(gg, x + d[0], y + d[1], 15, 10); T.pinta(gg, '#9A9AA8', 4); }
+    for (const a of [-0.4, 0.4]) { gg.save(); gg.translate(x, y - 6); gg.rotate(a); T.rr(gg, -40, -7, 80, 14, 6); T.pinta(gg, '#7A4B2E', 4); gg.restore(); }
+    if (!on) return;
+    for (const [w, h, c] of [[34, 90, T.ROJO], [24, 66, '#FF9F43'], [13, 40, T.AMARILLO]]) {
+      const f = 1 + Math.sin(A.t * 0.3 + w) * 0.08;
+      gg.beginPath(); gg.moveTo(x - w, y - 10); gg.quadraticCurveTo(x - w * 0.8, y - h * 0.6 * f, x, y - h * f); gg.quadraticCurveTo(x + w * 0.8, y - h * 0.6 * f, x + w, y - 10); gg.closePath(); T.pinta(gg, c, 0);
+    }
+  }
+  const BOSQUE = {
+    nombre: 'EL BOSQUE', letrero: 'BOSQUE', est: 'bosque', juego: { canal: 'documental', x: 1180, y: 1260 }, fmt: 5, W: 1400, H: 1760, x0: 80, x1: 1320, y0: 680, y1: 1700,
+    llega: { x: 700, y: 1700 }, poste: { x: 95, y: 1650 },      // en la plaza, abajo a la izquierda (en 120, 1190 está el fotomatón)
+    dura: 260, gesto: ['dosArriba', 'euforico'],
+    mueve(z, u) {      // en el columpio: va y viene, cada vez menos
+      const a = Math.sin(u * Math.PI * 6) * 0.6 * (1 - u);
+      z.x = RAMA.x + Math.sin(a) * RAMA.l; z.y = RAMA.y + Math.cos(a) * RAMA.l; z.mov = false; z.cara = a > 0 ? -1 : 1;
+    },
+    bajo(gg, z) { columpio(gg, z.x, z.y); },
+    fondo(gg, cam, cy, vw, vh) {
+      cieloSitio(gg, cam, cy, vw, '#8FD3F4', '#E8F8E8');
+      for (const [y0, c, n] of [[600, '#7FB98A', 16], [660, '#5E9F6E', 13]]) for (let i = 0; i < n; i++) { const x = i * 1500 / n - 40 + (y0 % 7) * 9, h = 150 + (i * 37) % 90; T.poli(gg, [[x - 60, y0], [x, y0 - h], [x + 60, y0]]); T.pinta(gg, c, 0); }
+      sueloSitio(gg, cam, cy, vw, vh, '#8ACB6A', [[320, 950, 240], [1080, 1250, 260], [560, 1560, 250], [1180, 1620, 200]], '#79BD5B');
+      gg.beginPath(); gg.moveTo(700, 1760); gg.quadraticCurveTo(560, 1450, HOGUERA.x, HOGUERA.y + 40); gg.lineWidth = 70; gg.strokeStyle = '#D9B98A'; gg.lineCap = 'round'; gg.stroke();
+    },
+    cosas(gg, pon, z, ocupado) {
+      ARBOLES_B.forEach(p => pon(p[1], () => (p[2] ? pino(gg, p[0], p[1], 1.05, false) : arbolRedondo(gg, p[0], p[1], 1))));
+      SETAS.forEach(p => pon(p[1], () => seta(gg, p[0], p[1])));
+      pon(HOGUERA.y, () => hoguera(gg, HOGUERA.x, HOGUERA.y, hogueraOn));
+      pon(920, () => arbolColumpio(gg));
+      if (!ocupado) pon(RAMA.y + RAMA.l, () => columpio(gg, RAMA.x, RAMA.y + RAMA.l));
+    },
+    aire(gg, cam, cy, vw, vh, noche) { if (noche > 0.2) luciernagas(gg, cam, cy, vw, vh, noche); else mariposas(gg, cam, cy, vw, vh, 1 - noche); },
+    luz(gg, noche) { if (hogueraOn) halo(gg, HOGUERA.x, HOGUERA.y - 40, 260, 160, '#FF9F43', 0.35 + noche * 0.45); },
+    zonas(zonaS, ve, z) {
+      zonaS('bqHoguera', HOGUERA.x - 70, HOGUERA.y - 110, 140, 140, () => ve(HOGUERA.x + 110, HOGUERA.y + 20, () => {
+        hogueraOn = !hogueraOn; son.boton();
+        const p = pagSitio(HOGUERA.x, HOGUERA.y - 30);
+        if (hogueraOn) T.estrellas(A.ch, p[0], p[1], 8, '#FF9F43', 8, 16); else T.polvo(A.ch, p[0], p[1], 8, T.PAPEL, 3, 14);
+      }));
+      zonaS('bqColumpio', RAMA.x - 70, RAMA.y + RAMA.l - 120, 140, 140, () => ve(RAMA.x, RAMA.y + RAMA.l, () => { z.ocupa = A.t; z.dx = RAMA.x; z.dy = RAMA.y + RAMA.l; son.boton(); }));
+    },
+  };
+  EST.bosque = creaSitio(BOSQUE);
+
+  // La Playa (1.74): el mar con olas y espuma, palmeras, sombrillas, un puesto de helados, cangrejos y estrellas de mar; una tabla que
+  // se usa tocándola (te subes a una ola y vuelves a la arena) y un castillo de arena que se hace en cuatro toques (solo en tu móvil).
+  const ORILLA = 1000, TABLA = { x: 860, y: 1050 }, FIN_OLA = { x: 330, y: 1050 }, CASTILLO = { x: 960, y: 1540 }, KIOSCO = { x: 1120, y: 1170 };
+  const PALMAS = [[140, 1120, 1], [1320, 1270, 1.1], [120, 1480, 1], [1290, 1650, 1], [440, 1720, 1.05]];
+  const SOMBRILLAS = [[400, 1330, '#FF5C7A'], [800, 1300, '#4DB3FF'], [1060, 1420, '#FFC93C']];
+  const CANGREJOS = [[640, 1220], [1150, 1640]], ESTRELLAS_MAR = [[300, 1260], [760, 1600], [1220, 1330], [520, 1450]];
+  const ARENA = '#E9C27A';
+  let castilloN = 0;
+  const orilla = x => ORILLA + Math.sin(x * 0.013 + A.t * 0.04) * 10;
+  function palmera(gg, x, y, s) {
+    gg.save(); gg.translate(x, y); gg.scale(s, s);
+    gg.save(); gg.globalAlpha *= 0.18; T.elip(gg, 30, 0, 110, 16); gg.fillStyle = T.TINTA; gg.fill(); gg.restore();
+    for (let i = 0; i < 7; i++) { const t = i / 7; T.rr(gg, Math.sin(t * 1.4) * 40 - 14 + t * 3, -t * 260 - 40, 28 - t * 6, 44, 8); T.pinta(gg, '#B07A4A', 4); }
+    const px = 40, py = -272;
+    for (const [tx, ty] of [[-150, 50], [-130, -50], [-40, -110], [60, -105], [150, -30], [160, 70]]) {
+      gg.beginPath(); gg.moveTo(px, py); gg.quadraticCurveTo(px + tx * 0.5, py + ty * 0.5 - 34, px + tx, py + ty); gg.quadraticCurveTo(px + tx * 0.5, py + ty * 0.5 + 6, px, py); gg.closePath(); T.pinta(gg, '#3FA45B', 4);
+    }
+    for (const d of [[-12, 8], [12, 10], [0, 22]]) { T.circ(gg, px + d[0], py + d[1], 11); T.pinta(gg, '#7A4B2E', 3); }
+    gg.restore();
+  }
+  function sombrilla(gg, x, y, c) {
+    gg.save(); gg.globalAlpha *= 0.15; T.elip(gg, x + 20, y, 120, 20); gg.fillStyle = T.TINTA; gg.fill(); gg.restore();
+    T.rr(gg, x + 14, y - 34, 126, 44, 6); T.pinta(gg, T.mezcla(c, T.PAPEL, 0.45), 4);
+    T.rr(gg, x - 4, y - 172, 8, 174, 3); T.pinta(gg, T.PAPEL, 3);
+    gg.beginPath(); gg.moveTo(x - 112, y - 150); gg.quadraticCurveTo(x, y - 256, x + 112, y - 150); gg.closePath(); T.pinta(gg, c, 5);
+    for (const d of [-56, 56]) { gg.beginPath(); gg.moveTo(x, y - 202); gg.lineTo(x + d, y - 152); T.linea(gg, 5, T.PAPEL); }
+  }
+  function kiosco(gg, x, y) {      // el puesto de helados, con toldo de rayas
+    gg.save(); gg.globalAlpha *= 0.2; T.elip(gg, x, y + 2, 150, 18); gg.fillStyle = T.TINTA; gg.fill(); gg.restore();
+    T.rr(gg, x - 110, y - 150, 220, 150, 10); T.pinta(gg, '#7FD3F7', 6);
+    T.rr(gg, x - 86, y - 140, 172, 56, 6); T.pinta(gg, '#2B2740', 4);
+    T.rr(gg, x - 122, y - 86, 244, 24, 6); T.pinta(gg, '#C98A4B', 5);
+    for (let i = 0; i < 6; i++) { T.rr(gg, x - 132 + i * 44, y - 204, 44, 48, 0); T.pinta(gg, i % 2 ? T.PAPEL : T.ROJO, 4); }
+    T.rr(gg, x - 82, y - 256, 164, 42, 8); T.pinta(gg, T.PAPEL, 5);
+    T.texto(gg, 'HELADOS', x, y - 235, 20, ui(T.TINTA));
+    T.poli(gg, [[x + 104, y - 236], [x + 136, y - 236], [x + 120, y - 186]]); T.pinta(gg, '#E0A458', 4);
+    T.circ(gg, x + 120, y - 246, 18); T.pinta(gg, '#FF9EC7', 4);
+  }
+  function castillo(gg, x, y, n) {      // el castillo de arena, de 0 (un montón) a 4 (con bandera)
+    if (!n) { T.elip(gg, x, y - 8, 64, 20); T.pinta(gg, ARENA, 5); return; }
+    const almenas = (x0, y0, w) => { for (let j = 0; j < 3; j++) { T.rr(gg, x0 + j * (w - 14) / 2, y0 - 16, 14, 18, 2); T.pinta(gg, ARENA, 4); } };
+    if (n >= 2) for (const d of [-1, 1]) { T.rr(gg, x + d * 80 - 24, y - 110, 48, 110, 4); T.pinta(gg, ARENA, 5); almenas(x + d * 80 - 24, y - 110, 48); }
+    if (n >= 3) { T.rr(gg, x - 34, y - 150, 68, 100, 4); T.pinta(gg, ARENA, 5); almenas(x - 34, y - 150, 68); }
+    T.rr(gg, x - 80, y - 50, 160, 50, 6); T.pinta(gg, ARENA, 5);
+    if (n >= 3) { T.rr(gg, x - 14, y - 40, 28, 40, 12); T.pinta(gg, '#B98E4E', 4); }
+    if (n >= 4) { gg.beginPath(); gg.moveTo(x, y - 166); gg.lineTo(x, y - 222); T.linea(gg, 4); T.poli(gg, [[x, y - 222], [x + 40, y - 210], [x, y - 198]]); T.pinta(gg, T.ROJO, 3); }
+  }
+  function tabla(gg, x, y) {
+    T.elip(gg, x, y - 6, 72, 14); T.pinta(gg, '#FF8A3D', 4);
+    gg.beginPath(); gg.moveTo(x - 58, y - 6); gg.lineTo(x + 58, y - 6); T.linea(gg, 3, T.PAPEL);
+  }
+  function cangrejo(gg, x, y) {
+    for (const d of [-1, 1]) { for (const l of [0, 10]) { gg.beginPath(); gg.moveTo(x + d * 14, y - 10 + l * 0.4); gg.lineTo(x + d * 32, y + l * 0.3); T.linea(gg, 3); }
+      gg.beginPath(); gg.moveTo(x + d * 10, y - 26); gg.lineTo(x + d * 12, y - 38); T.linea(gg, 3); T.circ(gg, x + d * 12, y - 40, 4); gg.fillStyle = T.TINTA; gg.fill();
+      T.circ(gg, x + d * 34, y - 24, 9); T.pinta(gg, T.ROJO, 3); }
+    T.elip(gg, x, y - 14, 24, 15); T.pinta(gg, T.ROJO, 4);
+  }
+  function estrellaMar(gg, x, y) {
+    const p = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 8 : 20; p.push([x + Math.cos(a) * r, y + Math.sin(a) * r * 0.6]); }
+    T.poli(gg, p); T.pinta(gg, '#FF8A3D', 3);
+  }
+  const PLAYA = {
+    nombre: 'LA PLAYA', letrero: 'PLAYA', est: 'playa', juego: { canal: 'pesca', x: 560, y: 1110 }, fmt: 6, W: 1400, H: 1700, x0: 80, x1: 1320, y0: 1040, y1: 1640,
+    llega: { x: 700, y: 1640 }, poste: { x: 1720, y: 740 }, dura: 150, gesto: ['dosArriba', 'euforico'],
+    mueve(z, u) {      // en la tabla: se mete en el mar, coge la ola y vuelve a la arena
+      z.x = TABLA.x + (FIN_OLA.x - TABLA.x) * u; z.y = TABLA.y - Math.sin(u * Math.PI) * 170 + Math.sin(u * 30) * 6; z.mov = false; z.cara = -1;
+      if (A.t % 3 === 0) { const p = pagSitio(z.x + 40, z.y); T.polvo(A.ch, p[0], p[1], 3, T.PAPEL, 2, 8); }
+    },
+    bajo(gg, z) { gg.save(); gg.globalAlpha *= 0.6; T.elip(gg, z.x, z.y + 2, 92, 18); gg.fillStyle = T.PAPEL; gg.fill(); gg.restore(); tabla(gg, z.x, z.y + 4); },
+    fondo(gg, cam, cy, vw, vh) {
+      cieloSitio(gg, cam, cy, vw, '#6EC6FF', '#DDF3FF');
+      const noche = luzPlaza(horaPlaza())[0];
+      if (noche > 0.5) { T.circ(gg, 1150, 330, 46); T.pinta(gg, T.PAPEL, 0); } else { halo(gg, 1150, 330, 150, 150, '#FFE066', 0.5); T.circ(gg, 1150, 330, 60); T.pinta(gg, '#FFE066', 0); }
+      gg.fillStyle = '#F3DDA6'; gg.fillRect(cam - 10, 980, vw + 20, Math.max(0, cy + vh - 970));
+      const x0 = Math.floor((cam - 20) / 20) * 20, x1 = cam + vw + 20;
+      gg.beginPath(); for (let x = x0; x <= x1; x += 20) gg.lineTo(x, orilla(x) + 50); for (let x = x1; x >= x0; x -= 20) gg.lineTo(x, orilla(x)); gg.closePath(); gg.fillStyle = '#E2C07F'; gg.fill();
+      const mar = gg.createLinearGradient(0, 600, 0, ORILLA); mar.addColorStop(0, '#2C86D1'); mar.addColorStop(1, '#5CCBEB');
+      gg.beginPath(); gg.moveTo(x0, 600); gg.lineTo(x1, 600); for (let x = x1; x >= x0; x -= 20) gg.lineTo(x, orilla(x)); gg.closePath(); gg.fillStyle = mar; gg.fill();
+      T.poli(gg, [[260, 602], [390, 548], [520, 602]]); T.pinta(gg, '#6FAF7E', 0);      // una isla a lo lejos
+      gg.beginPath(); for (let x = x0; x <= x1; x += 20) gg.lineTo(x, orilla(x)); gg.lineWidth = 12; gg.strokeStyle = 'rgba(255,255,255,0.9)'; gg.lineCap = 'round'; gg.stroke();
+      gg.save(); gg.globalAlpha *= 0.6;
+      for (let j = 0; j < 5; j++) for (let i = 0; i < 8; i++) {
+        const y = 640 + j * 70, x = ((i * 230 + j * 97 + A.t * 0.6 * (j % 2 ? 1 : -1)) % 1600 + 1600) % 1600 - 100;
+        gg.beginPath(); gg.moveTo(x - 24, y); gg.quadraticCurveTo(x, y - 10, x + 24, y); T.linea(gg, 4, T.PAPEL);
+      }
+      gg.restore();
+    },
+    cosas(gg, pon, z, ocupado) {
+      PALMAS.forEach(p => pon(p[1], () => palmera(gg, p[0], p[1], p[2])));
+      SOMBRILLAS.forEach(p => pon(p[1], () => sombrilla(gg, p[0], p[1], p[2])));
+      ESTRELLAS_MAR.forEach(p => pon(p[1] - 30, () => estrellaMar(gg, p[0], p[1])));
+      CANGREJOS.forEach((c, i) => pon(c[1], () => cangrejo(gg, c[0] + Math.sin(A.t * 0.015 + i * 2) * 70, c[1])));
+      pon(KIOSCO.y, () => kiosco(gg, KIOSCO.x, KIOSCO.y));
+      pon(CASTILLO.y, () => castillo(gg, CASTILLO.x, CASTILLO.y, castilloN));
+      if (!ocupado) pon(TABLA.y, () => tabla(gg, TABLA.x, TABLA.y));
+    },
+    aire(gg, cam, cy, vw, vh, noche) {      // de día, gaviotas
+      if (noche > 0.3) return;
+      for (let i = 0; i < 4; i++) {
+        const x = (A.t * 0.7 + i * 420) % 1700 - 150, y = 300 + i * 70 + Math.sin(A.t * 0.03 + i) * 14, w = 16 + Math.sin(A.t * 0.2 + i) * 6;
+        gg.beginPath(); gg.moveTo(x - 22, y); gg.quadraticCurveTo(x - 11, y - w * 0.6, x, y); gg.quadraticCurveTo(x + 11, y - w * 0.6, x + 22, y); T.linea(gg, 4);
+      }
+    },
+    luz(gg, noche) { halo(gg, KIOSCO.x, KIOSCO.y - 110, 220, 100, T.AMARILLO, noche * 0.5); },
+    zonas(zonaS, ve, z) {
+      zonaS('pyTabla', TABLA.x - 80, TABLA.y - 50, 160, 70, () => ve(TABLA.x, TABLA.y, () => { z.ocupa = A.t; z.dx = FIN_OLA.x; z.dy = FIN_OLA.y; publica({ r: sitioRed(z) }); son.boton(); }));
+      zonaS('pyCastillo', CASTILLO.x - 90, CASTILLO.y - 230, 180, 240, () => ve(CASTILLO.x - 120, CASTILLO.y + 8, () => { castilloN = obra(castilloN, CASTILLO.x, CASTILLO.y - 60, ARENA); }));
+    },
+  };
+  EST.playa = creaSitio(PLAYA);
+  const SITIOS = [PICO, BOSQUE, PLAYA];      // en este orden salen en el mapa
+
   // --- dentro de una casa: la mía o la de un amigo (paso C). Dentro se juega contra el último duelo de su dueño, que guarda el servidor.
   EST.casa = {
     entra() {
       A.color = T.VIOLETA; A.aviso = null;
       const h = A.casa;
       h.edita = false; h.sel = null;
-      pideCasa(h);
+      if (h.v.muestra) { h.d = { muebles: MUEBLES.map(m => m.id) }; h.deco = decoDe(null); }      // la muestra no llama a nadie
+      else pideCasa(h);
     },
     toca(p) {      // decorando: el mueble elegido va adonde se toca
       const h = A.casa, m = MUEBLES.find(q => q.id === h.sel), x = p.x - A.L.px, y = p.y - A.L.py;
@@ -12491,7 +13148,7 @@
       const r = d && d.reto && d.reto.version === ZZ.NUCLEO && Array.isArray(d.reto.rondas) && d.reto.rondas.length
         && d.reto.rondas.every(x => x && ZZ.canales[x.id] && Array.isArray(x.grab)) ? d.reto : null;
       T.texto(gg, mio ? 'TU CASA' : h.v.nombre, 320, 44, 34, ui(T.AMARILLO));
-      if (!mio) T.texto(gg, 'Casa de un amigo', 320, 78, 18, ui(T.PAPEL, { w: 5 }));
+      if (!mio) T.texto(gg, h.v.muestra ? 'Así puede quedar tu casa' : 'Casa de un amigo', 320, 78, 18, ui(T.PAPEL, { w: 5 }));
       // la hucha (1.21): lo que da la casa cada día a su dueño, más cuantos más muebles tenga. Lo dice y lo paga el servidor
       const hu = mio && d && d.hucha ? d.hucha : null, iv = perfil.inv && Array.isArray(perfil.inv.van) ? perfil.inv : null;
       if (hu) T.texto(gg, 'Tu casa da +' + hu.zk + ' zk al día y no se acumulan · más muebles, más', 320, 78, 18, ui(T.PAPEL, { w: 5 }));
@@ -12510,7 +13167,7 @@
         gg.save(); if (!tiene(m)) gg.globalAlpha = 0.3; gg.translate(o[0], o[1]); m.pinta(gg); gg.restore();
       }
       // decorando no sale el personaje, para que no tape: cada mueble mío se toca para elegirlo, y el elegido lleva un marco
-      if ((mio || r) && !h.edita) P.entero(gg, 220, 596 - ZZ.e.rebote(ZZ.lim((A.t - (h.salto === undefined ? -99 : h.salto)) / 18, 0, 1)) * 42, 1.5, mio ? miPinta() : P.PINTAS[(r.pinta | 0) % P.PINTAS.length], 'contento', A.t, 'saludo');
+      if ((mio || r || h.v.muestra) && !h.edita) P.entero(gg, 220, 596 - ZZ.e.rebote(ZZ.lim((A.t - (h.salto === undefined ? -99 : h.salto)) / 18, 0, 1)) * 42, 1.5, mio ? miPinta() : r ? P.PINTAS[(r.pinta | 0) % P.PINTAS.length] : P.AJUSTE, 'contento', A.t, 'saludo');
       if (h.edita) MUEBLES.forEach((m, i) => {
         if (!tiene(m)) return;
         const o = sitioMueble(deco, m), c = m.caja;
@@ -12531,6 +13188,7 @@
         if (iv) T.texto(gg, iv.van.length ? 'Tus invitados: ' + iv.van.slice(0, 4).map(n => n + '/' + iv.de).join(' · ') + ' días, +' + iv.premio + ' zk cada uno'
           : 'Cada amigo que juegue ' + iv.de + ' días te da +' + iv.premio + ' zk', 320, 686, 17, ui(T.AMARILLO, { w: 5 }));
       }
+      else if (h.v.muestra) di('Los muebles se compran dentro de tu casa');
       else if (!r) di('Aún no ha dejado ningún duelo');
       if (mio && !h.edita && llaveMia()) boton(gg, 'csInv', 60, 698, 400, 58, 'INVITAR A UN AMIGO', T.MENTA, invita, { tam: 24 });
       // con algo dentro, el botón de la hucha da saltitos y lleva una moneda encima; al recogerla, las monedas salen de él
@@ -12685,7 +13343,7 @@
       const h = Math.min(m.hT, 96), y = L.arriba - h - 22;
       T.rr(gg, 30, y + 9, 660, h, 26); T.pinta(gg, T.TINTA, 6);
       T.rr(gg, 30, y, 660, h, 26); T.pinta(gg, T.PAPEL, 6);
-      const te = Math.min(34, h * 0.4), tit = d.tipo === 'dia' ? 'DEL DÍA' : d.tipo === 'maraton' ? 'MARATÓN' : 'ENSAYO';      // o el canal del día, o el maratón
+      const te = Math.min(34, h * 0.4), tit = d.tipo === 'dia' ? 'DEL DÍA' : d.tipo === 'maraton' ? 'MARATÓN' : d.sitio ? d.sitio.nombre : 'ENSAYO';      // o el canal del día, o el maratón
       T.texto(gg, tit, 56, y + h / 2 + 2, te, { al: 'left', color: T.TINTA, w: 0 });
       // la píldora del nivel va detrás de la palabra, mida lo que mida en cada idioma
       const an = T.ancho(gg, 'NIVEL ' + r.nivel, 22, T.F_UI, 900) + 36, xp = Math.max(236, 56 + T.ancho(gg, tit, te) + 18);
@@ -12829,7 +13487,9 @@
   // Para las pruebas automáticas y para mirar una pantalla concreta.
   Object.assign(ZZ.depura, { ir, creaDuelo, creaEnsayo, creaTurnos, creaReto, creaMaraton, empiezaRonda, EST, duelo: () => A.duelo, guarda, pinta, mide, pasos: n => { for (let i = 0; i < n; i++) tic(); mide(); pinta(); },
     est: () => A.est,      // en qué pantalla se está
+    tele: () => A.L,      // dónde está la tele: un botón de la tele en (x, y) se toca en (L.px + x, L.py + y) del lienzo
     car: () => A.car,      // la carrera en marcha: para darse un objeto (car.obj, car.usos) o mover el kart
+    plaza: () => A.plaza, sitio: () => A.sitio, ciudad: c => { A.ciudad = c; },      // para mirar casas sin servidor: ZZ.depura.ciudad({ precio, fachada, vendidos })
     contra: c => { A.contra = c; A.gp = null; ir('carrera'); },      // la contrarreloj en el circuito c
     gp: () => { A.gp = { r: 0 }; ir('carrera'); },      // un Gran Premio nuevo, desde la primera carrera
     globos: () => { A.gp = null; A.contra = null; A.globos = true; ir('carrera'); },      // una batalla de globos nueva
