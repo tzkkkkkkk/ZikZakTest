@@ -49,7 +49,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.102';
+  ZZ.VERSION = '1.103';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.9';      // 1.99: canales 22 y 23, PENALTIS y CANASTA, también en el servidor
@@ -186,12 +186,12 @@
   };
 
   // Para la consola: repasa un diccionario. Ninguna traducción puede ser más larga que su original
-  // (así cabe donde cabía el castellano) y los patrones tienen que estar bien escritos.
+  // (así cabe donde cabía el castellano), salvo las que el dueño permite en `largas`, y los patrones tienen que estar bien escritos.
   ZZ.revisaIdioma = function (cod) {
     const d = ZZ.idiomas[cod];
     if (!d) return { ok: false, falta: cod };
     const ex = d.exactos || {}, largas = [], rotos = [];
-    for (const k of Object.keys(ex)) if (ex[k].length > k.length) largas.push(k + ' → ' + ex[k]);
+    for (const k of Object.keys(ex)) if (ex[k].length > k.length && !(d.largas || []).includes(k)) largas.push(k + ' → ' + ex[k]);      // d.largas: las que el dueño permite
     for (const p of d.patrones || []) { try { new RegExp(p[0]); } catch (e) { rotos.push(String(p[0])); } }
     return { ok: !largas.length && !rotos.length, textos: Object.keys(ex).length, patrones: (d.patrones || []).length, largas, rotos };
   };
@@ -6823,7 +6823,8 @@
      exactos   texto entero → traducción
      patrones  [expresión, sustitución] para los textos que llevan números o nombres; la sustitución
                es un texto con $1, $2… o una función (la de String.replace)
-   Normas: ninguna traducción es más larga que su original (se comprueba con ZZ.revisaIdioma('en')),
+   Normas: ninguna traducción es más larga que su original (se comprueba con ZZ.revisaIdioma('en')), salvo las de «largas»,
+   que el dueño permite una a una,
    sin género para quien juega y sin traducir nombres propios (Ajuste, los nombres de la sala). */
 (function () {
   'use strict';
@@ -6831,6 +6832,7 @@
   const tr = s => ZZ.tr(s);
 
   ZZ.idiomas.en = {
+    largas: ['PLATA', 'ORO', 'PLATINO'],      // las ligas (1.103): SILVER, GOLD y PLATINUM, permitidas por el dueño el 17-dic-2026
     exactos: {
       // --- título y placas ---------------------------------------------------------------
       'TÚ': 'ME',
@@ -6910,7 +6912,7 @@
       '¿Me superas?': 'Beat that?',
       'LLEVA': 'WEARS', '¡LO QUIERO!': 'I WANT IT!',
       'FOTOMATÓN': 'PHOTOS', 'Posa y comparte la foto': 'Pose, then share it', 'Sin nadie': 'Alone', 'ACOMPAÑANTE': 'COMPANION',
-      'GESTO': 'POSE', '¡FOTO!': 'SNAP!', 'FOTO': 'SNAP', 'COLECCIÓN': 'FINDS', 'EL CIRCUITO': 'RACEWAY', 'Carreras de karts': 'Kart races', '¡A CORRER!': 'RACE!', 'ESTÁS AQUÍ': 'HERE NOW', 'EL ESTADIO': 'STADIUM', 'Fútbol, 3 contra 3': 'Football, 3 on 3', '¡A CHUTAR!': 'SHOOT!', 'LA CANCHA': 'COURT', 'Baloncesto, 3 contra 3': 'Basketball, 3v3', '¡A ENCESTAR!': 'HOOPS!', 'TIROS A CANASTA': 'HOOP SHOTS', '¡TIRA!': 'SHOOT!', '¡DENTRO!': 'SCORE!', 'FUERA': 'MISS', 'Toca cuando la marca esté en verde': 'Tap when the marker is on green', 'EL GOLF': 'GOLF', 'Minigolf de tres hoyos': 'Three-hole minigolf', '¡AL HOYO!': 'PUTT!', 'MINIGOLF': 'MINIGOLF', 'APUNTA': 'AIM', '¡GOLPEA!': 'HIT!', '¡HOYO EN UNO!': 'HOLE IN ONE!', 'MODELO': 'MODEL', 'BÓLIDO': 'RACER', 'NARANJA': 'ORANGE', 'TURQUESA': 'TEAL', '¡COMPRAR!': 'BUY!', '¡ESTRENADO!': 'YOURS NOW!', '6 medallas en CANALES': '6 medals in GUIDE', 'Gana 3 GRANDES PREMIOS': 'Win 3 GRAND PRIX', 'DESTACADO': 'FEATURED', 'USAR': 'USE', 'PASE': 'PASS', 'ROBAR': 'STEAL', 'TIRO': 'SHOT', 'OTRO PARTIDO': 'PLAY AGAIN', 'GANA LA CASA': 'HOUSE WINS', '¡EMPATE!': 'DRAW!', 'GOL DE LA CASA': 'HOUSE SCORES', 'CANASTA DE LA CASA': 'HOUSE SCORES', 'Muévete con el mando de abajo': 'Move with the stick below', 'CANASTA': 'HOOPS', '¡MARCA!': 'SCORE!', '¡ENCESTA!': 'SHOOT!', '¡TANDA HECHA!': 'ALL TAKEN!', '¡MIL PUNTOS!': 'TOP SCORE!', 'Toca la portería lejos del portero': 'Tap the goal away from the keeper', 'Toca cuando la barra pase por lo verde': 'Tap when the bar is in the green', 'DEPORTES: «LA TANDA DE PENALTIS»': 'SPORTS: «THE SHOOTOUT»', 'DEPORTES: «TIROS LIBRES»': 'SPORTS: «FREE THROWS»', '¡AL PALO!': 'POST!', '¡DESVIADO!': 'WIDE!', '¡CANASTA!': 'BASKET!', '¡EN RACHA!': 'ON FIRE!', '¡LARGO!': 'LONG!', '¡CORTO!': 'SHORT!', 'LIGAS': 'RANKS', 'MADRUGADA': 'OVERNIGHT', 'MAÑANAS': 'MORNING', 'SOBREMESA': 'DAYTIME', 'MERIENDA': 'TEATIME', 'PRIME TIME': 'PRIME TIME', 'Subes de liga': 'Rank up!', 'LIMA': 'LIME', 'LAVANDA': 'LILAC', 'DORADO': 'GOLD', 'Llega a SOBREMESA en LIGAS': 'Reach DAYTIME in RANKS', 'Llega a MERIENDA en LIGAS': 'Reach TEATIME in RANKS', 'Llega a PRIME TIME en LIGAS': 'Reach PRIME TIME in RANKS', 'TU LIGA': 'MY RANK', '¡Estás en lo más alto!': 'You are at the top!', 'Cada liga abre sitios del MAPA y un color de kart': 'Each rank opens MAP places and a kart colour', 'Sube de liga ganando duelos': 'Rank up by winning duels', 'Subes de liga: sitio nuevo en el MAPA': 'Rank up: new place on the MAP', 'DE TODOS': 'ALL', 'DE TUS AMIGOS': 'FRIENDS', 'Cargando…': 'Loading…', 'Sin conexión: no hay clasificación': 'Offline: no rankings', 'La clasificación aún no está abierta': 'Rankings are not open yet', 'Juega duelos con conexión': 'Play duels online', 'para entrar en una liga': 'to join a rank', 'Invita amigos desde tu casa para competir con ellos': 'Invite friends from your house to compete', 'AMIGO': 'PAL', 'KARTS': 'KARTS', 'DESTACADO DE HOY': "TODAY'S PICK", 'Gorro para cualquier pinta': 'A hat for any look', 'Pruébatelo antes de comprar': 'Try it on before buying', 'Ruedas grandes y arco de seguridad': 'Big wheels and a roll bar', 'Morro largo y dos alerones': 'Long nose and two wings', '¡Lo tienes todo!': 'You have it all!', 'Pronto habrá más cosas': 'More coming soon', 'Solo de adorno: corren igual. El color y las piezas, en TU KART': 'Looks only: same speed. Colour and extras in MY KART', '¡Mira mi foto en ZikZak!': 'My ZikZak photo!',
+      'GESTO': 'POSE', '¡FOTO!': 'SNAP!', 'FOTO': 'SNAP', 'COLECCIÓN': 'FINDS', 'EL CIRCUITO': 'RACEWAY', 'Carreras de karts': 'Kart races', '¡A CORRER!': 'RACE!', 'ESTÁS AQUÍ': 'HERE NOW', 'EL ESTADIO': 'STADIUM', 'Fútbol, 3 contra 3': 'Football, 3 on 3', '¡A CHUTAR!': 'SHOOT!', 'LA CANCHA': 'COURT', 'Baloncesto, 3 contra 3': 'Basketball, 3v3', '¡A ENCESTAR!': 'HOOPS!', 'TIROS A CANASTA': 'HOOP SHOTS', '¡TIRA!': 'SHOOT!', '¡DENTRO!': 'SCORE!', 'FUERA': 'MISS', 'Toca cuando la marca esté en verde': 'Tap when the marker is on green', 'EL GOLF': 'GOLF', 'Minigolf de tres hoyos': 'Three-hole minigolf', '¡AL HOYO!': 'PUTT!', 'MINIGOLF': 'MINIGOLF', 'APUNTA': 'AIM', '¡GOLPEA!': 'HIT!', '¡HOYO EN UNO!': 'HOLE IN ONE!', 'MODELO': 'MODEL', 'BÓLIDO': 'RACER', 'NARANJA': 'ORANGE', 'TURQUESA': 'TEAL', '¡COMPRAR!': 'BUY!', '¡ESTRENADO!': 'YOURS NOW!', '6 medallas en CANALES': '6 medals in GUIDE', 'Gana 3 GRANDES PREMIOS': 'Win 3 GRAND PRIX', 'DESTACADO': 'FEATURED', 'USAR': 'USE', 'PASE': 'PASS', 'ROBAR': 'STEAL', 'TIRO': 'SHOT', 'OTRO PARTIDO': 'PLAY AGAIN', 'GANA LA CASA': 'HOUSE WINS', '¡EMPATE!': 'DRAW!', 'GOL DE LA CASA': 'HOUSE SCORES', 'CANASTA DE LA CASA': 'HOUSE SCORES', 'Muévete con el mando de abajo': 'Move with the stick below', 'CANASTA': 'HOOPS', '¡MARCA!': 'SCORE!', '¡ENCESTA!': 'SHOOT!', '¡TANDA HECHA!': 'ALL TAKEN!', '¡MIL PUNTOS!': 'TOP SCORE!', 'Toca la portería lejos del portero': 'Tap the goal away from the keeper', 'Toca cuando la barra pase por lo verde': 'Tap when the bar is in the green', 'DEPORTES: «LA TANDA DE PENALTIS»': 'SPORTS: «THE SHOOTOUT»', 'DEPORTES: «TIROS LIBRES»': 'SPORTS: «FREE THROWS»', '¡AL PALO!': 'POST!', '¡DESVIADO!': 'WIDE!', '¡CANASTA!': 'BASKET!', '¡EN RACHA!': 'ON FIRE!', '¡LARGO!': 'LONG!', '¡CORTO!': 'SHORT!', 'LIGAS': 'RANKS', 'BRONCE': 'BRONZE', 'PLATA': 'SILVER', 'ORO': 'GOLD', 'PLATINO': 'PLATINUM', 'DIAMANTE': 'DIAMOND', 'Subes de liga': 'Rank up!', 'LIMA': 'LIME', 'LAVANDA': 'LILAC', 'DORADO': 'GOLD', 'Llega a ORO en LIGAS': 'Reach GOLD in RANKS', 'Llega a PLATINO en LIGAS': 'Reach PLATINUM in RANKS', 'Llega a DIAMANTE en LIGAS': 'Reach DIAMOND in RANKS', 'TU LIGA': 'MY RANK', '¡Estás en lo más alto!': 'You are at the top!', 'Cada liga abre sitios del MAPA y un color de kart': 'Each rank opens MAP places and a kart colour', 'Sube de liga ganando duelos': 'Rank up by winning duels', 'Subes de liga: sitio nuevo en el MAPA': 'Rank up: new place on the MAP', 'DE TODOS': 'ALL', 'DE TUS AMIGOS': 'FRIENDS', 'Cargando…': 'Loading…', 'Sin conexión: no hay clasificación': 'Offline: no rankings', 'La clasificación aún no está abierta': 'Rankings are not open yet', 'Juega duelos con conexión': 'Play duels online', 'para entrar en una liga': 'to join a rank', 'Invita amigos desde tu casa para competir con ellos': 'Invite friends from your house to compete', 'AMIGO': 'PAL', 'KARTS': 'KARTS', 'DESTACADO DE HOY': "TODAY'S PICK", 'Gorro para cualquier pinta': 'A hat for any look', 'Pruébatelo antes de comprar': 'Try it on before buying', 'Ruedas grandes y arco de seguridad': 'Big wheels and a roll bar', 'Morro largo y dos alerones': 'Long nose and two wings', '¡Lo tienes todo!': 'You have it all!', 'Pronto habrá más cosas': 'More coming soon', 'Solo de adorno: corren igual. El color y las piezas, en TU KART': 'Looks only: same speed. Colour and extras in MY KART', '¡Mira mi foto en ZikZak!': 'My ZikZak photo!',
       'PENALTIS': 'PENALTY',
       'Toca la portería donde quieras tirar': 'Tap the goal where you want to shoot',
       '¡GOL!': 'GOAL!',
@@ -9522,7 +9524,7 @@
   // Lo que contesta el servidor sobre el jugador. Devuelve si era una ficha.
   // Las ligas (1.95): las franjas de la tele (GDD), según la cuota, que sube al ganar un duelo y baja al perderlo. Al llegar a una,
   // abre un color de kart (KART_COLORES, «liga»), que se queda aunque luego bajes. La clasificación la da el servidor (acción «liga»).
-  const LIGAS = [['MADRUGADA', 0, '#55506A'], ['MAÑANAS', 0.34, '#7CC4FF'], ['SOBREMESA', 0.5, T.MENTA], ['MERIENDA', 0.62, '#FF9F43'], ['PRIME TIME', 0.74, T.AMARILLO]]
+  const LIGAS = [['BRONCE', 0, '#B86F35'], ['PLATA', 0.34, '#AEB8C4'], ['ORO', 0.5, '#E8B320'], ['PLATINO', 0.62, '#7FCFC8'], ['DIAMANTE', 0.74, '#6FB8FF']]      // 1.103: antes, franjas de la tele (MADRUGADA… PRIME TIME); el dueño eligió «Bronce a Diamante»
     .map(([nombre, desde, color]) => ({ nombre, desde, color }));
   const ligaDe = c => LIGAS.reduce((n, l, i) => (c >= l.desde ? i : n), 0);
   console.assert(ligaDe(0.1) === 0 && ligaDe(0.45) === 1 && ligaDe(0.45 + 0.06) === 2 && ligaDe(0.45 + 0.06 * 5) === 4 && ligaDe(undefined) === 0, 'ligas: cada cuota en su franja');
@@ -10522,7 +10524,7 @@
     if (!hay) { T.texto(gg, 'Juega duelos con conexión', 360, y0 + 180, 28, ui(T.TINTA)); T.texto(gg, 'para entrar en una liga', 360, y0 + 220, 22, nota); }
     else {
       T.texto(gg, 'TU LIGA', 360, y0 + 144, 18, nota);
-      T.texto(gg, L.nombre, 360, y0 + 196, 46, { color: T.PAPEL, w: 10 });      // la tilde de MAÑANAS no pisa «TU LIGA»
+      T.texto(gg, L.nombre, 360, y0 + 196, 46, { color: T.PAPEL, w: 10 });      // con sitio para una tilde sin pisar «TU LIGA»
       if (sig) {
         const k = ZZ.lim((c - L.desde) / (sig.desde - L.desde), 0, 1);
         T.rr(gg, 70, y0 + 222, 580, 22, 11); T.pinta(gg, T.mezcla(T.TINTA, T.PAPEL, 0.25), 0);
@@ -11272,7 +11274,7 @@
   const KART_COLORES = [[T.ROJO], [T.AZUL], [T.MENTA], [T.VIOLETA], [T.AMARILLO, 'oros', 1, 'Un oro en CANALES', 'AMARILLO'], ['#F6A7D5', 'globos', 1, 'Gana una batalla de GLOBOS', 'ROSA'],
     [T.PAPEL, 'cronos', 3, 'Récord en tres circuitos', 'BLANCO'], ['#55506A', 'carreras', 10, 'Acaba 10 carreras', 'GRIS OSCURO'],
     ['#FF9F43', 'medallas', 6, '6 medallas en CANALES', 'NARANJA'], ['#3DD6C6', 'copas', 3, 'Gana 3 GRANDES PREMIOS', 'TURQUESA'],
-    ['#B5E853', 'liga', 2, 'Llega a SOBREMESA en LIGAS', 'LIMA'], ['#C9A7F5', 'liga', 3, 'Llega a MERIENDA en LIGAS', 'LAVANDA'], ['#D4A017', 'liga', 4, 'Llega a PRIME TIME en LIGAS', 'DORADO']].map(([id, que, n, pista, nombre]) => ({ id, que, n, pista, nombre }));
+    ['#B5E853', 'liga', 2, 'Llega a ORO en LIGAS', 'LIMA'], ['#C9A7F5', 'liga', 3, 'Llega a PLATINO en LIGAS', 'LAVANDA'], ['#D4A017', 'liga', 4, 'Llega a DIAMANTE en LIGAS', 'DORADO']].map(([id, que, n, pista, nombre]) => ({ id, que, n, pista, nombre }));
   const KART_PIEZAS = [['aleron', 'ALERÓN', 'carreras', 1, 'Acaba una carrera'], ['llamas', 'LLAMAS', 'cronos', 1, 'Acaba una contrarreloj'],
     ['faros', 'FAROS', 'medallas', 3, '3 medallas en CANALES'], ['banderin', 'BANDERÍN', 'copas', 1, 'Gana un GRAN PREMIO']].map(([id, nombre, que, n, pista]) => ({ id, nombre, que, n, pista }));
   const abierto = (c, k) => !k.que || (c[k.que] || 0) >= k.n;
