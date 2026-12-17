@@ -49,7 +49,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.76';
+  ZZ.VERSION = '1.77';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.8';
@@ -9621,8 +9621,8 @@
   const cambiaIdioma = () => { const l = ['es'].concat(Object.keys(ZZ.idiomas)); perfil.idioma = l[(l.indexOf(ZZ.idioma) + 1) % l.length]; ZZ.ponIdioma(perfil.idioma); rotulaPagina(); guardaPerfil(); };
   // El menú (1.26). Ya no es una pantalla aparte, la del título de la fase 1: es una hoja que sube sobre la plaza, con lo mismo que tenía
   // (a cuántos canales, la mesa, jugar, con un amigo, los canales, contra ti e invitar). Se cierra con la X o tocando fuera.
-  function hojaMenu(gg, V) {
-    const z = A.plaza, H = V.h, e = ZZ.e.out3(ZZ.lim((A.t - z.menuT) / 12, 0, 1)), y0 = Math.round(H - 790 * e), cierra = () => { z.menu = false; };
+  function hojaMenu(gg, V, z = A.plaza) {      // z: A.plaza, o A.sitio para el mapa de los sitios (1.77)
+    const H = V.h, e = ZZ.e.out3(ZZ.lim((A.t - z.menuT) / 12, 0, 1)), y0 = Math.round(H - 790 * e), cierra = () => { z.menu = false; };
     const sale = () => { z.menu = false; publica(menuRed); };      // de la plaza se sale a jugar: se deja de publicar el sitio
     gg.fillStyle = 'rgba(23,20,31,' + (0.6 * e).toFixed(2) + ')'; gg.fillRect(V.x0, 0, V.w, H);
     zona('menuF', V.x0, 0, V.w, H, cierra);
@@ -9682,13 +9682,13 @@
       playa: (x, y) => { gg.fillStyle = '#F3DDA6'; gg.fillRect(x - 50, y + 22, 100, 30); palmera(gg, x - 12, y + 36, 0.24); },
     };
     [{ est: 'plaza', nombre: 'LA PLAZA', fmt: PZ.fmt, fondo: '#8ACB6A' }].concat(SITIOS.map((S, i) => ({ est: S.est, nombre: S.nombre, fmt: S.fmt, fondo: ['#7CC4FF', '#8ACB6A', '#5CCBEB'][i] }))).forEach((s, i) => {
-      const y = y0 + 128 + i * 132, aqui = s.est === 'plaza', n = gente.filter(o => o.r[4] === s.fmt).length;
+      const y = y0 + 128 + i * 132, aqui = s.est === A.est, n = gente.filter(o => o.r[4] === s.fmt).length;
       T.rr(gg, 34, y, 652, 116, 22); T.pinta(gg, aqui ? T.mezcla(T.AMARILLO, T.PAPEL, 0.55) : T.PAPEL, 5);
       gg.save(); T.circ(gg, 98, y + 58, 44); gg.fillStyle = s.fondo; gg.fill(); gg.clip(); icono[s.est](98, y + 58); gg.restore();
       T.circ(gg, 98, y + 58, 44); T.linea(gg, 5);
       T.texto(gg, s.nombre, 164, y + 34, 28, ui(T.TINTA, { al: 'left' }));
       T.texto(gg, n ? n + (n === 1 ? ' persona' : ' personas') : 'Nadie ahora', 164, y + 68, 20, ui(n ? T.AZUL : T.TINTA, { al: 'left' }));
-      T.texto(gg, aqui ? 'Duelos, casas y la fuente' : cobrados.includes(s.est) ? 'Su juego ya pagó hoy' : 'Hoy paga su juego', 164, y + 95, 17, ui(T.TINTA, { al: 'left', peso: 700 }));
+      T.texto(gg, s.est === 'plaza' ? 'Duelos, casas y la fuente' : cobrados.includes(s.est) ? 'Su juego ya pagó hoy' : 'Hoy paga su juego', 164, y + 95, 17, ui(T.TINTA, { al: 'left', peso: 700 }));
       if (aqui) T.texto(gg, 'AQUÍ', 616, y + 58, 26, ui(T.TINTA));
       else boton(gg, 'mapa' + s.est, 562, y + 30, 108, 56, 'IR', T.AZUL, () => { z.menu = false; ir(s.est); }, { tam: 26, fuera: true });
     });
@@ -12806,7 +12806,7 @@
       },
       toca(p) {
         const z = A.sitio, V = vistaSitio();
-        if (A.t - z.ocupa < S.dura || p.y < 96 || p.y > V.h - 164) return;
+        if (z.menu || A.t - z.ocupa < S.dura || p.y < 96 || p.y > V.h - 164) return;
         A.ch.mas({ tipo: 'anillo', x: p.x, y: p.y, r: 8, R: 44, w: 7, color: T.AMARILLO, vida: 12 });
         z.va = null;
         z.dx = Math.round(ZZ.lim(z.cam + (p.x - V.x0) / V.k, S.x0, S.x1)); z.dy = Math.round(ZZ.lim(z.camY + p.y / V.k, S.y0, S.y1));
@@ -12844,6 +12844,8 @@
         monedero(gg, 18, 16);
         T.texto(gg, S.nombre, 520, 56, 32, { color: T.AMARILLO, w: 8 });
         boton(gg, 'stPlaza', 470, H - 146, 234, 70, 'A LA PLAZA', T.AZUL, saleSitio, { tam: 26, fuera: true });
+        boton(gg, 'stMapa', 16, H - 146, 170, 70, 'MAPA', T.VIOLETA, () => { z.menu = 'mapa'; z.menuT = A.t; }, { tam: 26, fuera: true });      // de un sitio a otro sin pasar por la plaza (1.77)
+        if (z.menu) hojaMenu(gg, V, z);
       },
     };
   }
