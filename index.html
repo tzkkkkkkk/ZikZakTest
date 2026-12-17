@@ -49,7 +49,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.82';
+  ZZ.VERSION = '1.86';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.8';
@@ -6600,7 +6600,7 @@
       '¿Me superas?': 'Beat that?',
       'LLEVA': 'WEARS', '¡LO QUIERO!': 'I WANT IT!',
       'FOTOMATÓN': 'PHOTOS', 'Posa y comparte la foto': 'Pose, then share it', 'Sin nadie': 'Alone', 'ACOMPAÑANTE': 'COMPANION',
-      'GESTO': 'POSE', '¡FOTO!': 'SNAP!', '¡Mira mi foto en ZikZak!': 'My ZikZak photo!',
+      'GESTO': 'POSE', '¡FOTO!': 'SNAP!', 'FOTO': 'SNAP', 'COLECCIÓN': 'FINDS', '¡Mira mi foto en ZikZak!': 'My ZikZak photo!',
       'PENALTIS': 'PENALTY',
       'Toca la portería donde quieras tirar': 'Tap the goal where you want to shoot',
       '¡GOL!': 'GOAL!',
@@ -10285,12 +10285,14 @@
   const POSES_FOTO = [['saludo', 'contento'], ['dosArriba', 'euforico'], ['gafas', 'neutro'], ['victoria', 'euforico'], ['cruzado', 'enfadado'], ['ala2', 'contento']];
   const FONDOS_FOTO = [T.AMARILLO, T.MENTA, '#F6A7D5', '#8FD3F4'];
   // La foto en sí, de w × h, con el origen arriba a la izquierda: fondo, los personajes y el pie con el nombre del juego.
+  // Desde un sitio (1.85), f.sitio: el último fondo es ese sitio, visto de lejos.
   function dibujaFoto(gg, w, h, f, t) {
-    const fondo = FONDOS_FOTO[f.fondo % FONDOS_FOTO.length], ge = POSES_FOTO[f.ge % POSES_FOTO.length];
+    const iF = f.fondo % (FONDOS_FOTO.length + (f.sitio ? 1 : 0)), S = iF === FONDOS_FOTO.length ? f.sitio : null;
+    const fondo = FONDOS_FOTO[iF % FONDOS_FOTO.length], ge = POSES_FOTO[f.ge % POSES_FOTO.length];
     T.rr(gg, 0, 0, w, h, 18); T.pinta(gg, T.PAPEL, 0);
     gg.save(); T.rr(gg, 22, 22, w - 44, h - 130, 8); gg.clip();
-    gg.fillStyle = fondo; gg.fillRect(0, 0, w, h);
-    T.rayos(gg, w / 2, h * 0.62, w * 1.2, 16, t * 0.002, T.mezcla(fondo, '#FFFFFF', 0.35));
+    if (S) { gg.save(); gg.translate(22, 22); fotoSitio(gg, S, w - 44, h - 130); gg.restore(); }
+    else { gg.fillStyle = fondo; gg.fillRect(0, 0, w, h); T.rayos(gg, w / 2, h * 0.62, w * 1.2, 16, t * 0.002, T.mezcla(fondo, '#FFFFFF', 0.35)); }
     const con = f.con ? DE_LA_CASA[f.con - 1] : null, yy = h - 128;      // a 1,1 caben de pies a manos en alto
     if (con) P.entero(gg, w * 0.71, yy, 0.98, deLaCasa(con), ge[1], t + 50, POSES_FOTO[(f.ge + 1) % POSES_FOTO.length][0]);
     P.entero(gg, con ? w * 0.3 : w / 2, yy, con ? 1.05 : 1.2, miPinta(), ge[1], t, ge[0]);
@@ -10298,6 +10300,13 @@
     T.rr(gg, 22, 22, w - 44, h - 130, 8); T.linea(gg, 5);
     T.texto(gg, 'ZikZak', w / 2, h - 72, 44, { color: T.TINTA, w: 0 });
     T.texto(gg, (con ? perfil.alias + ' & ' + con[0] : perfil.alias) + ' · ' + new Date().toLocaleDateString(), w / 2, h - 30, 18, ui(T.TINTA, { peso: 700 }));
+  }
+  function fotoSitio(gg, S, w, h) {      // el sitio de fondo: 900 de ancho desde el cielo, con sus cosas ordenadas por altura
+    const vw = 900, k = w / vw, vh = h / k, cam = (S.W - vw) / 2, cy = S.y0 - 380, cs = [];
+    gg.scale(k, k); gg.translate(-cam, -cy);
+    S.fondo(gg, cam, cy, vw, vh);
+    S.cosas(gg, (y, p) => cs.push({ y, p }), A.sitio || {}, true);
+    cs.sort((a, b) => a.y - b.y).forEach(c => c.p());
   }
   EST.foto = {
     entra() { A.color = T.AZUL; A.foto = A.foto || { con: 0, ge: 0, fondo: 0 }; A.foto.flash = -99; },
@@ -10311,7 +10320,7 @@
       T.texto(gg, f.con ? DE_LA_CASA[f.con - 1][0] : 'Sin nadie', 120, 684, 18, ui(T.PAPEL));
       boton(gg, 'fCon', 30, 700, 180, 56, 'ACOMPAÑANTE', T.MENTA, () => { f.con = (f.con + 1) % (DE_LA_CASA.length + 1); son.boton(); }, { tam: 17 });
       boton(gg, 'fGesto', 230, 700, 180, 56, 'GESTO', T.AMARILLO, () => { f.ge = (f.ge + 1) % POSES_FOTO.length; son.cara(); }, { tam: 22, ctxt: T.TINTA });
-      boton(gg, 'fFondo', 430, 700, 180, 56, 'COLOR', T.PAPEL, () => { f.fondo = (f.fondo + 1) % FONDOS_FOTO.length; son.boton(); }, { tam: 22, ctxt: T.TINTA });
+      boton(gg, 'fFondo', 430, 700, 180, 56, 'COLOR', T.PAPEL, () => { f.fondo = (f.fondo + 1) % (FONDOS_FOTO.length + (f.sitio ? 1 : 0)); son.boton(); }, { tam: 22, ctxt: T.TINTA });
       boton(gg, 'fFoto', 30, 768, 380, 64, '¡FOTO!', T.ROJO, () => {
         f.flash = A.t; son.golpe(); pega('foto');
         const lienzo = document.createElement('canvas'); lienzo.width = 840; lienzo.height = 1040;
@@ -12406,7 +12415,7 @@
       pon(CARTEL, () => cartelPlaza(gg), 310);
       pon(PORT, () => porteriaPlaza(gg), 180);
       pon(FOTO, () => fotomatonPlaza(gg), 240);
-      zonaCalle('pzFoto', FOTO.x - 76, FOTO.y - 250, 152, 256, () => aPuerta(FOTO, () => { publica(menuRed); A.vuelve = 'plaza'; ir('foto'); }));
+      zonaCalle('pzFoto', FOTO.x - 76, FOTO.y - 250, 152, 256, () => aPuerta(FOTO, () => { publica(menuRed); A.vuelve = 'plaza'; if (A.foto) A.foto.sitio = null; ir('foto'); }));
       const esperan = esperanCarrera(), aGaraje = () => aPuerta(GARAJE, () => { publica(menuRed); ir('garaje'); });
       pon(GARAJE, () => garajePlaza(gg, esperan), 360);
       zonaCalle('pzKart', GARAJE.x - 172, GARAJE.y - 290, 312, 300, aGaraje);
@@ -12440,6 +12449,7 @@
       pon(z, () => {
         const ult = z.notas[z.notas.length - 1], lam = ult && A.t - ult.t < 8 ? ult.i : -1;
         fichaPlaza(gg, z, miPinta(), 'TÚ', T.AMARILLO, sl.reto ? ['reto', 'tension'] : z.banda ? ['quieto', lam < 0 ? 'contento' : 'euforico'] : A.t - z.gT < PZ.dura ? GESTOS[z.g] : null, A.t, tengoBicho());
+        if (!z.banda) zonaCalle('pzYo', z.x - 48, z.y - 150, 96, 164, () => { z.ficha = A.t; z.quiero = null; });      // tocarme: mi tarjeta (1.86)
         if (!z.banda) return;
         metalofono(gg, z.x, z.y - 54 * PZ.s, PZ.s, lam);
         for (const n of z.notas) {      // las notas que he tocado suben y se apagan
@@ -12584,9 +12594,10 @@
       // hasta el primer toque, cómo se anda; hasta el primer duelo, dónde se juega (si no, la moneda de la fuente)
       const t1 = z.toco ? null : 'Toca donde quieras ir: el suelo, una puerta o a alguien';
       const t2 = !perfil.duelos ? 'Toca ESTUDIOS para tu primer duelo' : t1 && moneda ? 'Hoy la fuente tiene una moneda para ti' : null;
-      if ((t1 || t2) && !quieta) {
-        const y0 = yd - (t1 && t2 ? 200 : 178);
-        gg.save(); gg.globalAlpha = 0.86; T.rr(gg, 40, y0, 640, t1 && t2 ? 70 : 48, 22); T.pinta(gg, T.TINTA, 0); gg.restore();
+      // arriba, bajo la racha y la misión (1.83): abajo tapaba los nombres de los que pasean; mientras sale un aviso, se aparta
+      if ((t1 || t2) && !quieta && !(A.aviso && A.t - A.aviso.t < 150)) {
+        const y0 = 158, an = Math.min(640, 48 + Math.max(t1 ? T.ancho(gg, ZZ.tr(t1), 21, T.F_UI, 700) : 0, t2 ? T.ancho(gg, ZZ.tr(t2), t1 ? 19 : 21, T.F_UI, 700) : 0));      // ceñida al texto: tapa menos calle
+        gg.save(); gg.globalAlpha = 0.86; T.rr(gg, 360 - an / 2, y0, an, t1 && t2 ? 70 : 48, 22); T.pinta(gg, T.TINTA, 0); gg.restore();
         if (t1) T.texto(gg, t1, 360, y0 + 24, 21, ui(T.PAPEL, { peso: 700 }));
         if (t2) T.texto(gg, t2, 360, y0 + (t1 ? 50 : 24), t1 ? 19 : 21, ui(T.AMARILLO, { peso: 700 }));
       }
@@ -12634,6 +12645,17 @@
         T.texto(gg, zq.quien + ' · ' + ZZ.tr('LLEVA'), 226, y0 + 32, 17, ui(T.TINTA, { al: 'left', peso: 700 }));
         T.texto(gg, ZZ.tr(rq.nombre), 226, y0 + 64, Math.min(24, 24 * 150 / T.ancho(gg, ZZ.tr(rq.nombre), 24, T.F_UI, 900)), ui(T.TINTA, { al: 'left' }));
         boton(gg, 'pzQuiero', 396, y0 + 16, 186, 64, '¡LO QUIERO!', T.ROJO, () => { publica(menuRed); A.vuelve = 'plaza'; A.ropaVer = rq.id; z.quiero = null; ir('vestuario'); }, { tam: 22, fuera: true });
+      }
+      // Mi tarjeta (1.86): lo mío, sin comparar con nadie. Se va sola, o tocándola.
+      if (z.ficha && A.t - z.ficha < 420 && !(rq && A.t - zq.t < 420) && !z.menu && !z.compra) {
+        const y0 = yd - 272, nCol = SITIOS.reduce((a, S) => a + colesMias(S).length, 0);
+        const datos = [[guarda.lee('duelosJugados', perfil.duelos), 'DUELOS'], [medallasDe(marcas).filter(m => m).length, 'MEDALLAS'],
+          [Object.keys(pegas).length + '/' + PEGATINAS.length, 'PEGATINAS'], [nCol + '/' + 5 * SITIOS.length, 'COLECCIÓN']];
+        T.rr(gg, 66, y0 + 6, 600, 140, 22); T.pinta(gg, T.TINTA, 0);
+        T.rr(gg, 60, y0, 600, 140, 22); T.pinta(gg, T.PAPEL, 5);
+        T.texto(gg, perfil.alias, 360, y0 + 30, 24, ui(T.TINTA));
+        datos.forEach(([n, txt], i) => { T.texto(gg, String(n), 135 + i * 150, y0 + 78, 30, ui(T.ROJO)); T.texto(gg, txt, 135 + i * 150, y0 + 116, 16, ui(T.TINTA, { peso: 700 })); });
+        zona('pzFicha', 60, y0, 600, 140, () => { z.ficha = 0; });
       }
       if (z.compra) {      // el cartel de comprar: mientras está, la calle no se toca
         const y0 = Math.round(H * 0.4), falta = A.ciudad.precio - perfil.zk;
@@ -12779,11 +12801,16 @@
   console.assert(zkSitio(0) === 1 && zkSitio(950) === 9 && zkSitio(2000) === 10, 'sitios: lo que paga el juego');
   const cobradosHoy = () => { const c = guarda.lee('sitiosHoy', null); return c && c.d === hoyUTC() ? c.s : []; };
   const apuntaCobro = est => guarda.pon('sitiosHoy', { d: hoyUTC(), s: cobradosHoy().concat(est) });
-  function puesto(gg, x, y, txt, paga) {      // el cartel del juego, con una moneda si hoy aún paga
+  function puesto(gg, x, y, txt, paga, mej) {      // el cartel del juego, con una moneda si hoy aún paga
     for (const d of [-70, 62]) { T.rr(gg, x + d, y - 96, 8, 96, 3); T.pinta(gg, '#8B5A3C', 4); }
     T.rr(gg, x - 100, y - 154, 200, 64, 12); T.pinta(gg, T.ROJO, 5);
     T.texto(gg, txt, x, y - 121, 26, { color: T.PAPEL, w: 6 });
     if (paga) { T.circ(gg, x + 96, y - 158, 24); T.pinta(gg, T.AMARILLO, 4); T.texto(gg, 'zk', x + 96, y - 157, 18, ui(T.TINTA)); }
+    if (mej) {      // 1.84: la mejor marca, para tener algo que batir cuando ya no paga
+      const t = 'MEJOR MARCA: ' + mej, an = T.ancho(gg, ZZ.tr(t), 17, T.F_UI, 900) + 28;
+      T.rr(gg, x - an / 2, y - 80, an, 32, 16); T.pinta(gg, T.TINTA, 0);
+      T.texto(gg, t, x, y - 63, 17, ui(T.AMARILLO));
+    }
   }
   function juegaSitio(S) { A.duelo = creaEnsayo(S.juego.canal, 1); A.duelo.sitio = S; empiezaRonda(); }
   function vuelveSitio(S) { S.vuelta = { x: S.juego.x, y: S.juego.y + 30 }; ir(S.est); }
@@ -12853,7 +12880,7 @@
         coles.forEach(i => { const p = S.coles.en[i]; pon(p[1], () => colSuelo(gg, S, i, p[0], p[1])); });
         pon(S.llega.y + 20, () => poste(gg, S.llega.x, S.llega.y + 20, 'A LA PLAZA'));
         const paga = !cobradosHoy().includes(S.est);
-        pon(S.juego.y, () => puesto(gg, S.juego.x, S.juego.y, ZZ.canales[S.juego.canal].orden, paga));
+        pon(S.juego.y, () => puesto(gg, S.juego.x, S.juego.y, ZZ.canales[S.juego.canal].orden, paga, marcas[S.juego.canal + 1] || 0));      // a nivel 1, como juegaSitio
         pon(z.y, () => { if (ocupado) S.bajo(gg, z); fichaPlaza(gg, z, miPinta(), 'TÚ', T.AMARILLO, ocupado ? S.gesto : null, A.t, tengoBicho() && !ocupado); });
         z.gente.forEach((f, i) => pon(f.y, () => { const o = f.o; fichaPlaza(gg, f, P.conRopa(P.conLook(P.PINTAS[o.pinta], lookDeOtro(o)), o.g ? P.ROPA[o.g - 1].id : null), o.alias, T.PAPEL, null, A.t + 31 + i * 31, o.r[2] >= 50); }));
         rotulosPz = []; rotulosPz.hasta = cy + (H - 164) / k;
@@ -12876,6 +12903,10 @@
         T.texto(gg, S.coles.que + ' ' + mias.length + '/5', 520, 96, 20, ui(mias.length >= 5 ? T.MENTA : T.PAPEL));      // los coleccionables de esta semana (1.80)
         boton(gg, 'stPlaza', 470, H - 146, 234, 70, 'A LA PLAZA', T.AZUL, saleSitio, { tam: 26, fuera: true });
         boton(gg, 'stMapa', 16, H - 146, 170, 70, 'MAPA', T.VIOLETA, () => { z.menu = 'mapa'; z.menuT = A.t; }, { tam: 26, fuera: true });      // de un sitio a otro sin pasar por la plaza (1.77)
+        boton(gg, 'stFoto', 200, H - 146, 256, 70, 'FOTO', T.ROJO, () => {      // 1.85: el fotomatón, con este sitio detrás; al volver, aquí mismo
+          publica(menuRed); A.vuelve = S.est; S.vuelta = { x: z.x, y: z.y };
+          A.foto = Object.assign(A.foto || { con: 0, ge: 0 }, { sitio: S, fondo: FONDOS_FOTO.length }); ir('foto');
+        }, { tam: 26, fuera: true });
         if (z.menu) hojaMenu(gg, V, z);
       },
     };
