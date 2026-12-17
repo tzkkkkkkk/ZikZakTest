@@ -49,7 +49,7 @@
   'use strict';
   const ZZ = window.ZZ = window.ZZ || {};
 
-  ZZ.VERSION = '1.50';
+  ZZ.VERSION = '1.66';
   // La versión de las reglas: el núcleo y los canales. Solo cambia cuando cambia algo que mueva los puntos,
   // y entonces hay que volver a generar y desplegar el servidor (tools/build_servidor.py), que debe llevar la misma.
   ZZ.NUCLEO = '1.8';
@@ -668,6 +668,7 @@
     serie([659, 784, 880, 784, 659, 0, 587, 659, 523], 0.17, { tipo: 'square', vol: 0.05, dur: 0.24 });
     serie([262, 0, 330, 0, 262, 0, 247, 0, 262], 0.17, { tipo: 'triangle', vol: 0.1, dur: 0.3 });      // el bajo del acordeón
   };
+  S.nota = f => tono(f, 0.6, { tipo: 'triangle', vol: 0.16 });      // tocar con el músico: una lámina de mi metalófono
   S.pajaro = () => { const f = 2600 + Math.random() * 1400, n = 2 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) tono(f, 0.07, { tipo: 'sine', hasta: f * 1.35, vol: 0.018, t0: i * 0.11 }); };
   S.grillo = () => { for (let i = 0; i < 6; i++) tono(4300, 0.03, { tipo: 'sine', vol: 0.012, t0: (i >> 1) * 0.32 + (i & 1) * 0.06 }); };
   S.rumor = () => ruido(2.6, { f: 700, q: 0.5, vol: 0.022, ataque: 0.9, filtro: 'lowpass' });
@@ -6547,6 +6548,9 @@
       'AUREOLA': 'HALO',
       'QUITAR': 'REMOVE',
       'PONER': 'WEAR',
+      'Toca un gorro para probártelo': 'Tap a hat to try it on',
+      'Te lo pruebas: no lo has comprado': 'Trying it on: not bought',
+      'Gana zk: regalo diario, misiones y duelos con apuesta (MENÚ)': 'Earn zk: daily gift, missions and bet duels (MENU)',
       'VOLVER': 'BACK',
       'DECORAR': 'DECOR',
       'PARED': 'WALL',
@@ -6569,12 +6573,18 @@
       'TU PUNTUACIÓN': 'YOUR SCORE',
       '¡RÉCORD!': 'RECORD!',
       'OTRA VEZ': 'AGAIN',
+      // maratón (¡NUEVO RÉCORD! y SALIR ya están con las carreras)
+      'MARATÓN': 'NONSTOP',
+      'CANALES SUPERADOS': 'CHANNELS PASSED',
+      'CANAL SUPERADO': 'CHANNEL PASSED',
+      '¡SUPERADO!': 'PASSED!',
+      'UNA VIDA MENOS': 'ONE LIFE LOST',
 
       // --- búsqueda de rival y cara a cara ------------------------------------------------------
       'MESA DE PRUEBA': 'TEST TABLE',
       'Sin apuesta. Buscando a alguien en directo…': 'No bet. Looking for someone live…',
       'NADIE EN DIRECTO': 'NO ONE LIVE',
-      'Juegas contra Ajuste, el rival de la casa': 'You play Ajuste, the house rival',
+      'La casa juega contigo': 'You play the house',
       'TÚ, ANTES': 'PAST ME',
       'EN DIFERIDO': 'RECORDED',
       'EN DIRECTO': 'LIVE',
@@ -6640,8 +6650,6 @@
       'Su turno:': 'Turn 1:',
       'grabado hace un momento': 'recorded a moment ago',
       'ALGUIEN': 'SOMEONE',
-      'JUGADOR 1': 'PLAYER 1',
-      'JUGADOR 2': 'PLAYER 2',
       'ESPERANDO…': 'WAITING…',
       'TOCA PARA EMPEZAR': 'TAP TO START',
 
@@ -6659,7 +6667,7 @@
 
       // --- con un amigo -----------------------------------------------------------------------------
       'EN ESTE MÓVIL': 'ON THIS PHONE',
-      'Por turnos: os pasáis el móvil.': 'Take turns: pass the phone.',
+      'Por turnos, de 2 a 4: os pasáis el móvil.': 'Take turns, 2 to 4: pass the phone.',
       '¡A JUGAR!': 'PLAY!',
       'A DISTANCIA': 'FROM AFAR',
       'Juegas, mandas un código por mensaje y tu rival juega contra tu partida cuando quiera.': 'You play, text a code, and your rival plays against your game whenever they like.',
@@ -6689,7 +6697,6 @@
       // --- por turnos ------------------------------------------------------------------------------------
       'PASA EL MÓVIL': 'HAND IT OVER',
       'POR TURNOS': 'TAKE TURNS',
-      'Te toca contra la grabación de JUGADOR 1': "You're up against PLAYER 1's recording",
       'OTRA PINTA': 'NEW LOOK',
       '¡EMPEZAR!': 'START!',
       'TU RETO': 'MY RUN',
@@ -6720,7 +6727,9 @@
 
       // --- la plaza -----------------------------------------------------------------------------------------
       'Toca donde quieras ir: el suelo, una puerta o a alguien': 'Tap where to go: the floor, a door or someone',
-      'Aquí sale quien está en la plaza ahora mismo': 'Whoever is in the plaza now shows up here',
+      'Toca ESTUDIOS para tu primer duelo': 'Tap STUDIOS for your first duel',
+      'DUELO GRATIS': 'FREE DUEL',
+      'GESTOS': 'EMOTES',
       'SE VENDE': 'FOR SALE',
       'TU CASA': 'YOURS',
       '¿Compras este solar?': 'Buy this plot?',
@@ -6745,6 +6754,11 @@
       'Vuelve a pulsar «atrás» para salir': 'Press back again to exit',
       'PAUSA': 'PAUSE',
       'Hoy la fuente tiene una moneda para ti': 'The fountain has a coin for you today',
+      'Llevas un buen rato jugando': 'You’ve been playing a while',      // la despedida amable
+      'En esta visita': 'This visit',
+      'DUELOS': 'DUELS', 'MEDALLAS': 'MEDALS', 'PEGATINAS': 'STICKERS',
+      '¿Un descanso? Todo queda guardado': 'Take a break? It’s all saved',
+      'SEGUIR': 'GO ON',
       'TU RACHA': 'STREAK',
       '1 DÍA': '1 DAY',
       'MISIÓN HECHA': 'MISSION DONE',
@@ -6767,8 +6781,6 @@
       '¡GUAU!': 'WOOF!',
 
       // --- resultado del duelo ------------------------------------------------------------------------------
-      '¡GANA EL 2!': 'P2 WINS!',
-      '¡GANA EL 1!': 'P1 WINS!',
       '¡GANAS!': 'VICTORY',
       'PIERDES': 'DEFEAT',
       'Tu rival se ha ido: el duelo es tuyo': 'Your rival left: the duel is yours',
@@ -6892,7 +6904,7 @@
       'REFORMAS': 'MAKEOVER', '¡PERFECTO!': 'PERFECT!', '¡APILA!': 'STACK!', '¡CASA HECHA!': 'HOUSE DONE!', 'Toca para soltar cada piso encima del de abajo': 'Tap to drop each floor onto the one below',
       'REALITY: «UNA CASA EN DIEZ SEGUNDOS»': 'REALITY: “A HOUSE IN TEN SECONDS”',
       'CARRERAS': 'RACES', 'SALIR': 'EXIT', 'VUELTA': 'LAP', 'OTRA CARRERA': 'RACE AGAIN',
-      'Arrastra el dedo a los lados para girar': 'Drag your finger sideways to steer', '¡ZAP!': 'ZAP!', '¡TOCADO!': 'HIT!', '¡Toca en el aire!': 'Tap mid-air!', '¡SALIDA TURBO!': 'TURBO START!', '¡Toca ahora para salir con turbo!': 'Tap now for a turbo start!', '¡TE ESPERAN!': 'JOIN NOW!',
+      'Arrastra el dedo a los lados para girar': 'Drag your finger sideways to steer', 'En las curvas, baja el dedo para derrapar': 'In turns, slide down to drift', 'AYUDA AL VOLANTE: SÍ': 'STEER ASSIST: ON', 'AYUDA AL VOLANTE: NO': 'STEER ASSIST: OFF', '¡ZAP!': 'ZAP!', '¡TOCADO!': 'HIT!', '¡Toca en el aire!': 'Tap mid-air!', '¡SALIDA TURBO!': 'TURBO START!', '¡Toca ahora para salir con turbo!': 'Tap now for a turbo start!', '¡TE ESPERAN!': 'JOIN NOW!',
       'Esperando a quien quiera correr': 'Waiting for other racers', 'Los huecos, para la casa': 'House bots fill the gaps',
       'CONTRARRELOJ': 'TIME TRIAL', 'RÉCORD': 'BEST', '¡NUEVO RÉCORD!': 'NEW RECORD!', 'OTRO CIRCUITO': 'NEXT TRACK',
       'Tu primer récord en este circuito': 'Your first record on this track', 'Igual que tu récord': 'Same as your best',
@@ -6901,16 +6913,23 @@
       'GRAN PREMIO': 'GRAND PRIX', 'Tú contra tu récord': 'You vs. your best', 'Tres carreras con puntos': 'Three races for points',
       'ESTA CARRERA': 'THIS RACE', 'GENERAL': 'OVERALL', 'SIGUIENTE CARRERA': 'NEXT RACE', 'VER EL PODIO': 'SEE PODIUM',
       'OTRA COPA': 'NEW CUP', '¡COPA PARA TI!': 'CUP IS YOURS!',
+      // el garaje y la batalla de globos (1.51)
+      'GARAJE': 'GARAGE', 'Elige a qué corres': 'Pick your race', 'CARRERA': 'RACE', 'Con gente de la plaza y karts de la casa': 'With plaza players and house bots',
+      'GLOBOS': 'BATTLE', 'Explota sus globos y guarda los tuyos': 'Pop their balloons, keep yours', '¡SE ACABÓ!': 'ALL DONE!',
+      'Coge una caja ? y toca el botón para lanzar': 'Grab a ? box, then tap the button to throw',
       // el álbum de pegatinas (1.48)
       'ÁLBUM': 'ALBUM', '¡PEGATINA NUEVA!': 'NEW STICKER!',
+      // las medallas de los canales (1.53)
+      '¡MEDALLA DE BRONCE!': 'BRONZE MEDAL!', '¡MEDALLA DE PLATA!': 'SILVER MEDAL!', '¡MEDALLA DE ORO!': 'GOLD MEDAL!', 'Ya tienes el oro': 'Gold is yours',
       '¡VICTORIA!': 'VICTORY!', 'Gana un duelo': 'Win a duel', 'DIEZ DUELOS': 'TEN DUELS', 'Juega 10 duelos': 'Play 10 duels',
       'SIN FALLOS': 'FLAWLESS', 'Gana un duelo sin fallar': 'Win a duel flawlessly',
       'A LA META': 'FINISHED', 'Acaba una carrera': 'Finish a race', 'AL PODIO': 'PODIUM', 'Acaba entre los tres primeros': 'Finish in the top three',
       'PRIMER PUESTO': 'FIRST PLACE', 'Gana una carrera': 'Win a race', 'EN EL AIRE': 'AIRBORNE', 'Haz un truco al saltar una rampa': 'Do a trick off a ramp',
       'RÉCORD BATIDO': 'BEST BEATEN', 'Bate tu récord en la contrarreloj': 'Beat your time trial best',
-      'TRES CIRCUITOS': 'THREE TRACKS', 'Corre en los tres circuitos': 'Race on all three tracks',
+      'TRES CIRCUITOS': 'THREE TRACKS', 'Corre en tres circuitos': 'Race on three tracks',
       'Despierta al gato del banco': 'Wake the cat on the bench', '¡MÚSICA!': 'MUSIC!', 'Pide una canción a FUELLE': 'Ask FUELLE for a song',
-      'BUENA COMPAÑÍA': 'GOOD COMPANY', 'Quédate quieto junto al perro': 'Stand still by the dog',
+      'MÚSICO DE LA PLAZA': 'TOWN MUSICIAN', 'Toca 20 notas con FUELLE': 'Jam 20 notes with FUELLE', 'DEJAR DE TOCAR': 'STOP PLAYING',
+      'BUENA COMPAÑÍA': 'GOOD COMPANY', 'Acaricia al perro sentado a tu lado': 'Pet the dog sitting by you',
       '¡SALPICA!': 'SPLASH!', 'Toca la fuente de la plaza': 'Tap the fountain', '¡PATATA!': 'CHEESE!', 'Hazte una foto en el fotomatón': 'Take a photo booth picture',
       'NUEVA PINTA': 'NEW LOOK', 'Cambia tu pinta en el vestuario': 'Restyle in the wardrobe', 'Juega el canal del día': 'Play the daily channel',
       'CHARCA': 'POND',
@@ -6919,6 +6938,24 @@
       'LA CHARCA: «PATOS DE GOMA AL VUELO»': 'THE POND: “RUBBER DUCKS ALOFT”',
       '¡CHOF!': 'PLOP!',
       '¡TODOS AL AGUA!': 'ALL IN THE POND',
+      // cómo se juega y los ajustes del menú (1.57)
+      'CÓMO SE JUEGA': 'HOW TO PLAY', 'AJUSTES': 'OPTIONS',
+      'Duelos de 3 o 5 canales. Antes de cada canal sale la orden: hazla y suma puntos. Gana quien gane más canales.': 'Duels of 3 or 5 channels. Before each one comes the command: do it to score. Win the most channels to win.',
+      'En la plaza, toca el suelo para andar y una puerta para entrar.': 'In the square, tap the ground to walk and a door to go in.',
+      'En las carreras el kart acelera solo: arrastra el dedo a los lados para girar, bájalo para derrapar y toca el botón para lanzar.': 'In races the kart speeds up alone: drag sideways to steer, slide down to drift and tap the button to throw.',
+      'Cada canal da medallas de bronce, plata y oro por tu mejor marca: se ven en CANALES. Las pegatinas, en el ÁLBUM.': 'Each channel awards bronze, silver and gold for your best score: see them in GUIDE. Stickers go in the ALBUM.',
+      'Los zkcoins son de prueba: no valen dinero real.': 'zkcoins are test coins with no real money value.',
+      'PARA ZURDOS: SÍ': 'LEFTY MODE: ON', 'PARA ZURDOS: NO': 'LEFTY MODE: OFF', 'MENOS MOVIMIENTO: SÍ': 'LESS MOTION: ON', 'MENOS MOVIMIENTO: NO': 'LESS MOTION: OFF',
+      'En las carreras, el joystick a la derecha y el objeto a la izquierda': 'In races, joystick on the right and item button on the left',
+      'La pantalla no tiembla y el flash de la foto es más suave': 'No screen shake and a softer photo flash',
+      'Con poco giro, el kart sigue las curvas y vuelve a la carretera': 'With light steering, the kart follows the turns and the road',
+      // tu kart (1.59)
+      'TU KART': 'MY KART', 'Solo de adorno: corre igual': 'Looks only: same speed', 'PIEZA': 'EXTRA', 'Toca para quitar': 'Tap to remove',
+      'ALERÓN': 'WING', 'LLAMAS': 'FLAMES', 'FAROS': 'LAMPS', 'BANDERÍN': 'PENNANT',
+      'Un oro en CANALES': 'Gold in GUIDE', 'Gana una batalla de GLOBOS': 'Win a BATTLE', 'Récord en tres circuitos': 'Best on 3 tracks',
+      'Acaba 10 carreras': 'Finish 10 races', 'Acaba una contrarreloj': 'Finish a time trial', '3 medallas en CANALES': '3 medals in GUIDE',
+      'Gana un GRAN PREMIO': 'Win a GRAND PRIX',
+      'AMARILLO': 'YELLOW', 'ROSA': 'PINK', 'BLANCO': 'WHITE', 'GRIS OSCURO': 'DARK GREY', '¡PIEZA NUEVA!': 'NEW EXTRA!', '¡COLOR NUEVO!': 'NEW COLOR!',
 
       // --- lo que hay escrito en los decorados -----------------------------------------------------------------
       'SE BUSCA': 'WANTED',
@@ -6994,11 +7031,13 @@
       [/^A (\d+),(\d) s de tu récord$/, '$1.$2 s off your best'], [/^CONTRARRELOJ · CIRCUITO (\d)$/, 'TIME TRIAL · TRACK $1'],
       [/^CARRERA (\d)\/(\d)$/, 'RACE $1/$2'], [/^GRAN PREMIO · CARRERA (\d) DE (\d)$/, 'GRAND PRIX · RACE $1 OF $2'],
       [/^(\d+) PUNTOS$/, '$1 POINTS'], [/^Puesto (\d) de (\d) en la copa$/, 'Cup place: $1 of $2'],
+      [/^QUEDAN (\d)$/, '$1 LEFT'],
       [/^(\d) DE (\d)$/, '$1 OF $2'],
       [/^(\d+) de (\d+)$/, '$1 of $2'],      // las pegatinas del álbum
       [/^Tu mejor tanda: (\d) de (\d)$/, 'Best round: $1 of $2'],
       [/^(\d+) personas lo han jugado hoy$/, '$1 have played it today'],
       [/^TU MARCA: (\d+)$/, 'SCORE: $1'],
+      [/^DUELO · (\d+) zk$/, 'DUEL · $1 zk'],
       // título, placas y vestuario
       [/^Cuota: (\d+),(\d) % · (\d+) zkcoins de prueba$/, 'Share: $1.$2% · $3 test zkcoins'],
       [/^Cuota: (\d+),(\d) % · prueba (.+)$/, 'Share: $1.$2% · test $3'],
@@ -7031,6 +7070,12 @@
       [/^NIVEL (\d)$/, 'LEVEL $1'],
       [/^CANAL (\d+)$/, 'CH $1'],
       [/^CANAL (\d+) · (.+)$/, (m, n, nombre) => 'CH ' + n + ' · ' + tr(nombre)],
+      [/^(.+) · NIVEL (\d)$/, (m, nombre, n) => tr(nombre) + ' · LEVEL ' + n],
+      [/^Medallas: (\d+) de (\d+)$/, 'Medals: $1 of $2'],
+      [/^NIVEL (\d) · PARA SEGUIR: (\d+)$/, 'LEVEL $1 · NEED: $2'],
+      [/^Superados: (\d+) · (\d+) puntos$/, 'Passed: $1 · $2 points'],
+      [/^Tu récord: (\d+) canal(es)? y (\d+) puntos$/, (m, n, s, p) => 'Best: ' + n + ' channel' + (s ? 's' : '') + ', ' + p + ' points'],
+      [/^Te faltan (\d+) para (el bronce|la plata|el oro)$/, (m, n, x) => n + ' more for ' + { 'el bronce': 'bronze', 'la plata': 'silver', 'el oro': 'gold' }[x]],
       // búsqueda, sala y códigos
       [/^BUSCANDO RIVAL(\.+)$/, 'FINDING RIVAL$1'],
       [/^CONECTANDO(\.+)$/, 'CONNECTING$1'],
@@ -7046,7 +7091,10 @@
       [/^(\d+)–(\d+) en canales · contra ti la cuota no cambia$/, 'Channels $1–$2 · share unchanged vs myself'],
       [/^(\d+)–(\d+) en canales · contra el reto de (.+)$/, (m, a, b, nombre) => 'Channels ' + a + '–' + b + ' · vs ' + tr(nombre) + "'s challenge"],
       [/^(\d+)–(\d+) en canales · en directo contra (.+)$/, (m, a, b, nombre) => 'Channels ' + a + '–' + b + ' · live vs ' + tr(nombre)],
-      [/^Canales ganados · Jugador 1: (\d+) · Jugador 2: (\d+)$/, 'Channels won · Player 1: $1 · Player 2: $2'],
+      // por turnos, de 2 a 4
+      [/^JUGADOR (\d)$/, 'PLAYER $1'],
+      [/^¡GANA EL (\d)!$/, 'P$1 WINS!'],
+      [/^Te toca contra la grabación de JUGADOR (\d)$/, "You're up against PLAYER $1's recording"],
       // gritos con números
       [/^¡(RAYO|VALE|PACHORRA)! (\d+),(\d+) s$/, (m, grito, a, b) => ({ RAYO: 'FLASH!', VALE: 'OK!', PACHORRA: 'SLOWPOKE!' })[grito] + ' ' + a + '.' + b + ' s'],
       [/^¡(\d+) SEGUIDAS!$/, '$1 IN A ROW!'],
@@ -7764,6 +7812,10 @@
     // el tercero (1.46), nevado: una curva larga arriba a la derecha, una ese en medio y la vuelta por abajo; tema: los colores (ver TEMAS)
     { puntos: [[300, 400], [900, 250], [1500, 300], [1750, 600], [1600, 950], [1200, 1000], [1000, 1250], [1250, 1500], [1700, 1550],
       [1750, 1800], [1100, 1850], [500, 1750], [250, 1400], [450, 1050], [250, 750]], sal: [900, 250], arboles: [450, -300], tema: 'nieve' },
+    // el cuarto (1.64), la playa al atardecer: la curva larga de la derecha va junto al mar (orilla: su x), abajo una chicane y, a la
+    // izquierda, una lengua hacia dentro con una horquilla. No entra en el Gran Premio, que corre los tres primeros
+    { puntos: [[300, 330], [900, 280], [1450, 300], [1700, 480], [1740, 900], [1680, 1350], [1500, 1700], [1150, 1810], [950, 1810],
+      [820, 1650], [620, 1650], [380, 1580], [280, 1250], [700, 1150], [900, 850], [450, 650]], sal: [900, 280], arboles: [450, -300], tema: 'playa', orilla: 1970 },
   ];
   C.CIRCUITOS = CIRCUITOS.length;
   let via = [], N = 1;
@@ -7835,7 +7887,7 @@
   };
   C.usa(0);
 
-  // Una carrera nueva. `quienes` tiene un sitio por kart: { quien: 'yo' | 'otro' | 'casa', nombre, aspecto, color, peer }.
+  // Una carrera nueva. `quienes` tiene un sitio por kart: { quien: 'yo' | 'otro' | 'casa', nombre, aspecto, color, peer, pieza }.
   // La semilla reparte cómo conduce cada kart de la casa: con la misma semilla, todos los móviles ven a la casa igual.
   C.nueva = function (semilla, quienes) {
     C.usa(semilla % CIRCUITOS.length);
@@ -7851,20 +7903,30 @@
   };
 
   C.acelera = (k, n) => { k.turbo = Math.max(k.turbo, n); k.v += 1.5; };      // un turbo de n pasos
-  // El derrape (solo el mío): con el giro puesto al mismo lado más de DERRAPE pasos y a más del 60 % de la punta, el kart se cruza,
-  // gira más cerrado y carga chispas (azules a CHISPA[0] pasos, naranjas a CHISPA[1]); al soltar o cambiar de lado, miniturbo.
-  const DERRAPE = 21, CHISPA = [48, 108];
+  // El derrape (solo el mío), desde la 1.51 solo cuando se pide (k.pide: el joystick llevado hacia abajo) girando a un lado y a más
+  // del 60 % de la punta: el kart se cruza, gira más cerrado y carga chispas (azules a CHISPA[0] pasos, naranjas a CHISPA[1]); al
+  // soltar, miniturbo. Antes se cruzaba solo al mantener el giro al tope, y el dueño lo encontró difícil de llevar.
+  const CHISPA = [48, 108];
   function derrapa(k, giro, ev) {
-    const s = giro > 0.8 ? 1 : giro < -0.8 ? -1 : 0;      // se empieza con el joystick casi al tope: en las curvas suaves no se cruza solo
-    if (k.derrape) {      // derrapando, el joystick abre (poco giro) o cierra (todo) la curva; se suelta al llevarlo al centro o al otro lado
-      if (giro * k.derrape > 0.15) { k.carga++; return k.derrape * (0.45 + 0.9 * Math.abs(giro)); }
+    if (k.derrape) {      // derrapando, el joystick abre (al centro o al otro lado) o cierra (todo) la curva
+      if (k.pide) { k.carga++; return k.derrape * (0.45 + 0.9 * Math.max(0, giro * k.derrape)); }
       if (k.carga >= CHISPA[0]) { C.acelera(k, k.carga >= CHISPA[1] ? 70 : 30); ev.push('miniturbo'); }
       k.derrape = k.carga = 0;
     }
-    k.sost = s && s === k.lado ? k.sost + 1 : 0; k.lado = s;
-    if (k.sost > DERRAPE && k.v > VMAX * k.max * 0.6) k.derrape = s;
+    if (k.pide && Math.abs(giro) > 0.4 && k.v > VMAX * k.max * 0.6) k.derrape = Math.sign(giro);
     return giro;
   }
+  // La ayuda al volante (1.51), solo la de mi kart: con poco dedo, el kart sigue las curvas por donde va (sin llevarle al centro) y,
+  // si se sale, vuelve a la carretera; con todo el dedo, manda quien juega. Y el giro se suaviza un poco: un pulgar que tiembla no
+  // hace eses.
+  C.volante = function (k, giro, ayudar) {      // ayudar: false, solo se suaviza
+    const p = via[k.i], lat = -(k.x - p.x) * Math.sin(p.a) + (k.y - p.y) * Math.cos(p.a);
+    const q = C.lado(k.i + 12 + Math.round(k.v * 1.5), Math.max(-0.7, Math.min(0.7, lat / C.ANCHO)) * C.ANCHO);
+    const d = Math.atan2(q[1] - k.y, q[0] - k.x) - k.a, ayuda = Math.max(-1, Math.min(1, Math.atan2(Math.sin(d), Math.cos(d)) * 3));
+    const g = Math.max(-1, Math.min(1, giro + (ayudar === false ? 0 : ayuda * 0.6 * (1 - Math.abs(giro)))));
+    k.suave = (k.suave || 0) + (g - (k.suave || 0)) * 0.35;
+    return k.suave;
+  };
 
   // Un paso (1/60 s) de un kart. giro: de -1 (izquierda) a 1 (derecha). Devuelve lo que le ha pasado: 'turbo', 'palomitas', 'miniturbo'.
   C.paso = function (k, giro) {
@@ -7872,7 +7934,7 @@
     if (k.gira > 0) { k.gira--; giro = 0; k.derrape = k.carga = k.sost = 0; }      // trompeando no se gira y el derrape se pierde
     else if (k.quien === 'yo') giro = derrapa(k, giro, ev);
     const p = via[k.i], dx = k.x - p.x, dy = k.y - p.y, d = Math.hypot(dx, dy);
-    const tope = VMAX * k.max * (k.turbo > 0 ? 1.5 : k.foco > 0 ? 1.3 : 1) * (d > C.ANCHO && !k.foco ? 0.45 : 1) * (k.gira > 0 ? 0.4 : 1);      // fuera de la carretera, la hierba frena (con el foco, no)
+    const tope = VMAX * k.max * (k.turbo > 0 ? 1.5 : k.foco > 0 ? 1.3 : 1) * (d > C.ANCHO && !k.foco ? 0.7 : 1) * (k.gira > 0 ? 0.4 : 1);      // fuera de la carretera, la hierba frena (con el foco, no); desde la 1.51, menos
     k.v += (tope - k.v) * (k.v < tope ? 0.03 : 0.1);
     k.a += giro * GIRO * Math.min(1, k.v / 3);
     k.x += Math.cos(k.a) * k.v; k.y += Math.sin(k.a) * k.v;
@@ -7923,8 +7985,8 @@
   // nada le pare ni la hierba le frene, y a quien toca le hace trompear.
   C.OBJETOS = [['turbo', 1], ['turbo', 3], ['palomitas', 1], ['antena', 1], ['mando', 1], ['foco', 1]];
   const REPARTO = [[15, 0, 45, 30, 10, 0], [25, 10, 20, 15, 30, 0], [25, 30, 5, 5, 20, 15]];      // pesos de cada objeto (suman 100) delante, en medio y detrás
-  C.sorteo = function (pos, r = Math.random() * 100) {
-    const p = REPARTO[Math.min(2, Math.floor((pos - 1) * 3 / C.PLAZAS))];
+  C.ATAQUE = [0, 0, 40, 0, 40, 20];      // la batalla de globos (1.51): solo lo que hace trompear, en cualquier puesto (car.pesos)
+  C.sorteo = function (pos, r = Math.random() * 100, p = REPARTO[Math.min(2, Math.floor((pos - 1) * 3 / C.PLAZAS))]) {
     let j = 0;
     while (j < p.length - 1 && r >= p[j]) r -= p[j++];
     return C.OBJETOS[j][0] === 'mando' && pos === 1 ? C.OBJETOS[2] : C.OBJETOS[j];      // el primero no tiene a quién tirarlo: palomitas
@@ -7934,7 +7996,7 @@
   // Se llama a cada paso.
   C.objetosCasa = function (car, k, caja) {
     if (caja && !k.cubo) {
-      const [que, n] = C.sorteo(C.orden(car).indexOf(k) + 1, ZZ.azar(car.semilla + car.n * 977 + k.s * 7919)() * 100);
+      const [que, n] = C.sorteo(C.orden(car).indexOf(k) + 1, ZZ.azar(car.semilla + car.n * 977 + k.s * 7919)() * 100, car.pesos);
       if (que === 'turbo') C.acelera(k, n > 1 ? 150 : 75);
       else if (que === 'antena') k.escudo = 360;
       else if (que === 'mando') C.lanza(car, k);
@@ -7963,7 +8025,7 @@
       let mi = m.i, md = 1e12;
       for (let j = -4; j <= 14; j++) { const p = via[vuelta(m.i + j)], e = (p.x - m.x) ** 2 + (p.y - m.y) ** 2; if (e < md) { md = e; mi = vuelta(m.i + j); } }
       m.i = mi;
-      const k = car.karts.find(o => o !== m.de && !o.fin && o.quien !== 'fantasma' && (o.x - m.x) ** 2 + (o.y - m.y) ** 2 < 32 * 32);
+      const k = car.karts.find(o => o !== m.de && !o.fin && o.quien !== 'fantasma' && o.globos !== 0 && (o.x - m.x) ** 2 + (o.y - m.y) ** 2 < 32 * 32);
       if (k) { dan.push([k, m.de]); return false; }
       return --m.vida > 0;
     });
@@ -7980,7 +8042,7 @@
     const ks = car.karts, chocan = new Set();
     for (let a = 0; a < ks.length; a++) for (let b = a + 1; b < ks.length; b++) {
       const p = ks[a], q = ks[b];
-      if (p.quien === 'fantasma' || q.quien === 'fantasma') continue;
+      if (p.quien === 'fantasma' || q.quien === 'fantasma' || p.globos === 0 || q.globos === 0) continue;      // ni el fantasma ni quien se ha quedado sin globos
       const dx = q.x - p.x, dy = q.y - p.y, d2 = dx * dx + dy * dy;
       if (d2 >= CHOQUE * CHOQUE || d2 < 1e-6) continue;
       if (p.quien === 'otro' || q.quien === 'otro') {
@@ -8038,14 +8100,16 @@
     // y mi kart, lanzado, con el giro puesto 2,3 s a la derecha, derrapa hasta las chispas naranjas y al soltar sale con miniturbo largo
     const yo = C.nueva(1, [{ quien: 'yo' }]).karts[0];
     yo.v = 6;
-    for (n = 0; n < 140; n++) C.paso(yo, 1);
+    yo.pide = true; for (n = 0; n < 140; n++) C.paso(yo, 1);
+    yo.pide = false;
     const cargado = yo.derrape === 1 && yo.carga >= CHISPA[1], ev = C.paso(yo, 0);
     console.assert(cargado && !yo.derrape && ev.includes('miniturbo') && yo.turbo >= 69, 'carrera: un derrape largo deja un miniturbo al soltar');
     // la casa saca de la caja lo mismo en todos los móviles: misma carrera, mismo paso y mismo kart, mismo objeto
     const caja = () => { const c = C.nueva(7, [{ quien: 'casa' }]), k = c.karts[0]; c.n = 300; C.objetosCasa(c, k, true); return [k.turbo, k.escudo, k.cubo]; };
     console.assert(String(caja()) === String(caja()) && caja().some(v => v > 0), 'carrera: la casa usa lo de la caja igual en todos los móviles');
     // los repartos suman 100; un mando lanzado alcanza al kart de delante y le hace trompear; dos karts montados se apartan
-    console.assert(REPARTO.every(p => p.length === C.OBJETOS.length && p.reduce((a, b) => a + b) === 100), 'carrera: cada reparto de la caja suma 100');
+    console.assert(REPARTO.concat([C.ATAQUE]).every(p => p.length === C.OBJETOS.length && p.reduce((a, b) => a + b) === 100), 'carrera: cada reparto de la caja suma 100');
+    console.assert([0, 39, 40, 79, 80, 99].every(r => ['palomitas', 'mando', 'foco'].includes(C.sorteo(5, r, C.ATAQUE)[0])), 'carrera: en la batalla de globos la caja solo da para atacar');
     const c2 = C.nueva(3, [{ quien: 'yo' }, { quien: 'casa' }]), [a, b] = c2.karts;
     b.x = a.x + Math.cos(a.a) * 200; b.y = a.y + Math.sin(a.a) * 200; b.i = vuelta(a.i + 20); b.vuelta = a.vuelta + (b.i < a.i ? 1 : 0);      // si pasa la salida, va una vuelta más
     C.lanza(c2, a);
@@ -8070,12 +8134,20 @@
   const CIELO = T.mezcla(T.AZUL, T.PAPEL, 0.5), BRUMA = T.mezcla(T.AZUL, T.PAPEL, 0.84), NARANJA = T.mezcla(T.ROJO, T.AMARILLO, 0.45);
   const rgba =(h, a) => { const n = parseInt(h.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')'; };
   const px32 = h => { const n = parseInt(h.slice(1), 16); return (0xFF000000 | (n & 255) << 16 | (n & 0xFF00) | n >> 16) >>> 0; };      // un color como lo guarda ImageData (little-endian)
-  // Los colores de cada circuito (1.46): el césped, sus franjas, el cielo, la neblina y los dos montes; el nevado, además, nieva
+  // Los colores de cada circuito (1.46): el césped, sus franjas, el cielo, la neblina y los dos montes; el nevado, además, nieva.
+  // La playa (1.64), en vez de montes, lleva el mar (mar: su color), el sol bajo (sol: hacia dónde está) y nubes rosas.
+  const ARENA = T.mezcla(T.AMARILLO, T.PAPEL, 0.55);
   const TEMAS = {
     verde: { cesped: CESPED, franja: FRANJA, cielo: CIELO, bruma: BRUMA, montes: [T.mezcla(T.VIOLETA, T.PAPEL, 0.62), T.mezcla(T.MENTA, T.TINTA, 0.12)] },
     nieve: { cesped: '#EAF2FB', franja: '#D8E5F3', cielo: T.mezcla(T.AZUL, T.PAPEL, 0.6), bruma: '#EEF4FB', montes: [T.mezcla(T.AZUL, T.PAPEL, 0.7), '#F4F8FE'], nieve: true },
+    playa: { cesped: ARENA, franja: T.mezcla(ARENA, NARANJA, 0.14), cielo: T.mezcla('#F6A7D5', T.VIOLETA, 0.35), bruma: T.mezcla(NARANJA, T.PAPEL, 0.5),
+      mar: T.mezcla(T.mezcla(T.AZUL, T.VIOLETA, 0.35), T.PAPEL, 0.2), sol: 0.25, nube: T.mezcla('#F6A7D5', T.PAPEL, 0.45) },
   };
-  for (const k in TEMAS) { TEMAS[k].pc = px32(TEMAS[k].cesped); TEMAS[k].pf = px32(TEMAS[k].franja); }
+  for (const k in TEMAS) {
+    const te = TEMAS[k];
+    te.pc = px32(te.cesped); te.pf = px32(te.franja);
+    if (te.mar) { te.pm = px32(te.mar); te.po = px32(T.mezcla(te.mar, T.PAPEL, 0.3)); }      // el mar y sus olas, fuera de la pista
+  }
   const tema = () => TEMAS[actual.tema || 'verde'];
   const bruma = z => Math.max(0, Math.min(1, (z - 350) / 1600));      // cuánto se pierde en la neblina lo que está a z
 
@@ -8089,7 +8161,7 @@
       const x = rng.entre(borde, C.W - borde), y = rng.entre(borde, C.W - borde), r = rng.entre(26, 52);
       let cerca = 1e12;
       for (let j = 0; j < N; j += 3) cerca = Math.min(cerca, (via[j].x - x) ** 2 + (via[j].y - y) ** 2);
-      if (cerca >= (VALLA + r + 20) ** 2) C.arboles.push({ x, y, r, pino: t % 4 === 0, c: T.mezcla(T.MENTA, T.TINTA, 0.25 + (t % 3) * 0.08) });
+      if (cerca >= (VALLA + r + 20) ** 2 && x < (actual.orilla || 1e9) - 2 * r) C.arboles.push({ x, y, r, pino: t % 4 === 0, c: T.mezcla(T.MENTA, T.TINTA, 0.25 + (t % 3) * 0.08) });
     }
   }
   // Lo demás de junto a la pista. libre(p, d): el punto p está a d o más de toda la línea del centro (no pisa otro tramo).
@@ -8131,6 +8203,12 @@
     g.fillStyle = te.cesped; g.fillRect(0, 0, C.W, C.W);
     g.fillStyle = te.franja;      // franjas en la hierba: se nota la velocidad
     for (let x = -C.W; x < C.W; x += 180) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 90, 0); g.lineTo(x + 90 + C.W, C.W); g.lineTo(x + C.W, C.W); g.fill(); }
+    if (actual.orilla) {      // la playa: la orilla ondulada (en los bordes, recta, como el mar de fuera), la arena mojada, el mar y la espuma
+      const o = actual.orilla, orilla = () => { g.beginPath(); for (let y = 0; y <= C.W; y += 20) g.lineTo(o + 12 * Math.sin(y * Math.PI / 200), y); };
+      orilla(); g.strokeStyle = T.mezcla(te.cesped, T.TINTA, 0.16); g.lineWidth = 80; g.stroke();
+      orilla(); g.lineTo(C.W + 20, C.W); g.lineTo(C.W + 20, 0); g.fillStyle = te.mar; g.fill();
+      orilla(); g.strokeStyle = T.PAPEL; g.lineWidth = 12; g.stroke();
+    }
     const camino = () => { g.beginPath(); via.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath(); };
     g.lineJoin = 'round';
     camino(); g.strokeStyle = T.TINTA; g.lineWidth = 2 * C.ANCHO + 36; g.stroke();
@@ -8159,7 +8237,7 @@
   const bandas = [{}, {}];
   const funde = (p, q, f) => ((p & 0xFF00FF) * (256 - f) + (q & 0xFF00FF) * f) >>> 8 & 0xFF00FF | ((p & 0xFF00) * (256 - f) + (q & 0xFF00) * f) >>> 8 & 0xFF00;      // de p a q, f de 0 a 256 (sin alfa)
   function pintaSuelo(g, cx, cy, cs, sn, F, hor, x0, w, H) {
-    const niv = pista(), te = tema(), d0 = Math.max(2, Math.sqrt(w * (H - hor) / 180000)), yb = ALTO * d0 * 1.5;      // yb: donde empieza la de cerca
+    const niv = pista(), te = tema(), mar = actual.orilla || 1e9, d0 =Math.max(2, Math.sqrt(w * (H - hor) / 180000)), yb = ALTO * d0 * 1.5;      // yb: donde empieza la de cerca
     for (let n = 0; n < 2; n++) {
       // cada banda baja un punto de la de cerca de más: al estirarla, su borde de abajo puede salir transparente y se vería una raya
       const b = bandas[n], d = d0 * (n + 1), y0 = n ? yb : 0, bw = Math.ceil(w / d), bh = Math.ceil(((n ? H - hor : yb) + 2 * d0 - y0) / d);
@@ -8179,8 +8257,8 @@
             px[o] = funde(funde(tex[k], tex[k + 1], f), funde(tex[k + l], tex[k + l + 1], f), (fv - v) * 256 | 0) | 0xFF000000;
             continue;
           }
-          const u = wx * e | 0, v = wy * e | 0;      // fuera de la pista, césped con las mismas franjas
-          px[o] = u >= 0 && v >= 0 && u < l && v < l ? tex[v * l + u] : (wx - wy + 1080020) % 180 < 90 ? te.pf : te.pc;
+          const u = wx * e | 0, v = wy * e | 0;      // fuera de la pista, césped con las mismas franjas (en la playa, pasada la orilla, mar con olas)
+          px[o] = u >= 0 && v >= 0 && u < l && v < l ? tex[v * l + u] : wx > mar ? (wx % 160 < 12 ? te.po : te.pm) : (wx - wy + 1080020) % 180 < 90 ? te.pf : te.pc;
         }
       }
       b.c.getContext('2d').putImageData(b.img, 0, 0);
@@ -8208,11 +8286,33 @@
     const te = tema(), gr = g.createLinearGradient(0, 0, 0, hor);
     gr.addColorStop(0, te.cielo); gr.addColorStop(1, te.bruma);
     g.fillStyle = gr; g.fillRect(x0, 0, w, hor + 1);
+    const sol = te.sol === undefined ? -1e9 : donde(te.sol), rs = 84 * F / FOCO;      // el sol, grande y bajo: el mar le tapa la parte de abajo
+    if (sol > x0 - 2 * rs && sol < x0 + w + 2 * rs) {
+      T.circ(g, sol, hor - 30, rs * 1.6); g.fillStyle = rgba(T.AMARILLO, 0.22); g.fill();
+      T.circ(g, sol, hor - 30, rs); T.pinta(g, T.mezcla(T.AMARILLO, NARANJA, 0.35), 3);
+    }
     for (const n of NUBES) {
       const x = donde(n.a + t * 0.0002), y = hor * n.y, r = n.r * F / FOCO, bolas = [[-1.3, 0.25, 0.75], [0, -0.25, 1.1], [1.2, 0.2, 0.8]];
       if (x < x0 - 4 * r || x > x0 + w + 4 * r) continue;
       g.fillStyle = T.TINTA; for (const b of bolas) { T.circ(g, x + b[0] * r, y + b[1] * r, b[2] * r + 3); g.fill(); }
-      g.fillStyle = T.PAPEL; for (const b of bolas) { T.circ(g, x + b[0] * r, y + b[1] * r, b[2] * r); g.fill(); }
+      g.fillStyle = te.nube || T.PAPEL; for (const b of bolas) { T.circ(g, x + b[0] * r, y + b[1] * r, b[2] * r); g.fill(); }
+    }
+    if (te.mar) {      // la playa: gaviotas (todas en un trazo), el mar en el horizonte y, bajo el sol, su reflejo
+      g.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const x = donde(te.sol + 0.3 + i * 1.25 + Math.sin(t * 0.003 + i) * 0.06), y = hor * (0.3 + 0.09 * (i % 3)) + Math.sin(t * 0.02 + i * 2) * 5;
+        const a = 10 * F / FOCO, b = Math.sin(t * 0.16 + i * 1.7) * a * 0.45;      // b: el aleteo
+        if (x < x0 - 2 * a || x > x0 + w + 2 * a) continue;
+        g.moveTo(x - a, y - b); g.quadraticCurveTo(x - a * 0.5, y - a * 0.6, x, y); g.quadraticCurveTo(x + a * 0.5, y - a * 0.6, x + a, y - b);
+      }
+      T.linea(g, 3);
+      monte(g, an, F, hor, x0, w, 22, 2.5, [9, 14, 23], te.mar);
+      if (sol > x0 - rs && sol < x0 + w + rs) {
+        g.beginPath();
+        for (let j = 0; j < 3; j++) { const m = rs * (0.75 - j * 0.22); g.moveTo(sol - m, hor - 15 + j * 6); g.lineTo(sol + m, hor - 15 + j * 6); }
+        T.linea(g, 3, T.AMARILLO);
+      }
+      return;
     }
     monte(g, an, F, hor, x0, w, 40, 24, [3, 5, 11], te.montes[0]);
     for (const c of CASAS) {      // el pueblo, con su torre del reloj
@@ -8243,9 +8343,24 @@
     if (!difusa) { difusa = g.createRadialGradient(0, 0, 0, 0, 0, 1); difusa.addColorStop(0, rgba(T.TINTA, 0.34)); difusa.addColorStop(0.55, rgba(T.TINTA, 0.2)); difusa.addColorStop(1, rgba(T.TINTA, 0)); }
     g.save(); g.scale(rx, ry); T.circ(g, 0, 0, 1); g.fillStyle = difusa; g.fill(); g.restore();
   }
+  // La palmera de la playa (1.64): el tronco curvo e inclinado, las hojas en un solo camino (un fill) y, de cerca, tres cocos.
+  const HOJAS = [[-1.7, 0.75], [-1.25, -0.2], [-0.35, -0.8], [0.5, -0.65], [1.35, -0.1], [1.7, 0.8]], TRONCO = T.mezcla('#8A5530', T.AMARILLO, 0.3);
+  function palmera(g, q, l) {
+    const r = q.r, x = (q.x % 2 < 1 ? 0.55 : -0.55) * r, y = -3.2 * r;      // x, y: la copa
+    g.beginPath(); g.moveTo(-0.17 * r, 0); g.quadraticCurveTo(-0.14 * r, -1.8 * r, x - 0.08 * r, y);
+    g.lineTo(x + 0.08 * r, y); g.quadraticCurveTo(0.14 * r, -1.8 * r, 0.17 * r, 0); g.closePath(); T.pinta(g, TRONCO, l);
+    g.beginPath();
+    for (const [dx, dy] of HOJAS) {      // cada hoja, un arco de la copa a la punta, abombado hacia arriba
+      const px = x + dx * r, py = y + dy * r, mx = (x + px) / 2, my = (y + py) / 2, n = Math.hypot(dx, dy), ux = dy / n * (dx > 0 ? 1 : -1), uy = -Math.abs(dx) / n;
+      g.moveTo(x, y); g.quadraticCurveTo(mx + ux * 0.55 * r, my + uy * 0.55 * r, px, py); g.quadraticCurveTo(mx + ux * 0.12 * r, my + uy * 0.12 * r, x, y);
+    }
+    T.pinta(g, q.c, l);
+    if (l < 2.5) { g.beginPath(); for (const s of [-1, 0, 1]) { g.moveTo(x + s * 0.2 * r + 0.15 * r, y + 0.2 * r); g.arc(x + s * 0.2 * r, y + 0.2 * r, 0.15 * r, 0, 2 * Math.PI); } T.pinta(g, '#6B4423', l); }
+  }
   function arbol(g, q, l, ap) {
     const r = q.r;
     sombra(g, r, r * ap + 2);
+    if (tema().mar) return palmera(g, q, l);
     T.rr(g, -r * 0.13, -r * 1.2, r * 0.26, r * 1.2, r * 0.1); T.pinta(g, '#8A5530', l);
     const nieve = tema().nieve;      // en el nevado, con nieve encima
     if (q.pino) {
@@ -8428,7 +8543,7 @@
   function particulas(yo, t) {
     for (let n = Math.min(4, t - pt); n > 0; n--) {
       const q = via[yo.i], fuera = (yo.x - q.x) ** 2 + (yo.y - q.y) ** 2 > C.ANCHO ** 2;
-      if (fuera && yo.v > 1.5) for (let s = -1; s <= 1; s += 2) suelta(yo, s, Math.random() * 1.2, 1 + Math.random() * 1.8, 16, TIERRA[Math.random() * 2 | 0], false);
+      if (fuera && yo.v > 1.5) for (let s = -1; s <= 1; s += 2) suelta(yo, s, Math.random() * 1.2, 1 + Math.random() * 1.8, 16, actual.tema === 'playa' ? T.mezcla(tema().cesped, T.PAPEL, Math.random() * 0.4) : TIERRA[Math.random() * 2 | 0], false);      // en la playa salta arena
       if (yo.derrape && yo.v > 2) suelta(yo, (t + n) % 2 ? 1 : -1, 1.5 + Math.random() * 2, 1.5 + Math.random() * 2.5, 14,
         yo.carga >= CHISPA[1] ? NARANJA : yo.carga >= CHISPA[0] ? T.AZUL : T.PAPEL, true);      // del color de las de las ruedas
       for (const p of PARTES) if (p.vida > 0) {
@@ -8531,9 +8646,18 @@
   const RESPALDO = [[-15, -10.5], [-15, 10.5], [-14, 11.5], [-11, 11.5], [-10.5, 10.5], [-10.5, -10.5], [-11, -11.5], [-14, -11.5]];      // más ancho que el torso
   const PARA_T = [[-28, -14], [-28, 14], [-27, 15.5], [-25, 15.5], [-24.5, 14], [-24.5, -14], [-25, -15.5], [-27, -15.5]], PARA_D = PARA_T.map(p => [8.5 - p[0], p[1]]);
   // Las piezas, con el punto [f, s] por el que se ordenan de lejos a cerca, y cuál son. Las de encima de la bañera (B: escapes,
-  // respaldo, quien conduce, volante y antena) van siempre justo después de ella: si no, las taparía.
-  const PIEZAS_A = [[-5, 0, 0], [-15, -22, 1], [-15, 22, 2], [19.5, -19.5, 3], [19.5, 19.5, 4], [3, -15.5, 5], [3, 15.5, 6], [23, 0, 7], [34.75, 0, 8], [-26.25, 0, 9]];
-  const PIEZAS_B = [[-22, 0, 10], [-12.75, 0, 11], [-4, 0, 12], [5, 0, 13], [-21, 10, 14]];
+  // respaldo, quien conduce, volante, antena y alerón) van siempre justo después de ella: si no, las taparía. 15 a 17: los adornos
+  // de «tu kart» (1.59), que solo lleva el mío (k.pieza): el alerón y los dos faros.
+  const PIEZAS_A = [[-5, 0, 0], [-15, -22, 1], [-15, 22, 2], [19.5, -19.5, 3], [19.5, 19.5, 4], [3, -15.5, 5], [3, 15.5, 6], [23, 0, 7], [34.75, 0, 8], [-26.25, 0, 9],
+    [8, -15.5, 16], [8, 15.5, 17]];
+  const PIEZAS_B = [[-22, 0, 10], [-12.75, 0, 11], [-4, 0, 12], [5, 0, 13], [-21, 10, 14], [-24, 0, 15]];
+  const ALERON = [[-27, -18], [-27, 18], [-21.5, 18], [-21.5, -18]];
+  // Las llamas pintadas: una silueta de lenguas (u, de -1 a 1, a lo ancho; v, de 0 a 1, de la base a la punta) que xy(u, v) lleva a
+  // la cara donde se pintan; dentro, otra más pequeña y amarilla.
+  const FLAMA = [[-1, 0], [-0.85, 0.55], [-0.6, 0.3], [-0.4, 0.9], [-0.15, 0.45], [0, 1], [0.15, 0.45], [0.4, 0.9], [0.6, 0.3], [0.85, 0.55], [1, 0]];
+  function llamas(g, xy, l) {
+    for (const [c, e] of [[NARANJA, 1], [T.AMARILLO, 0.55]]) { g.beginPath(); for (const p of FLAMA) g.lineTo(...xy(p[0] * e, p[1] * e)); g.closePath(); T.pinta(g, c, l * 0.6); }
+  }
   const lejosACerca = (p, q) => kz(q[0], q[1]) - kz(p[0], p[1]);
   // Un kart. rel: hacia dónde va respecto a quien lo mira (0, de espaldas; ±π, de frente; positivo, con el morro a la derecha).
   // inc: lo que se inclina; bote: lo que se levanta del suelo (la sombra se queda); l: el trazo; ap: lo que se ve desde arriba.
@@ -8576,6 +8700,7 @@
         case 7:      // el morro, con los faros
           pieza(g, MORRO, 3, 8.5, col, l);
           if (cr < -0.2 && !lejos) { g.beginPath(); disco(g, 32.6, -4.6, 6, 1.9); disco(g, 32.6, 4.6, 6, 1.9); T.pinta(g, T.AMARILLO, l * 0.7); }
+          if (k.pieza === 'llamas' && fino) llamas(g, (u, v) => [kx(32 - v * 16, u * 5), ky(32 - v * 16, u * 5, 8.6)], l);      // encima, de la punta hacia atrás
           break;
         case 8: case 9: if (!lejos) pieza(g, id === 8 ? PARA_D : PARA_T, 2, 5.5, BLANCO, l); break;
         case 10: {      // los dos escapes, que con turbo echan la llama
@@ -8594,7 +8719,8 @@
         }
         case 11:      // el respaldo, como la trasera de una tele, con su rejilla
           pieza(g, RESPALDO, 12, 20.5, ASIENTO, l);
-          if (cr > 0.3 && fino) { g.beginPath(); for (let h = 14; h < 19.5; h += 2.2) { g.moveTo(kx(-15.1, -6), ky(-15.1, -6, h)); g.lineTo(kx(-15.1, 6), ky(-15.1, 6, h)); } T.linea(g, l * 0.8); }
+          if (cr > 0.3 && fino && k.pieza === 'llamas') llamas(g, (u, v) => [kx(-15.1, u * 9), ky(-15.1, u * 9, 12.6 + v * 7.4)], l);      // por detrás, donde se ve corriendo
+          else if (cr > 0.3 && fino) { g.beginPath(); for (let h = 14; h < 19.5; h += 2.2) { g.moveTo(kx(-15.1, -6), ky(-15.1, -6, h)); g.lineTo(kx(-15.1, 6), ky(-15.1, 6, h)); } T.linea(g, l * 0.8); }
           break;
         case 12:      // quien conduce, sentado: el cuerpo acaba en el borde del hueco, y de ahí para abajo no se ve
           if (a) {
@@ -8613,7 +8739,25 @@
           if (!lejos) {
             const x = kx(-21, 10), y = ky(-21, 10, 12), x2 = kx(-23, 10) + Math.sin(t * 0.3 + k.s) * 2 * Math.min(1, k.v / 3), y2 = ky(-23, 10, 44);
             g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x, (y + y2) / 2, x2, y2); T.linea(g, l * 1.4);
+            if (k.pieza === 'banderin') {      // el banderín, que ondea hacia fuera: no tapa a quien conduce
+              const d = x > 0 ? 1 : -1;
+              T.poli(g, [[x2, y2 + 2], [x2 + d * 17, y2 + 7 + Math.sin(t * 0.35 + k.s) * 2.5], [x2 + 0.4 * (x - x2), y2 + 13]]); T.pinta(g, T.AMARILLO, l * 0.9);
+            }
             T.circ(g, x2, y2, 2.6); T.pinta(g, T.ROJO, l * 0.9);
+          }
+          break;
+        case 15:      // el alerón: una tabla sobre un pie, detrás del asiento
+          if (k.pieza === 'aleron' && !lejos) {
+            g.beginPath(); g.moveTo(kx(-23.5, 0), ky(-23.5, 0, 12)); g.lineTo(kx(-24, 0), ky(-24, 0, 25)); T.linea(g, 4 + 2 * l); T.linea(g, 4, CROMO);
+            pieza(g, ALERON, 25, 28.5, col, l);
+          }
+          break;
+        case 16: case 17:      // los faros: dos bolas sobre un palo, delante de los pontones, con el cristal hacia delante
+          if (k.pieza === 'faros' && !lejos) {
+            const s = id === 16 ? -15.5 : 15.5;
+            g.beginPath(); g.moveTo(kx(8, s), ky(8, s, 8.5)); g.lineTo(kx(8, s), ky(8, s, 11)); T.linea(g, 2.5 + 2 * l); T.linea(g, 2.5, CROMO);
+            T.circ(g, kx(8, s), ky(8, s, 14), 4.5); T.pinta(g, CROMO, l);
+            if (cr < -0.1) { g.beginPath(); disco(g, 9.8, s, 14, 3.1); T.pinta(g, T.AMARILLO, l * 0.7); }
           }
           break;
       }
@@ -8633,10 +8777,10 @@
       }
     }
   }
-  // Un kart parado fuera de la carrera (el del garaje de la plaza): en (x, y), el suelo bajo su centro, a e veces su tamaño.
-  C.kartSuelto = function (g, x, y, e, color, rel, bote, t) {
+  // Un kart parado fuera de la carrera (el del garaje de la plaza, el de «tu kart»): en (x, y), el suelo bajo su centro, a e veces su tamaño.
+  C.kartSuelto = function (g, x, y, e, color, rel, bote, t, pieza) {
     g.save(); g.translate(x, y); g.scale(e, e);
-    kart(g, { color, s: 0, v: 0, gira: 0, turbo: 0, escudo: 0, derrape: 0 }, rel, 0, bote, 1.2, 0.34, t);
+    kart(g, { color, pieza, s: 0, v: 0, gira: 0, turbo: 0, escudo: 0, derrape: 0 }, rel, 0, bote, 1.2, 0.34, t);
     g.restore();
   };
   // El conductor de espaldas, con el origen en el centro de la cabeza, como P.busto: los hombros, la nuca con su pelo
@@ -8710,7 +8854,7 @@
       const cerca = c.q === yo ? 1 : Math.min(1, (c.z - 60) / 40);
       if (cerca <= 0) continue;
       const e = F / c.z, sx = mx + c.s * e, sy = hor + ALTO * e, l = Math.max(0.75, 2.5 / e), ap = ALTO / c.z;
-      g.save(); g.globalAlpha = (1 - bruma(c.z)) * cerca * (c.q.quien === 'fantasma' ? 0.45 : 1);      // el fantasma, transparente
+      g.save(); g.globalAlpha = (1 - bruma(c.z)) * cerca * (c.q.quien === 'fantasma' || c.q.globos === 0 ? 0.45 : 1);      // el fantasma y quien se queda sin globos, transparentes
       if (c.f && c.f.plano) { c.f(g, c.q, t); g.restore(); continue; }      // el arco y las gradas, ya en la pantalla
       g.translate(sx, sy); g.scale(e, e);
       if (c.f) c.f(g, c.q, l, ap, t);
@@ -8991,7 +9135,7 @@
   // El botón «atrás» del móvil (1.41, objetivo 3 de ROADMAP): hace lo mismo que tocar el VOLVER, SALIR, X o PLAZA de la pantalla;
   // si no hay (en mitad de un duelo), nada. En la plaza, la primera vez avisa y la segunda sale de la página. Para que «atrás» no
   // salga a la primera, el historial lleva una entrada de más, que se repone al volver a tocar la pantalla.
-  const ATRAS = ['menuX', 'volver', 'crSalir', 'crFin', 'menu'];
+  const ATRAS = ['menuX', 'volver', 'crSalir', 'crFin', 'pzDeja', 'menu'];
   let trampa = false;
   const ponTrampa = () => { try { history.pushState({ zz: 1 }, ''); trampa = true; } catch (e) { /* sin historial (dentro de claude.ai) */ } };
   window.addEventListener('popstate', () => {
@@ -9103,8 +9247,16 @@
   // --- duelos y rondas -----------------------------------------------------------------------------
   // Lo que se apostaría ahora contra la casa: la mesa elegida, si hay conexión, saldo y cupo.
   const mesaAhora = () => (enLinea && perfil.mesa > 0 && perfil.zk >= perfil.mesa && perfil.apN < APUESTAS_DIA ? perfil.mesa : 0);
+  // La baraja de un duelo contra la casa, sin servidor: los canales de los últimos duelos (rec) van al final y no vuelven enseguida.
+  // sort es estable: el resto sigue barajado. Entre personas no se usa: allí la lista viaja entera de un móvil al otro.
+  function barajaCasa(rng, rec) {
+    const bar = Object.keys(ZZ.canales);
+    for (let i = bar.length - 1; i > 0; i--) { const j = rng.entero(0, i); const x = bar[i]; bar[i] = bar[j]; bar[j] = x; }
+    return bar.sort((a, b) => rec.includes(a) - rec.includes(b));
+  }
+  { const rec = ['cocina', 'recetas', 'magia'], b = barajaCasa(ZZ.azar(7), rec);
+    console.assert(new Set(b).size === b.length && b.length === Object.keys(ZZ.canales).length && b.slice(-3).every(id => rec.includes(id)), 'duelo: los canales de los últimos duelos, al final de la baraja'); }
   function creaDuelo(tipo, idFijo) {
-    const ids = Object.keys(ZZ.canales);
     let d;
     const u = tipo === 'yo' ? guarda.lee('ultimo', null) : null;
     if (u) {
@@ -9118,15 +9270,17 @@
       const c = perfil.cuota;
       const n3 = c < 0.38 ? [1, 1, 2] : c < 0.6 ? [1, 2, 2] : c < 0.8 ? [2, 2, 3] : [2, 3, 3];
       const niveles = perfil.rondas === 5 ? [n3[0], n3[1], n3[1], n3[2], n3[2]] : n3;
-      const bar = ids.slice();
-      for (let i = bar.length - 1; i > 0; i--) { const j = rng.entero(0, i); const x = bar[i]; bar[i] = bar[j]; bar[j] = x; }
+      const bar = barajaCasa(rng, perfil.recientes || []);
       // canal fijo: el mismo canal tres veces, cada una más difícil
       const rondas = (idFijo ? [1, 2, 3] : niveles).map((nv, i) => {
         const id = idFijo || bar[i % bar.length], sem = (semilla + 7919 * (i + 1)) >>> 0, nivel = nv;
         const dest = ZZ.lim(c + rng.campana() * 0.07, 0.08, 0.97);
         return { id, nivel, semilla: sem, grab: ZZ.grabaCasa(ZZ.canales[id], sem, nivel, dest).grab };
       });
-      d = { tipo: 'casa', semilla, rondas, rival: { nombre: 'AJUSTE', etiqueta: 'RIVAL DE LA CASA', sub: 'Un programa a tu nivel: no es una persona', aspecto: P.AJUSTE, color: T.VIOLETA } };
+      // el rival rota entre los de la casa (los de las carreras), y empieza por Ajuste: nunca el mismo dos duelos seguidos
+      perfil.casaN = (perfil.casaN || 0) + 1;
+      const k = CASA_KART[(perfil.casaN + 2) % CASA_KART.length];
+      d = { tipo: 'casa', semilla, rondas, rival: { nombre: k[0], etiqueta: 'RIVAL DE LA CASA', sub: 'Un programa a tu nivel: no es una persona', aspecto: aspectoCasa(k), color: T.VIOLETA } };
     }
     d.i = 0; d.res = []; d.pts = [];
     d.fijo = idFijo || null; d.apuesta = 0;
@@ -9157,11 +9311,36 @@
     return { s: s0, r: niv.map((nv, i) => [bar[i % bar.length], nv]) };
   }
   const rondasDe = def => def.r.map((x, i) => ({ id: x[0], nivel: x[1], semilla: (def.s + 7919 * (i + 1)) >>> 0, grab: null }));
-  // Por turnos, en el mismo móvil: primero juega una persona y luego la otra, contra su grabación.
-  function creaTurnos() {
+  // Por turnos, en el mismo móvil, de 2 a 4: cada persona juega los mismos canales, contra la grabación de la anterior.
+  // tabla[j]: los puntos canal a canal de quien jugó en el turno j.
+  function creaTurnos(n) {
     const def = defVivo();
-    return { tipo: 'turnos', fase: 1, semilla: def.s, yoNombre: 'JUGADOR 1', pintas: [perfil.pinta, (perfil.pinta + 1) % P.PINTAS.length],
-      rondas: rondasDe(def), rival: null, i: 0, res: [], pts: [] };
+    n = n || 2;
+    return { tipo: 'turnos', n, fase: 1, semilla: def.s, yoNombre: 'JUGADOR 1', pintas: Array.from({ length: n }, (_, k) => (perfil.pinta + k) % P.PINTAS.length),
+      rondas: rondasDe(def), rival: null, i: 0, res: [], pts: [], tabla: [] };
+  }
+  // Apunta los puntos de quien acaba de jugar y, si falta alguien, deja su partida como rival de quien sigue.
+  function pasaTurno(d) {
+    d.tabla[d.fase - 1] = d.pts.map(p => p[0]);
+    if (d.fase >= d.n) return false;
+    d.rival = { nombre: 'JUGADOR ' + d.fase, etiqueta: 'EN DIFERIDO', sub: 'Su turno: grabado hace un momento', aspecto: P.PINTAS[d.pintas[d.fase - 1]], color: T.MENTA };
+    d.fase++; d.i = 0; d.res = []; d.pts = [];
+    d.rondas.forEach(r => { r.grab = r.mia; r.mia = null; });
+    d.yoNombre = 'JUGADOR ' + d.fase;
+    return true;
+  }
+  // Cada canal lo gana quien más saca (si empatan arriba, nadie); se ordena por canales ganados y luego por puntos, como el duelo de dos.
+  function ordenTurnos(tabla) {
+    const gana = tabla[0].map((_, i) => { const p = tabla.map(f => f[i]), m = Math.max(...p); return p.indexOf(m) === p.lastIndexOf(m) ? p.indexOf(m) : -1; });
+    const orden = tabla.map((f, j) => ({ j, gan: gana.filter(x => x === j).length, tot: f.reduce((a, b) => a + b, 0) })).sort((a, b) => b.gan - a.gan || b.tot - a.tot || a.j - b.j);
+    return { gana, orden, empate: orden[1].gan === orden[0].gan && orden[1].tot === orden[0].tot };
+  }
+  {
+    const dos = ordenTurnos([[500, 500, 100], [490, 490, 900]]), tres = ordenTurnos([[500, 100, 300], [400, 900, 300], [600, 200, 100]]);
+    console.assert(dos.orden[0].j === 0 && !dos.empate && tres.gana.join() === '2,1,-1' && tres.orden.map(p => p.j).join() === '1,2,0' && ordenTurnos([[3], [3]]).empate, 'por turnos: el orden final');
+    const d = { n: 3, fase: 1, pts: [[5, 0]], rondas: [{ mia: 'a' }], pintas: [0, 1, 2], tabla: [] }, v = [pasaTurno(d), d.rival.nombre, d.yoNombre, d.rondas[0].grab];
+    d.pts = [[6, 5]]; v.push(pasaTurno(d), d.rival.nombre); d.pts = [[7, 6]]; v.push(pasaTurno(d), d.fase);
+    console.assert(v.join() === 'true,JUGADOR 1,JUGADOR 2,a,true,JUGADOR 2,false,3' && d.tabla.join('|') === '5|6|7', 'por turnos: el cambio de turno');
   }
   // En directo: cada uno en su móvil, con los mismos retos. `o` es lo que publica el otro.
   function creaVivo(def, o) {
@@ -9183,9 +9362,10 @@
       rival: def.grab ? new ZZ.Repeticion(canal, def.semilla, def.nivel, def.grab) : null,
       vis: { t: 0, n: 0, esc: A.s, ch: new T.Chispas(), temblor: 0, parada: 0 },
       pYo: 0, pRival: 0, gana: 0, agotado: false,
-      fOrden: (perfil.vistos[def.id] || 0) < 2 ? 132 : 66,   // las dos primeras veces, más tiempo para leer la pista
+      fOrden: (perfil.vistos[def.id] || 0) < 2 || d.tipo === 'turnos' ? 132 : 66,   // las dos primeras veces (por turnos, siempre: cada turno es otra persona), más tiempo para leer la pista
     };
     perfil.vistos[def.id] = (perfil.vistos[def.id] || 0) + 1;
+    if (d.tipo !== 'ensayo') perfil.recientes = [def.id].concat((perfil.recientes || []).filter(x => x !== def.id)).slice(0, 9);      // los 9 últimos: tres duelos de tres
     guardaPerfil();
     A.cola.length = 0; A.dedo = null;
     if (d.tipo === 'vivo') { d.pEnv = 0; publica({ est: 'duelo', a: d.peer, i: d.i, f: 'juego', p: 0 }); }
@@ -9202,7 +9382,7 @@
     const r = A.ronda, v = r.vis;
     v.esc = A.s;
     gg.save();
-    if (v.temblor > 0) gg.translate((Math.random() - 0.5) * v.temblor * 1.5, (Math.random() - 0.5) * v.temblor * 1.5);
+    if (v.temblor > 0 && !quieto) gg.translate((Math.random() - 0.5) * v.temblor * 1.5, (Math.random() - 0.5) * v.temblor * 1.5);
     r.canal.dibuja(gg, r.yo.e, v);
     gg.restore();
     if (!sinMosca) TV.mosca(gg, r.canal);
@@ -9213,6 +9393,7 @@
     const r = A.ronda;
     son.calla();
     r.pYo = r.yo.puntos();
+    if (A.duelo.tipo !== 'turnos') r.med = apuntaMedalla(r.canal.id, r.nivel, r.pYo);      // por turnos no se sabe de quién es el móvil
     r.agotado = r.yo.n >= ZZ.pasosDe(r.canal);
     if (r.rival) {
       r.pRival = r.rival.hastaElFinal();
@@ -9225,20 +9406,13 @@
     const d = A.duelo;
     d.rondas[d.i].mia = A.ronda.yo.grab;
     if (!d.rival) d.pts[d.i] = [A.ronda.pYo, 0];
+    if (d.tipo === 'maraton') { if (!d.vidas) { finMaraton(d); return; } otraRonda(d); }      // el maratón no se acaba hasta perder las vidas
     d.i++;
     if (d.i < d.rondas.length) {
       if (d.tipo === 'vivo') { publica({ est: 'duelo', a: d.peer, i: d.i, f: 'listo', p: 0 }); ir('listos'); } else empiezaRonda();
       return;
     }
-    if (d.tipo === 'turnos' && d.fase === 1) {
-      // ha jugado la primera persona: su turno queda grabado y le toca a la segunda
-      d.fase = 2; d.i = 0; d.res = []; d.pts = [];
-      d.rondas.forEach(r => { r.grab = r.mia; r.mia = null; });
-      d.rival = { nombre: 'JUGADOR 1', etiqueta: 'EN DIFERIDO', sub: 'Su turno: grabado hace un momento', aspecto: P.PINTAS[d.pintas[0] % P.PINTAS.length], color: T.MENTA };
-      d.yoNombre = 'JUGADOR 2';
-      ir('pase');
-      return;
-    }
+    if (d.tipo === 'turnos' && pasaTurno(d)) { ir('pase'); return; }
     if (d.tipo === 'dia') { guarda.pon('diaCierre', { dia: d.dia, grab: d.rondas[0].mia }); pega('dia'); ir('dia'); return; }      // lo apunta el servidor al entrar en la cartelera
     if (d.tipo === 'reto') {
       // mi partida, convertida en un texto que se puede mandar
@@ -9275,7 +9449,7 @@
         cierraPendiente();
       }
     }
-    A.final = { gana, mias, suyas, tot, antes, ahora: perfil.cuota, zk: zkNeto, apuesta: d.apuesta || 0 };
+    A.final = { gana, mias, suyas, tot, antes, ahora: perfil.cuota, zk: zkNeto, apuesta: d.apuesta || 0, t: d.tipo === 'turnos' ? ordenTurnos(d.tabla) : null };
     ir('final');
   }
 
@@ -9310,6 +9484,7 @@
     if (ln) lineas.push(ln);
     gg.restore();
     lineas.forEach((l, i) => T.texto(gg, l, x, y + i * tam * 1.32, tam, ui(color, { peso: 700, al: centrado ? 'center' : 'left' })));
+    return lineas.length;
   }
 
   // Fondo de las pantallas que no son un canal: color oscuro, rayos y trama.
@@ -9438,13 +9613,14 @@
   // El menú (1.26). Ya no es una pantalla aparte, la del título de la fase 1: es una hoja que sube sobre la plaza, con lo mismo que tenía
   // (a cuántos canales, la mesa, jugar, con un amigo, los canales, contra ti e invitar). Se cierra con la X o tocando fuera.
   function hojaMenu(gg, V) {
-    const z = A.plaza, H = V.h, e = ZZ.e.out3(ZZ.lim((A.t - z.menuT) / 12, 0, 1)), y0 = Math.round(H - 716 * e), cierra = () => { z.menu = false; };
+    const z = A.plaza, H = V.h, e = ZZ.e.out3(ZZ.lim((A.t - z.menuT) / 12, 0, 1)), y0 = Math.round(H - 790 * e), cierra = () => { z.menu = false; };
     const sale = () => { z.menu = false; publica(menuRed); };      // de la plaza se sale a jugar: se deja de publicar el sitio
     gg.fillStyle = 'rgba(23,20,31,' + (0.6 * e).toFixed(2) + ')'; gg.fillRect(V.x0, 0, V.w, H);
     zona('menuF', V.x0, 0, V.w, H, cierra);
-    T.rr(gg, 10, y0, 700, 800, 44); T.pinta(gg, T.PAPEL, 8);
-    zona('menuH', 10, y0, 700, 800, () => {});      // la hoja no deja pasar el toque a lo de detrás
+    T.rr(gg, 10, y0, 700, 880, 44); T.pinta(gg, T.PAPEL, 8);
+    zona('menuH', 10, y0, 700, 880, () => {});      // la hoja no deja pasar el toque a lo de detrás
     T.rr(gg, 320, y0 + 16, 80, 8, 4); T.pinta(gg, T.mezcla(T.PAPEL, T.TINTA, 0.3), 0);
+    if (z.menu !== true) return hojaAyuda(gg, y0, z);      // dentro del menú, «cómo se juega» o los ajustes
     logo(gg, 124, y0 + 82, 0.2, A.t);
     P.busto(gg, 462, y0 + 116 + Math.sin(A.t * 0.05) * 3, 0.64, P.AJUSTE, 'contento', A.t, { ladeo: -0.2 });
     boton(gg, 'menuX', 616, y0 + 40, 70, 58, 'X', T.TINTA, cierra, { tam: 30, fuera: true });
@@ -9467,17 +9643,40 @@
     const fila = [];
     if (guarda.lee('ultimo', null)) fila.push(['contrati', 'CONTRA TI', T.MENTA, () => { sale(); A.duelo = creaDuelo('yo'); ir('buscando'); }]);
     if (enLinea && llaveMia()) fila.push(['invita', 'INVITAR', T.ROJO, invita]);
-    fila.push(['carrera', esperanCarrera() ? '¡TE ESPERAN!' : 'CARRERAS', '#FF9F43', () => { sale(); ir('carrera'); }]);
+    fila.push(['carrera', esperanCarrera() ? '¡TE ESPERAN!' : 'CARRERAS', '#FF9F43', () => { sale(); ir('garaje'); }]);
     fila.push(['album', 'ÁLBUM', T.VIOLETA, () => { publica(menuRed); ir('album'); }]);
     const an = (652 - 12 * (fila.length - 1)) / (fila.length || 1);
     const tam = Math.min(27, ...fila.map(b => 27 * (an - 22) / T.ancho(gg, b[1], 27)));      // con cuatro botones, la letra encoge hasta que cabe la más larga
     fila.forEach((b, i) => boton(gg, b[0], 34 + i * (an + 12), y0 + 520, an, 70, b[1], b[2], b[3], { tam, fuera: true }));
+    boton(gg, 'comoJuega', 34, y0 + 608, 400, 58, 'CÓMO SE JUEGA', T.TINTA, () => { z.menu = 'ayuda'; }, { tam: 24, fuera: true });
+    boton(gg, 'ajustes', 446, y0 + 608, 240, 58, 'AJUSTES', T.TINTA, () => { z.menu = 'ajustes'; }, { tam: 24, fuera: true });
     // la racha de días seguidos, la misión del día y la de grupo: las cuenta y las paga el servidor, y sus números vienen en la ficha
     const mi = perfil.mis, gr = perfil.gru;
     if (enLinea && perfil.racha > 0 && mi) T.texto(gg, 'Racha de ' + perfil.racha + (perfil.racha === 1 ? ' día' : ' días') + ' · '
-      + (mi.hechos < mi.de ? 'Misión: ' + mi.hechos + '/' + mi.de + ' duelos, +' + mi.premio + ' zk' : 'Misión de hoy cumplida'), 360, y0 + 630, 18, ui(T.TINTA));
+      + (mi.hechos < mi.de ? 'Misión: ' + mi.hechos + '/' + mi.de + ' duelos, +' + mi.premio + ' zk' : 'Misión de hoy cumplida'), 360, y0 + 708, 18, ui(T.TINTA));
     if (enLinea && gr) T.texto(gg, !gr.amigos ? 'Misión de grupo: te falta un amigo' : gr.cobrada ? 'Misión de grupo cumplida'
-      : gr.hechos < gr.de ? 'Grupo: ' + gr.hechos + '/' + gr.de + ' duelos entre amigos, +' + gr.premio + ' zk' : 'Grupo: juega un duelo y cobras +' + gr.premio + ' zk', 360, y0 + 658, 17, ui(T.TINTA, { peso: 700 }));
+      : gr.hechos < gr.de ? 'Grupo: ' + gr.hechos + '/' + gr.de + ' duelos entre amigos, +' + gr.premio + ' zk' : 'Grupo: juega un duelo y cobras +' + gr.premio + ' zk', 360, y0 + 736, 17, ui(T.TINTA, { peso: 700 }));
+  }
+  // «Cómo se juega» y los ajustes (1.57): dos hojas dentro del menú; VOLVER (o «atrás») vuelve a él.
+  // zurdo: en las carreras, el joystick y el botón del objeto cambiados de lado; quieto: sin temblores de pantalla y con el flash de la foto suave
+  let zurdo = guarda.lee('zurdo', false), quieto = guarda.lee('quieto', false);
+  const AYUDA = [[T.ROJO, 'Duelos de 3 o 5 canales. Antes de cada canal sale la orden: hazla y suma puntos. Gana quien gane más canales.'],
+    [T.MENTA, 'En la plaza, toca el suelo para andar y una puerta para entrar.'],
+    ['#FF9F43', 'En las carreras el kart acelera solo: arrastra el dedo a los lados para girar, bájalo para derrapar y toca el botón para lanzar.'],
+    [T.AZUL, 'Cada canal da medallas de bronce, plata y oro por tu mejor marca: se ven en CANALES. Las pegatinas, en el ÁLBUM.'],
+    [T.AMARILLO, 'Los zkcoins son de prueba: no valen dinero real.']];
+  function hojaAyuda(gg, y0, z) {
+    T.texto(gg, z.menu === 'ayuda' ? 'CÓMO SE JUEGA' : 'AJUSTES', 360, y0 + 76, 44, { color: T.AMARILLO, w: 10 });
+    let y = y0 + 150;
+    if (z.menu === 'ayuda') for (const [c, txt] of AYUDA) { T.circ(gg, 50, y, 11); T.pinta(gg, c, 4); y += parrafo(gg, txt, 76, y, 600, 21, T.TINTA) * 28 + 26; }
+    else [[zurdo ? 'PARA ZURDOS: SÍ' : 'PARA ZURDOS: NO', zurdo, () => { zurdo = !zurdo; guarda.pon('zurdo', zurdo); }, 'En las carreras, el joystick a la derecha y el objeto a la izquierda'],
+      [quieto ? 'MENOS MOVIMIENTO: SÍ' : 'MENOS MOVIMIENTO: NO', quieto, () => { quieto = !quieto; guarda.pon('quieto', quieto); }, 'La pantalla no tiembla y el flash de la foto es más suave'],
+      [ayudaVol ? 'AYUDA AL VOLANTE: SÍ' : 'AYUDA AL VOLANTE: NO', ayudaVol, () => { ayudaVol = !ayudaVol; guarda.pon('ayuda', ayudaVol); }, 'Con poco giro, el kart sigue las curvas y vuelve a la carretera'],
+    ].forEach(([txt, si, accion, linea], i) => {
+      boton(gg, 'aj' + i, 34, y0 + 130 + i * 150, 652, 72, txt, si ? T.MENTA : T.TINTA, accion, { tam: 26, fuera: true });
+      T.texto(gg, linea, 360, y0 + 240 + i * 150, 19, ui(T.TINTA, { peso: 700 }));
+    });
+    boton(gg, 'volver', 250, y0 + 660, 220, 72, 'VOLVER', T.TINTA, () => { z.menu = true; }, { tam: 30, fuera: true });
   }
 
   // La racha al entrar por primera vez en el día (1.21): una bombilla por escalón del regalo diario, encendidas hasta el de hoy.
@@ -9524,7 +9723,7 @@
   // --- ensayo ------------------------------------------------------------------------------------
   // --- vestuario: la pinta y la primera ropa, que se compra con zkcoins de prueba ---------------------
   EST.vestuario = {
-    entra() { A.color = T.VIOLETA; A.aviso = null; A.retoca = false; A.pintaAntes = pintaClave(); },
+    entra() { A.color = T.VIOLETA; A.aviso = null; A.retoca = false; A.prueba = null; A.pintaAntes = pintaClave(); },
     tic() { if (pintaClave() !== A.pintaAntes) pega('ropa'); },      // cualquier cambio: pinta, retoque o gorro
     pinta(gg) {
       fondoPantalla(gg, T.VIOLETA, 320, 250);
@@ -9534,7 +9733,9 @@
       T.circ(gg, 320, 278, 130); T.pinta(gg, '#2B2536', 7);
       gg.save(); T.circ(gg, 320, 278, 126); gg.clip();
       gg.fillStyle = T.trama(gg, '#463E62', 13, 2.8); gg.fillRect(180, 140, 280, 280);
-      P.busto(gg, 320, 306, 1.4, miPinta(), 'contento', A.t);
+      // probarse: la prenda tocada se ve puesta solo aquí, sin tocar «perfil»; si ya es mía, manda lo de verdad
+      const prueba = perfil.ropa.indexOf(A.prueba) < 0 ? A.prueba : null;
+      P.busto(gg, 320, 306, 1.4, P.conRopa(miPinta(), prueba), 'contento', A.t);
       gg.restore();
       T.circ(gg, 320, 278, 130); T.linea(gg, 7);
       boton(gg, 'pintaA', 56, 240, 100, 76, '<', T.AMARILLO, () => { perfil.pinta = (perfil.pinta + P.PINTAS.length - 1) % P.PINTAS.length; guardaPerfil(); son.cara(); publica({}); }, { tam: 44, ctxt: T.TINTA });
@@ -9549,7 +9750,9 @@
         gg.save(); gg.translate(x + 62, y + 140); gg.scale(eg, eg); P.gorroSuelto(gg, r.id); gg.restore();
         // el nombre se encoge si no cabe entre el gorro y el borde
         T.texto(gg, r.nombre, x + 124, y + 30, Math.min(19, 19 * 138 / T.ancho(gg, r.nombre, 19, T.F_UI, 900)), ui(T.TINTA, { al: 'left' }));
-        boton(gg, 'ropa' + i, x + 122, y + 52, 142, 50, puesta ? 'QUITAR' : mia ? 'PONER' : r.precio + ' zk', puesta ? T.TINTA : mia ? T.MENTA : perfil.zk >= r.precio ? T.ROJO : T.mezcla(T.PAPEL, T.TINTA, 0.45), () => {
+        if (!mia) zona('prueba' + i, A.L.px + x, A.L.py + y, 276, 116, () => { A.prueba = A.prueba === r.id ? null : r.id; });      // la tarjeta prueba; el botón, encima, compra
+        boton(gg, 'ropa' + i, x + 122, y + 52, 142, 50, puesta ? 'QUITAR' : mia ? 'PONER' : r.precio + ' zk', puesta ? T.TINTA : mia ? T.MENTA : enLinea && perfil.zk >= r.precio ? T.ROJO : T.mezcla(T.PAPEL, T.TINTA, 0.45), () => {
+          A.prueba = mia ? null : r.id;
           if (puesta) perfil.puesto = null;
           else if (mia) perfil.puesto = r.id;
           else if (!enLinea) { A.aviso = { txt: 'Sin conexión: la tienda está cerrada', t: A.t }; son.fallo(); }
@@ -9565,7 +9768,10 @@
         }, { tam: 21 });
       });
       if (A.aviso && A.t - A.aviso.t < 150) T.texto(gg, A.aviso.txt, 320, 420, 24, ui(T.AMARILLO));
-      boton(gg, 'retocar', 40, 736, 270, 62, A.retoca ? 'GORROS' : 'RETOCAR', T.MENTA, () => { A.retoca = !A.retoca; A.aviso = null; }, { tam: 26 });
+      else if (!A.retoca && P.ROPA.some(r => perfil.ropa.indexOf(r.id) < 0)) T.texto(gg, prueba ? 'Te lo pruebas: no lo has comprado' : 'Toca un gorro para probártelo', 320, 424, 22, ui(T.AMARILLO));
+      // de dónde salen los zk: todo lo paga el servidor (ECONOMY.md); los duelos gratis no dan nada
+      if (!A.retoca) T.texto(gg, 'Gana zk: regalo diario, misiones y duelos con apuesta (MENÚ)', 320, 714, 18, ui(T.PAPEL, { peso: 700 }));
+      boton(gg, 'retocar', 40, 736, 270, 62, A.retoca ? 'GORROS' : 'RETOCAR', T.MENTA, () => { A.retoca = !A.retoca; A.aviso = null; A.prueba = null; }, { tam: 26 });
       boton(gg, 'volver', 330, 736, 270, 62, 'VOLVER', T.TINTA, () => { A.ropaVer = null; ir(A.vuelve || 'plaza'); }, { tam: 26 });
     },
     fuera(gg, L) { miPlaca(gg, L); },
@@ -9613,22 +9819,28 @@
         T.texto(gg, String(c.num), 86, y + 62, 56, { w: 8, ds: 3 });
         T.texto(gg, c.nombre, 146, y + 44, 30, { al: 'left', color: T.TINTA, w: 0 });
         T.texto(gg, c.orden, 146, y + 86, 26, ui(T.mezcla(c.color, T.TINTA, 0.25), { al: 'left' }));
-        const mej = Math.max(0, ...[1, 2, 3].map(n => perfil.mejores[id + n] || 0));
+        const mej = Math.max(0, ...[1, 2, 3].map(n => marcas[id + n] || 0));      // también la de los duelos, como las medallas
         T.texto(gg, mej ? 'MEJOR MARCA: ' + mej : 'SIN MARCA TODAVÍA', 146, y + 124, 17, ui(mej ? T.TINTA : T.mezcla(T.PAPEL, T.TINTA, 0.5), { al: 'left' }));
         boton(gg, 'fijo' + id, 356, y + 100, 238, 40, 'CANAL FIJO', T.VIOLETA, () => { A.duelo = creaDuelo('casa', id); ir('buscando'); }, { tam: 20 });
         [1, 2, 3].forEach(n => {
           boton(gg, 'en' + id + n, 356 + (n - 1) * 84, y + 22, 70, 70, String(n), [T.MENTA, T.AMARILLO, T.ROJO][n - 1],
             () => { A.duelo = creaEnsayo(id, n); empiezaRonda(); }, { tam: 40 });
+          const m = medallaDe(id, n, marcas[id + n] || 0);
+          if (m) medalla(gg, 418 + (n - 1) * 84, y + 30, 15, m);      // en la esquina del botón de su nivel
         });
       });
       gg.restore();
+      const conMedalla = ids.reduce((s, id) => s + [1, 2, 3].filter(n => medallaDe(id, n, marcas[id + n] || 0)).length, 0);
+      medalla(gg, 44, 714, 10, 3);
+      T.texto(gg, 'Medallas: ' + conMedalla + ' de ' + ids.length * 3, 62, 712, 18, ui(T.PAPEL, { al: 'left' }));
       if (maxScroll > 0) {
         const h = 510, th = Math.max(48, h * h / (h + maxScroll)), ty = 188 + (h - th) * (A.ensayoScroll / maxScroll);
         T.rr(gg, 610, 188, 8, h, 4); T.pinta(gg, T.mezcla(T.PAPEL, T.AZUL, 0.5), 0);
         T.rr(gg, 610, ty, 8, th, 4); T.pinta(gg, T.AMARILLO, 0);
         T.texto(gg, 'DESLIZA', 570, 704, 16, ui(T.PAPEL, { al: 'right' }));
       }
-      boton(gg, 'volver', 210, 732, 220, 76, 'VOLVER', T.TINTA, () => ir(A.vuelve || 'plaza'), { tam: 32 });
+      boton(gg, 'maraton', 40, 732, 330, 76, 'MARATÓN', T.ROJO, () => { A.duelo = creaMaraton(); empiezaRonda(); }, { tam: 34 });
+      boton(gg, 'volver', 390, 732, 210, 76, 'VOLVER', T.TINTA, () => ir(A.vuelve || 'plaza'), { tam: 30 });
     },
     fuera(gg, L) { miPlaca(gg, L); },
   };
@@ -9692,10 +9904,11 @@
       T.circ(g, 0, 4, 25); T.pinta(g, T.PAPEL, 5);
       g.beginPath(); g.moveTo(0, 4); g.lineTo(11, -10); T.linea(g, 5, T.ROJO); T.circ(g, 0, 4, 4); T.pinta(g, T.TINTA, 0);
     }],
-    ['circuitos', 'TRES CIRCUITOS', 'Corre en los tres circuitos', T.ROJO, g => { T.elip(g, 0, 0, 28, 19); T.linea(g, 13); T.linea(g, 6, '#55506A'); T.texto(g, '3', 0, 3, 26, { color: T.AMARILLO, w: 6 }); }],
+    ['circuitos', 'TRES CIRCUITOS', 'Corre en tres circuitos', T.ROJO, g => { T.elip(g, 0, 0, 28, 19); T.linea(g, 13); T.linea(g, 6, '#55506A'); T.texto(g, '3', 0, 3, 26, { color: T.AMARILLO, w: 6 }); }],
     ['gato', '¡MIAU!', 'Despierta al gato del banco', T.AZUL, g => { g.scale(1.05, 1.05); gatoPlaza(g, 0, 26, A.t - 40); }],      // despierto, sin estirarse: cabe
     ['musico', '¡MÚSICA!', 'Pide una canción a FUELLE', T.ROJO, g => { g.scale(1.1, 1.1); acordeon(g, { x: -6, y: 46, cara: 1 }, true); }],
-    ['perro', 'BUENA COMPAÑÍA', 'Quédate quieto junto al perro', T.MENTA, g => { g.scale(0.85, 0.85); perroPlaza(g, { x: -4, y: 42, salto: -999, modo: 1, mov: false, cara: 1 }); }],
+    ['banda', 'MÚSICO DE LA PLAZA', 'Toca 20 notas con FUELLE', T.AZUL, g => { metalofono(g, 0, 14, 0.56, (A.t >> 4) % 8); corchea(g, -6, -10, T.AMARILLO); }],
+    ['perro', 'BUENA COMPAÑÍA', 'Acaricia al perro sentado a tu lado', T.MENTA, g => { g.scale(0.85, 0.85); perroPlaza(g, { x: -4, y: 42, salto: -999, modo: 1, mov: false, cara: 1 }); }],
     ['fuente', '¡SALPICA!', 'Toca la fuente de la plaza', T.AZUL, g => { g.scale(0.36, 0.36); g.translate(-FUENTE.x, -FUENTE.y + 100); if (A.plaza) fuentePlaza(g); }],
     ['foto', '¡PATATA!', 'Hazte una foto en el fotomatón', '#F6A7D5', g => {      // la cámara
       T.rr(g, -16, -24, 18, 10, 3); T.pinta(g, T.AMARILLO, 4);
@@ -9716,25 +9929,30 @@
     if (m[id] || !PEGATINAS.some(p => p.id === id)) return false;
     m[id] = 1; return true;
   }
+  function aviso(q) {      // q: el id de una pegatina o una medalla, { id, nivel, m }
+    A.pegCola.push(q);
+    if (A.pegCola.length === 1) { A.pegT = A.t; son.hecho(); }
+  }
   function pega(id) {
     if (!apunta(pegas, id)) return;
     guarda.pon('pegatinas', pegas);
-    A.pegCola.push(id);
-    if (A.pegCola.length === 1) { A.pegT = A.t; son.hecho(); }
+    aviso(id);
   }
   console.assert(new Set(PEGATINAS.map(p => p.id)).size === PEGATINAS.length, 'pegatinas: un id repetido');
   { const m = {}; console.assert(apunta(m, 'gato') && !apunta(m, 'gato') && !apunta(m, 'nada'), 'pegatinas: cada una avisa una sola vez'); }
   // Al cruzar la meta: la primera carrera, el podio y ganar (no en la contrarreloj, que se corre sin nadie), batir mi récord
-  // y haber acabado una carrera en cada circuito, que se apuntan en un número de bits.
+  // y haber acabado una carrera en cada circuito, que se apuntan en un número de bits. TRES CIRCUITOS pide tres cualesquiera
+  // de los cuatro (1.66): a nadie le cuesta más que antes de la playa.
   function pegaCarrera(car, yo) {
-    const pos = CR.orden(car).indexOf(yo) + 1, todos = (1 << CR.CIRCUITOS) - 1;
+    const pos = CR.orden(car).indexOf(yo) + 1;
+    guarda.pon('carreras', guarda.lee('carreras', pegas.meta ? 1 : 0) + 1);      // las acabadas, para «tu kart»; quien ya tenía A LA META, al menos una
     pega('meta');
     if (car.contra == null && pos <= 3) pega('podio');
     if (car.contra == null && pos === 1) pega('gana');
     if (car.contra != null && car.mejor && yo.fin < car.mejor.t) pega('record');
     const hechos = guarda.lee('circuitos', 0) | 1 << car.semilla % CR.CIRCUITOS;
     guarda.pon('circuitos', hechos);
-    if ((hechos & todos) === todos) pega('circuitos');
+    if ([0, 1, 2, 3, 4, 5].filter(b => hechos & 1 << b).length >= 3) pega('circuitos');      // tres circuitos cualesquiera: a nadie le cuesta más que antes
   }
   const pintaClave = () => [perfil.pinta, perfil.look, perfil.puesto].join();      // lo que se cambia en el vestuario
   // Una pegatina en (x, y), de radio r: con su borde blanco y su sombra. La que falta, en gris y apagada.
@@ -9751,17 +9969,142 @@
     }
     gg.restore();
   }
-  // El aviso, encima de cualquier pantalla: baja, se queda un poco y se va por arriba; si hay más, sale el siguiente.
+  // El aviso, encima de cualquier pantalla: sube, se queda un poco y se va por abajo; si hay más, sale el siguiente. Va abajo, para no
+  // tapar el saldo, los títulos ni al rival: en la plaza, sobre la fila de botones; en la tele, sobre la cuerda de debajo de la pantalla;
+  // corriendo, por encima del joystick y del botón del objeto, y tras la meta, bajo el panel.
   function avisoPegatina() {
-    const p = PEGATINAS.find(q => q.id === A.pegCola[0]);
-    if (!p) return;
-    const u = A.t - A.pegT, y = 18 - 150 * (1 - ZZ.e.outBack(ZZ.lim(u / 14, 0, 1))) - 150 * ZZ.e.in3(ZZ.lim((u - PEG_DURA + 14) / 14, 0, 1));
+    const q = A.pegCola[0], p = PEGATINAS.find(x => x.id === q);      // si no es una pegatina ni algo de «tu kart», es una medalla
+    if (!q) return;
+    const k = q.kart, pieza = k && KART_PIEZAS.includes(k);
+    const L = A.L, y0 = A.est === 'plaza' ? L.H - (A.plaza && A.plaza.menu ? 920 : A.plaza && A.plaza.banda ? 390 : 282) : A.est === 'carrera' ? L.H - (A.car && A.car.llego ? 130 : 440) : L.tiraY - 13;
+    const u = A.t - A.pegT, y = y0 + 150 * (1 - ZZ.e.outBack(ZZ.lim(u / 14, 0, 1))) + 150 * ZZ.e.in3(ZZ.lim((u - PEG_DURA + 14) / 14, 0, 1));
     g.setTransform(A.s, 0, 0, A.s, A.ox, 0);
     T.rr(g, 136, y + 9, 460, 104, 28); T.pinta(g, T.TINTA, 0);
     T.rr(g, 130, y, 460, 104, 28); T.pinta(g, T.PAPEL, 6);
-    pegatina(g, 190, y + 52, 40, p, true);
-    T.texto(g, '¡PEGATINA NUEVA!', 246, y + 32, 20, ui(T.ROJO, { al: 'left' }));
-    T.texto(g, p.nombre, 246, y + 70, Math.min(30, 30 * 324 / T.ancho(g, p.nombre, 30)), { al: 'left', color: T.TINTA, w: 0 });
+    if (p) pegatina(g, 190, y + 52, 40, p, true);
+    else if (k) CR.kartSuelto(g, 190, y + 80, 1.1, pieza ? miKart.color : k.id, 2.3, 0, A.t, pieza ? k.id : miKart.pieza);      // mi kart, con lo nuevo puesto
+    else medalla(g, 190, y + 64, 28, q.m);
+    const nom = p ? p.nombre : k ? k.nombre : ZZ.canales[q.id].nombre + ' · NIVEL ' + q.nivel;
+    T.texto(g, p ? '¡PEGATINA NUEVA!' : k ? (pieza ? '¡PIEZA NUEVA!' : '¡COLOR NUEVO!') : '¡MEDALLA DE ' + ['BRONCE', 'PLATA', 'ORO'][q.m - 1] + '!', 246, y + 32, 20, ui(T.ROJO, { al: 'left' }));
+    T.texto(g, nom, 246, y + 70, Math.min(30, 30 * 324 / T.ancho(g, nom, 30)), { al: 'left', color: T.TINTA, w: 0 });
+  }
+
+  // --- medallas (1.53): bronce, plata y oro en cada canal y nivel, por la mejor marca en una ronda. En este móvil y sin zkcoins ---------
+  // Los umbrales son las medias de ZZ.pruebas(40) en la 1.52 con destreza 0,5, 0,7 y 0,9: por canal, [n1, n2, n3] y cada uno [bronce, plata, oro].
+  const MEDALLAS = {
+    cocina: [[793, 869, 931], [759, 839, 921], [648, 784, 890]],
+    tiempo: [[777, 805, 836], [618, 670, 726], [537, 611, 671]],
+    western: [[786, 845, 901], [764, 833, 892], [695, 786, 875]],
+    concurso: [[702, 759, 869], [651, 759, 869], [600, 739, 869]],
+    teletienda: [[635, 726, 838], [414, 509, 706], [220, 329, 459]],
+    bricolaje: [[434, 570, 744], [245, 425, 589], [173, 326, 474]],
+    documental: [[506, 644, 796], [360, 497, 671], [248, 408, 559]],
+    musical: [[706, 788, 909], [651, 759, 900], [600, 729, 881]],
+    noticias: [[765, 861, 906], [743, 834, 843], [662, 721, 792]],
+    magia: [[652, 737, 857], [587, 715, 857], [522, 670, 857]],
+    deportes: [[767, 866, 927], [752, 859, 924], [734, 830, 924]],
+    terror: [[831, 839, 842], [763, 778, 787], [625, 738, 754]],
+    dibujos: [[735, 790, 890], [686, 761, 861], [641, 726, 828]],
+    noches: [[697, 735, 860], [605, 735, 866], [562, 693, 849]],
+    caza: [[701, 802, 872], [627, 772, 852], [504, 743, 833]],
+    pesca: [[625, 812, 902], [488, 676, 757], [338, 525, 656]],
+    espacio: [[479, 633, 781], [398, 540, 675], [310, 439, 563]],
+    verano: [[698, 785, 843], [621, 718, 794], [386, 607, 732]],
+    recetas: [[614, 769, 851], [351, 584, 731], [254, 425, 670]],
+    charca: [[745, 823, 879], [651, 796, 855], [530, 748, 831]],
+    reformas: [[573, 702, 819], [466, 608, 760], [387, 516, 685]],
+  };
+  const marcas = Object.assign({}, perfil.mejores, guarda.lee('medallas', {}));      // la mejor marca: { cocina1: 812 }; la del ensayo de antes también vale
+  const medallaDe = (id, n, p) => (MEDALLAS[id] ? MEDALLAS[id][n - 1].filter(u => p >= u).length : 0);      // 0 ninguna, 1 bronce, 2 plata, 3 oro
+  // Al acabar una ronda: se apunta la marca si es la mejor y se dice qué medalla había y cuál hay ahora.
+  function apuntaMedalla(id, n, p) {
+    if (!MEDALLAS[id]) return null;
+    const k = id + n, previa = marcas[k] || 0, antes = medallaDe(id, n, previa);
+    if (p > previa) { marcas[k] = p; guarda.pon('medallas', marcas); }
+    return { antes, ahora: medallaDe(id, n, marcas[k] || 0), previa };      // previa: la mejor marca de antes, de cualquier modo
+  }
+  { const ids = Object.keys(ZZ.canales), u = MEDALLAS.cocina[1];
+    console.assert(Object.keys(MEDALLAS).length === ids.length && ids.every(id => MEDALLAS[id] && MEDALLAS[id].length === 3 && MEDALLAS[id].every(v => v.length === 3 && v[0] < v[1] && v[1] < v[2])),
+      'medallas: falta un canal o un nivel, o bronce < plata < oro no se cumple');
+    console.assert(medallaDe('cocina', 2, u[0] - 1) === 0 && medallaDe('cocina', 2, u[0]) === 1 && medallaDe('cocina', 2, u[2] - 1) === 2 && medallaDe('cocina', 2, 1000) === 3 && medallaDe('nada', 1, 1000) === 0,
+      'medallas: una marca no da la medalla que toca'); }
+
+  // --- el maratón (1.58): canales barajados uno tras otro, sin rival, hasta perder tres vidas. Una ronda se pierde por debajo del
+  // bronce de su canal y nivel; cada 5 canales, un nivel más, hasta el 3. Sin red ni zkcoins: la marca se guarda en este móvil ---------
+  const MAR_VIDAS = 3;
+  const nivelMaraton = i => Math.min(3, 1 + Math.floor(i / 5));      // i: los canales ya repartidos
+  const listonMaraton = i => Math.min(2, Math.floor(i / 15));      // i: rondas ya jugadas. Del canal 16, la plata; del 31, el oro: así el maratón se acaba
+  const paraSeguir = (d, id, n) => MEDALLAS[id][n - 1][listonMaraton(d.superados + MAR_VIDAS - d.vidas)];
+  function cuentaMaraton(d, id, n, p) {      // apunta una ronda; true si se ha superado
+    const ok = p >= paraSeguir(d, id, n);
+    d.puntos += p; if (ok) d.superados++; else d.vidas--;
+    return ok;
+  }
+  function otraRonda(d) {      // la baraja entera, sin repetir; al rebarajar, el último canal no sale enseguida
+    if (!d.bar.length) {
+      const ult = d.rondas.length ? d.rondas[d.rondas.length - 1].id : null;
+      d.bar = barajaCasa(ZZ.azar((Math.random() * 4294967296) >>> 0), []);
+      if (d.bar[0] === ult) d.bar.push(d.bar.shift());
+    }
+    d.rondas.push({ id: d.bar.shift(), nivel: nivelMaraton(d.rondas.length), semilla: (Math.random() * 4294967296) >>> 0, grab: null });
+  }
+  function creaMaraton() {
+    const d = { tipo: 'maraton', rondas: [], bar: [], i: 0, res: [], pts: [], rival: null, vidas: MAR_VIDAS, superados: 0, puntos: 0 };
+    otraRonda(d);
+    return d;
+  }
+  function finMaraton(d) {
+    d.rec = guarda.lee('maraton', { canales: 0, puntos: 0 });
+    d.record = d.superados > d.rec.canales || (d.superados === d.rec.canales && d.puntos > d.rec.puntos);
+    if (d.record) guarda.pon('maraton', { canales: d.superados, puntos: d.puntos });
+    ir('maraton');
+  }
+  { const d = creaMaraton(), b = MEDALLAS.cocina[0][0], N = Object.keys(ZZ.canales).length;
+    console.assert([0, 4, 5, 9, 10, 40].map(nivelMaraton).join() === '1,1,2,2,3,3', 'maratón: cada 5 canales, un nivel más, hasta el 3');
+    console.assert([0, 14, 15, 29, 30, 99].map(listonMaraton).join() === '0,0,1,1,2,2', 'maratón: el listón sube a la plata en el canal 16 y al oro en el 31');
+    const r = [b, b - 1, b - 1, 1000, b - 1].map(p => cuentaMaraton(d, 'cocina', 1, p));
+    console.assert(r.join() === 'true,false,false,true,false' && d.vidas === 0 && d.superados === 2 && d.puntos === 4 * b + 997, 'maratón: bajo el bronce se pierde una vida');
+    while (d.rondas.length < 2 * N + 3) otraRonda(d);
+    const ids = d.rondas.map(x => x.id);
+    console.assert(new Set(ids.slice(0, N)).size === N && new Set(ids.slice(N, 2 * N)).size === N && ids.every((id, i) => !i || id !== ids[i - 1]) && d.rondas[2 * N].nivel === 3,
+      'maratón: un canal se repite antes de acabar la baraja, o dos veces seguidas'); }
+  // Una vida del maratón: una tele pequeña con un corazón; apagada, la vida está perdida.
+  function teleVida(gg, x, y, s, on) {
+    gg.save(); gg.translate(x, y); gg.scale(s, s);
+    gg.beginPath(); gg.moveTo(-14, -34); gg.lineTo(0, -20); gg.lineTo(14, -34); T.linea(gg, 4);
+    T.rr(gg, -30, -20, 60, 46, 10); T.pinta(gg, on ? T.PAPEL : T.mezcla(T.PAPEL, T.TINTA, 0.45), 5);
+    T.rr(gg, -22, -13, 44, 32, 6); T.pinta(gg, on ? T.AZUL : '#2B2536', 4);
+    if (on) { gg.beginPath(); gg.moveTo(0, 15); gg.bezierCurveTo(-20, 3, -11, -12, 0, -3); gg.bezierCurveTo(11, -12, 20, 3, 0, 15); T.pinta(gg, T.ROJO, 3); }
+    gg.restore();
+  }
+  EST.maraton = {
+    entra() { A.color = T.AZUL; if (A.duelo.record) { son.hecho(); confetiLados(); } else son.golpe(); },
+    pinta(gg) {
+      const d = A.duelo;
+      fondoPantalla(gg, T.AZUL, 320, 270);
+      T.texto(gg, 'MARATÓN', 320, 86, 80, { color: T.AMARILLO, w: 15 });
+      gg.save(); T.circ(gg, 320, 270, 110); gg.fillStyle = T.AZUL; gg.fill(); gg.clip();
+      P.busto(gg, 320, 300, 1.4, miPinta(), d.record ? 'euforico' : 'contento', A.t);
+      gg.restore(); T.circ(gg, 320, 270, 110); T.linea(gg, 7);
+      T.texto(gg, String(d.superados), 320, 470, 130, { color: T.AMARILLO, w: 18, ds: 7 });
+      T.texto(gg, d.superados === 1 ? 'CANAL SUPERADO' : 'CANALES SUPERADOS', 320, 556, 30, ui(T.PAPEL));
+      T.texto(gg, d.puntos + ' PUNTOS', 320, 604, 34, ui(T.AMARILLO));
+      if (d.record) TV.sello(gg, '¡NUEVO RÉCORD!', 320, 672, 40, T.MENTA, (A.te - 16) / 8);
+      else T.texto(gg, 'Tu récord: ' + d.rec.canales + (d.rec.canales === 1 ? ' canal' : ' canales') + ' y ' + d.rec.puntos + ' puntos', 320, 672, 24, ui(T.PAPEL, { peso: 700 }));
+      boton(gg, 'otra', 40, 732, 330, 76, 'OTRA VEZ', T.ROJO, () => { A.duelo = creaMaraton(); empiezaRonda(); }, { tam: 34 });
+      boton(gg, 'volver', 390, 732, 210, 76, 'SALIR', T.TINTA, () => ir('ensayo'), { tam: 30 });
+    },
+    fuera(gg, L) { miPlaca(gg, L); },
+  };
+  // La medalla de radio r en (x, y): el círculo de bronce, plata u oro (los colores del podio) con su cinta en uve por encima.
+  function medalla(gg, x, y, r, m) {
+    const c = [T.mezcla(T.ROJO, T.AMARILLO, 0.45), T.mezcla(T.PAPEL, T.TINTA, 0.25), T.AMARILLO][m - 1];
+    gg.save(); gg.translate(x, y); gg.scale(r / 20, r / 20);
+    for (const s of [-1, 1]) { gg.beginPath(); gg.moveTo(s * 20, -38); gg.lineTo(s * 8, -38); gg.lineTo(-s * 6, -12); gg.lineTo(s * 6, -12); gg.closePath(); T.pinta(gg, s < 0 ? T.ROJO : T.AZUL, 5); }
+    T.circ(gg, 0, 0, 20); T.pinta(gg, c, 5);
+    T.circ(gg, 0, 0, 13); T.linea(gg, 3, T.mezcla(c, T.TINTA, 0.35));
+    T.estrella(gg, 0, 0, 8, 3.6, 5); T.pinta(gg, T.mezcla(c, T.PAPEL, 0.55), 2.5);
+    gg.restore();
   }
   EST.album = {
     entra() { A.color = T.MENTA; },
@@ -9770,10 +10113,11 @@
       T.texto(gg, 'ÁLBUM', 320, 60, 60, { color: T.AMARILLO, w: 13 });
       T.texto(gg, PEGATINAS.filter(p => pegas[p.id]).length + ' de ' + PEGATINAS.length, 320, 112, 24, ui(T.PAPEL));
       PEGATINAS.forEach((p, i) => {
-        const x = 80 + (i % 4) * 160, y = 134 + Math.floor(i / 4) * 148, tiene = !!pegas[p.id];
-        pegatina(gg, x, y + 46, 42, p, tiene);
-        if (tiene) T.texto(gg, p.nombre, x, y + 108, Math.min(19, 19 * 140 / T.ancho(gg, p.nombre, 19, T.F_UI, 900)), ui(T.PAPEL));
-        else parrafo(gg, p.pista, x, y + 106, 146, 17, T.mezcla(T.PAPEL, T.MENTA, 0.45), true);
+        // shortcut: cinco filas de cuatro caben hasta 20 pegatinas; la 21.ª ya pisa VOLVER y pide otra hoja o desplazar
+        const x = 80 + (i % 4) * 160, y = 128 + Math.floor(i / 4) * 119, tiene = !!pegas[p.id];
+        pegatina(gg, x, y + 40, 36, p, tiene);
+        if (tiene) T.texto(gg, p.nombre, x, y + 93, Math.min(18, 18 * 140 / T.ancho(gg, p.nombre, 18, T.F_UI, 900)), ui(T.PAPEL));
+        else parrafo(gg, p.pista, x, y + 92, 146, 15, T.mezcla(T.PAPEL, T.MENTA, 0.45), true);
       });
       boton(gg, 'volver', 210, 732, 220, 76, 'VOLVER', T.TINTA, () => ir('plaza'), { tam: 32 });
     },
@@ -9818,7 +10162,7 @@
       T.texto(gg, 'FOTOMATÓN', 320, 62, 54, { color: T.AMARILLO, w: 12 });
       T.texto(gg, 'Posa y comparte la foto', 320, 112, 22, ui(T.PAPEL));
       gg.save(); gg.translate(110, 140); gg.rotate(-0.02); dibujaFoto(gg, 420, 520, f, A.t); gg.restore();
-      if (A.t - f.flash < 14) { gg.save(); gg.globalAlpha = 1 - (A.t - f.flash) / 14; gg.fillStyle = '#FFFFFF'; gg.fillRect(0, 0, 640, 840); gg.restore(); }
+      if (A.t - f.flash < 14) { gg.save(); gg.globalAlpha = (1 - (A.t - f.flash) / 14) * (quieto ? 0.3 : 1); gg.fillStyle = '#FFFFFF'; gg.fillRect(0, 0, 640, 840); gg.restore(); }
       T.texto(gg, f.con ? DE_LA_CASA[f.con - 1][0] : 'Sin nadie', 120, 684, 18, ui(T.PAPEL));
       boton(gg, 'fCon', 30, 700, 180, 56, 'ACOMPAÑANTE', T.MENTA, () => { f.con = (f.con + 1) % (DE_LA_CASA.length + 1); son.boton(); }, { tam: 17 });
       boton(gg, 'fGesto', 230, 700, 180, 56, 'GESTO', T.AMARILLO, () => { f.ge = (f.ge + 1) % POSES_FOTO.length; son.cara(); }, { tam: 22, ctxt: T.TINTA });
@@ -9839,18 +10183,24 @@
   // Las carreras de karts (1.37): hasta ocho y, en los huecos, karts de la casa, que lo dicen en el nombre. La pista, en carrera.js.
   // Se gira con un joystick (1.45) que sale donde se pone el dedo; el kart acelera solo. No hay zkcoins en juego.
   const CR = ZZ.carrera;
-  const PALO = 85;      // el radio del joystick, en píxeles lógicos: tanto arrastrar el dedo a un lado, todo el giro
+  const PALO = 85;
+  // abajo, dónde espera el joystick sin dedo (sale donde se pone) y dónde está el botón del objeto; para zurdos, cambiados de lado
+  const ladosCr = (x0, w, z) => (z ? [x0 + w - 150, x0 + 130] : [x0 + 150, x0 + w - 130]);
+  { const a = ladosCr(0, 720, false), b = ladosCr(0, 720, true); console.assert(a[0] < 360 && a[1] > 360 && b[0] > 360 && b[1] < 360, 'carreras: para zurdos, el joystick y el objeto cambian de lado'); }
+  let derrapoYa = false, ayudaVol = guarda.lee('ayuda', true);      // ayudaVol: la ayuda al volante, que se quita en el garaje      // si ya ha derrapado alguna vez: hasta entonces, el aviso de cómo se hace      // el radio del joystick, en píxeles lógicos: tanto arrastrar el dedo a un lado, todo el giro
   const vibra = ms => { if (!perfil.mudo && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) try { navigator.vibrate(ms); } catch (e) { /* nada */ } };      // en Android; con el sonido quitado, tampoco
   const CASA_KART = [['NIEVE', T.MENTA, 'corona'], ['BARRAS', T.AMARILLO, 'chistera'], ['MOSCA', T.AZUL, 'vikingo'], ['AJUSTE', T.PAPEL, null],
     ['RAYAS', T.VIOLETA, 'aureola'], ['NIEBLA', '#8FD3F4', 'corona'], ['VOLUMEN', '#F6A7D5', 'chistera']];
+  const aspectoCasa = c => (c[2] ? Object.assign({}, P.AJUSTE, { chaqueta: c[1], gorro: c[2] }) : P.AJUSTE);
+  console.assert(new Set(CASA_KART.map(c => c[0])).size === CASA_KART.length && CASA_KART[3][0] === 'AJUSTE', 'duelo: los rivales de la casa, distintos, y el primero (el 3) es Ajuste');
   const ESPERA_CR = 10;      // ESPERA_CR: segundos para que se apunten otros, si hay alguien más en la plaza
   const ahoraS = () => Date.now() / 1000;
   // La carrera `id` (el segundo en que sale, que es también su semilla): yo y quien se haya apuntado a ella, por orden de peer
   // (así cada móvil pone a cada uno en el mismo sitio) y, en los huecos, la casa. Si corro sin nadie, salgo en medio: hay a quien adelantar.
   // Con `sinRed` (el Gran Premio), solo yo y la casa.
   function nuevaCarrera(id, sinRed) {
-    const casa = CASA_KART.map(c => ({ quien: 'casa', nombre: c[0], color: c[1], aspecto: c[2] ? Object.assign({}, P.AJUSTE, { chaqueta: c[1], gorro: c[2] }) : P.AJUSTE }));
-    const yo = { quien: 'yo', peer: red.miPeer() || '', nombre: 'TÚ', aspecto: miPinta(), color: T.ROJO };
+    const casa = CASA_KART.map(c => ({ quien: 'casa', nombre: c[0], color: c[1], aspecto: aspectoCasa(c) }));
+    const yo = { quien: 'yo', peer: red.miPeer() || '', nombre: 'TÚ', aspecto: miPinta(), color: miKart.color, pieza: miKart.pieza };      // a la red no va: los demás me ven de naranja
     const otros = sinRed ? [] : red.gente().filter(o => o.c && o.c.i === id).slice(0, CR.PLAZAS - 1).map(o => ({ quien: 'otro', peer: o.peer, nombre: o.alias,
       aspecto: P.conRopa(P.conLook(P.PINTAS[o.pinta], lookDeOtro(o)), o.g ? P.ROPA[o.g - 1].id : null), color: '#FF9F43' }));
     const gente = [yo].concat(otros).sort((a, b) => (a.peer < b.peer ? -1 : a.peer > b.peer ? 1 : 0)), quienes = [];
@@ -9868,13 +10218,14 @@
     publica({ c: { i: A.carEspera, f: 'espera' } });
     nuevaCarrera(A.carEspera);      // mientras, la parrilla con quien ya está
   }
-  function dejaCarrera() { A.car = null; A.carEspera = 0; A.contra = null; A.gp = null; publica({ c: null }); ir('plaza'); }
+  let ultimoC = 0;      // el circuito de la última carrera: la contrarreloj del garaje empieza en él
+  function dejaCarrera() { if (A.car) ultimoC = A.car.semilla % CR.CIRCUITOS; A.car = null; A.carEspera = 0; A.contra = null; A.gp = null; A.globos = false; publica({ c: null }); ir('plaza'); }
   // La contrarreloj (1.47): yo solo en el circuito c, con tres turbos y sin cajas sorpresa (así cada intento es igual), contra el
   // fantasma de mi mejor carrera en ese circuito, que se guarda en este móvil. No sale por la red.
   const MAX_CONTRA = 3 * 60 * ZZ.HZ;      // pasados 3 minutos no se graba ni se guarda: el récord no pasa de unos 20 KB
   function empiezaContra(c) {
-    const mejor = guarda.lee('crono' + c, null), quienes = [{ quien: 'yo', peer: '', nombre: 'TÚ', aspecto: miPinta(), color: T.ROJO }];
-    if (mejor) quienes.push({ quien: 'fantasma', nombre: 'RÉCORD', aspecto: miPinta(), color: '#8FD3F4' });
+    const mejor = guarda.lee('crono' + c, null), quienes = [{ quien: 'yo', peer: '', nombre: 'TÚ', aspecto: miPinta(), color: miKart.color, pieza: miKart.pieza }];
+    if (mejor) quienes.push({ quien: 'fantasma', nombre: 'RÉCORD', aspecto: miPinta(), color: '#8FD3F4', pieza: miKart.pieza });      // con mi pieza, pero de su color
     const antes = A.car;
     A.contra = c; A.gp = null; A.carEspera = 0; publica({ c: null });
     A.car = CR.nueva(c, quienes);
@@ -9882,7 +10233,7 @@
     A.car.cajas = A.car.cajas.map(() => 1e9);
     if (mejor) CR.fantasma(A.car.karts.find(k => k.quien === 'fantasma'), mejor.rec, 0);
   }
-  // El Gran Premio (1.50): tres carreras seguidas contra los siete karts de la casa, una en cada circuito y en orden, con puntos
+  // El Gran Premio (1.50): tres carreras seguidas contra los siete karts de la casa, una en cada uno de los tres primeros circuitos y en orden, con puntos
   // por puesto al cruzar yo la meta (los que no han llegado, por lo que llevan). Sin red, como la contrarreloj (car.local), y sin
   // zkcoins. La copa, A.gp = { r: la carrera (0, 1, 2), pts: los puntos por nombre }, va en memoria: al salir se pierde.
   const PUNTOS_GP = [10, 8, 6, 5, 4, 3, 2, 1];
@@ -9894,6 +10245,50 @@
     A.gp = r ? Object.assign(A.gp, { r }) : { r: 0, pts: {} };
     nuevaCarrera(r + CR.CIRCUITOS * (1 + Math.floor(Math.random() * 999)), true);      // la semilla dice el circuito (r) y cómo conduce la casa
     Object.assign(A.car, { id: 0, local: true });
+  }
+  // La batalla de globos (1.51): yo y los siete de la casa, sin red (car.local) y sin zkcoins, en un circuito al azar y sin vueltas que
+  // cuenten. Cada kart lleva tres globos y pierde uno al empezar a trompear (lo que sea que le haga trompear); luego, PROTEGE pasos sin
+  // poder perder otro. Sin globos queda fuera: se para, se ve transparente y ni choca ni coge ni usa nada. Las cajas solo dan para
+  // atacar (CR.ATAQUE). Acaba a los 2 minutos, si solo queda uno con globos o si me quedo sin ellos.
+  const DURA_GLOBOS = 90 * ZZ.HZ, PROTEGE = 150;      // 90 s: con dos minutos y los trompos de la pista, se acababa antes
+  function empiezaGlobos() {
+    A.contra = null; A.gp = null; A.globos = true; A.carEspera = 0; publica({ c: null });
+    nuevaCarrera(Math.floor(Math.random() * 3e5), true);
+    Object.assign(A.car, { id: 0, local: true, globos: true, pesos: CR.ATAQUE });
+    for (const k of A.car.karts) k.globos = 3;
+  }
+  // A cada paso: si k empieza a trompear (gira pasa de 0 a más) y no está protegido, pierde un globo. n: el paso. Dice si lo ha perdido.
+  function pinchaGlobo(k, n) {
+    const empieza = k.gira > 0 && !k.giraba;
+    k.giraba = k.gira > 0;
+    if (!empieza || !k.globos || n - (k.perdio || -1e9) < PROTEGE) return false;
+    k.globos--; k.perdio = n;
+    return true;
+  }
+  // La clasificación: más globos, antes; a iguales, quien perdió el último más tarde (aguantó más).
+  const porGlobos = ks => ks.slice().sort((a, b) => b.globos - a.globos || (b.perdio || 1e9) - (a.perdio || 1e9));
+  { const k = { gira: 0, globos: 3 }, pasa = (g, n) => { k.gira = g; return pinchaGlobo(k, n); };
+    console.assert(!pasa(0, 1) && pasa(50, 2) && !pasa(49, 3) && !pasa(0, 20) && !pasa(50, 40) && k.globos === 2 && !pasa(0, 151) && pasa(50, 152) && k.globos === 1,
+      'globos: se pierde uno al empezar a trompear y ninguno más mientras dura la protección'); }
+  console.assert(porGlobos([{ globos: 0, perdio: 500 }, { globos: 1, perdio: 300 }, { globos: 0, perdio: 800 }, { globos: 1, perdio: 900 }]).map(k => k.perdio).join() === '900,300,800,500',
+    'globos: la clasificación, por globos y por quién aguantó más');
+  // Un globo de radio r centrado en (x, y), con su nudo y un trozo de hilo.
+  function globo(gg, x, y, r, c) {
+    gg.beginPath(); gg.moveTo(x, y + r); gg.quadraticCurveTo(x + r * 0.5, y + r * 1.5, x, y + r * 2.1); T.linea(gg, 2.5);
+    T.elip(gg, x, y, r * 0.86, r); T.pinta(gg, c, Math.max(2.5, r * 0.18));
+    T.poli(gg, [[x, y + r - 2], [x - r * 0.2, y + r * 1.25], [x + r * 0.2, y + r * 1.25]]); T.pinta(gg, c, 2);
+    T.elip(gg, x - r * 0.3, y - r * 0.35, r * 0.18, r * 0.28); gg.fillStyle = 'rgba(255,255,255,0.65)'; gg.fill();
+  }
+  // Los tres globos de k, en abanico sobre (x, y): los que le quedan, que parpadean mientras está protegido; el que acaba de perder,
+  // reventando, y con `huecos`, los perdidos en gris. n: el paso de la carrera.
+  function globosKart(gg, k, n, x, y, r, huecos) {
+    const u = n - (k.perdio || -1e9);
+    for (let i = 0; i < 3; i++) {
+      const gx = x + (i - 1) * r * 1.6, gy = y - (i === 1 ? r * 0.45 : 0);
+      if (i < k.globos) { if (u >= PROTEGE || u % 12 < 7) globo(gg, gx, gy, r, k.color); }
+      else if (i === k.globos && u < 18) { T.estrella(gg, gx, gy, r * (1.1 + u / 12), r * 0.5, 7); T.pinta(gg, T.AMARILLO, 3); }
+      else if (huecos) { gg.save(); gg.globalAlpha *= 0.3; globo(gg, gx, gy, r, T.PAPEL); gg.restore(); }
+    }
   }
   const kartMio = car => car.karts.find(k => k.quien === 'yo');
   // Usar el objeto de la caja sorpresa (con el botón redondo de abajo): turbo, antena (6 s sin que las palomitas hagan nada) o el
@@ -9929,8 +10324,103 @@
     T.estrella(gg, 0, -24, 28, 12, 5); T.pinta(gg, T.PAPEL, 5);
     gg.restore();
   }
+  // Tu kart (1.59): color y una pieza, solo de adorno (no tocan la física), que se ganan jugando y se guardan en este móvil. No se
+  // compran ni van por la red. Cada cosa: id, y si no es de salida, qué cuenta (ver cuentaKart), cuánto hace falta y la pista.
+  const KART_COLORES = [[T.ROJO], [T.AZUL], [T.MENTA], [T.VIOLETA], [T.AMARILLO, 'oros', 1, 'Un oro en CANALES', 'AMARILLO'], ['#F6A7D5', 'globos', 1, 'Gana una batalla de GLOBOS', 'ROSA'],
+    [T.PAPEL, 'cronos', 3, 'Récord en tres circuitos', 'BLANCO'], ['#55506A', 'carreras', 10, 'Acaba 10 carreras', 'GRIS OSCURO']].map(([id, que, n, pista, nombre]) => ({ id, que, n, pista, nombre }));
+  const KART_PIEZAS = [['aleron', 'ALERÓN', 'carreras', 1, 'Acaba una carrera'], ['llamas', 'LLAMAS', 'cronos', 1, 'Acaba una contrarreloj'],
+    ['faros', 'FAROS', 'medallas', 3, '3 medallas en CANALES'], ['banderin', 'BANDERÍN', 'copas', 1, 'Gana un GRAN PREMIO']].map(([id, nombre, que, n, pista]) => ({ id, nombre, que, n, pista }));
+  const abierto = (c, k) => !k.que || (c[k.que] || 0) >= k.n;
+  const medallasDe = m => Object.keys(m).map(k => medallaDe(k.slice(0, -1), +k.slice(-1), m[k]));      // { cocina1: 812 } → [la medalla de cada marca]
+  const miKart = Object.assign({ color: T.ROJO, pieza: null }, guarda.lee('kart', {}));
+  // lo que llevo hecho; los récords de la contrarreloj pesan, así que se cuenta al entrar en «tu kart» y no en cada fotograma.
+  function cuentaKart() {
+    const m = medallasDe(marcas), cronos = [...Array(CR.CIRCUITOS).keys()].filter(c => guarda.lee('crono' + c, null));
+    return { carreras: guarda.lee('carreras', pegas.meta ? 1 : 0), copas: guarda.lee('copas', 0), globos: guarda.lee('ganaGlobos', 0),
+      cronos: cronos.length, medallas: m.filter(x => x).length, oros: m.filter(x => x === 3).length };
+  }
+  // Lo que se abre avisa una vez, como las pegatinas (1.63). Se mira al acabar carrera, copa o globos y al ganar medalla. La primera
+  // vez solo apunta lo que ya estaba abierto: quien lo ganó antes de haber avisos no recibe todos de golpe.
+  function avisaKart() {
+    const visto = guarda.lee('kartVisto', null), m = Object.assign({}, visto), c = cuentaKart();
+    for (const k of KART_COLORES.concat(KART_PIEZAS)) if (k.que && abierto(c, k) && !m[k.id]) { m[k.id] = 1; if (visto) aviso({ kart: k }); }
+    guarda.pon('kartVisto', m);
+  }
+  if (!guarda.lee('kartVisto', null)) avisaKart();
+  { const todo = KART_COLORES.concat(KART_PIEZAS), cuantas = c => todo.filter(k => abierto(c, k)).length;
+    console.assert(cuantas({}) === 4 && cuantas({ carreras: 9, cronos: 2 }) === 6 && cuantas({ carreras: 9, cronos: 3 }) === 7
+      && cuantas({ carreras: 10, cronos: 3, copas: 1, globos: 1, medallas: 3, oros: 1 }) === todo.length
+      && medallasDe({ cocina1: 1000, tiempo2: 0 }).join() === '3,0', 'tu kart: cuatro colores de salida y cada cosa se abre justo al cumplir su condición'); }
+  // un candado pequeño, con el centro del cuerpo en (x, y)
+  function candado(gg, x, y) {
+    gg.beginPath(); gg.moveTo(x - 6.5, y); gg.lineTo(x - 6.5, y - 8); gg.arc(x, y - 8, 6.5, Math.PI, 0); gg.lineTo(x + 6.5, y); T.linea(gg, 4);
+    T.rr(gg, x - 10, y - 4, 20, 16, 4); T.pinta(gg, T.AMARILLO, 3.5);
+  }
+  EST.kart = {
+    entra() { A.color = '#FF9F43'; A.kartCuenta = cuentaKart(); },
+    pinta(gg) {
+      fondoPantalla(gg, '#FF9F43', 320, 220);
+      T.texto(gg, 'TU KART', 320, 58, 56, { color: T.AMARILLO, w: 12 });
+      T.texto(gg, 'Solo de adorno: corre igual', 320, 104, 20, ui(T.PAPEL, { peso: 700 }));
+      T.rr(gg, 46, 134, 560, 200, 26); T.pinta(gg, T.TINTA, 0);
+      T.rr(gg, 40, 126, 560, 200, 26); T.pinta(gg, '#2B2536', 6);
+      gg.save(); T.rr(gg, 43, 129, 554, 194, 23); gg.clip();
+      CR.kartSuelto(gg, 320, 290, 3.1, miKart.color, 0.6 + A.t * 0.015, 0, A.t, miKart.pieza);      // da la vuelta despacio: se ve por todos lados
+      gg.restore();
+      // una casilla de 134 × 94: lo puesto, con un marco amarillo; lo cerrado, en gris, con su candado y en dos líneas cómo se gana
+      const c = A.kartCuenta, gris = T.mezcla(T.PAPEL, T.TINTA, 0.45);
+      const casilla = (k, i, y, puesta, dib, pon) => {
+        const x = 40 + (i % 4) * 142, si = abierto(c, k);
+        T.rr(gg, x + 4, y + 6, 134, 94, 18); T.pinta(gg, T.TINTA, 0);
+        T.rr(gg, x, y, 134, 94, 18); T.pinta(gg, si ? T.PAPEL : gris, 5);
+        if (puesta) { T.rr(gg, x - 2, y - 2, 138, 98, 20); T.linea(gg, 8, T.AMARILLO); }
+        dib(x, si ? y + 47 : y + 26, si);
+        if (!si) { candado(gg, x + 20, y + 24); parrafo(gg, k.pista, x + 67, y + 60, 124, 14, T.TINTA, true); }
+        zona('kart' + k.id, A.L.px + x, A.L.py + y, 134, 94, () => { if (!si) return son.fallo(); pon(); guarda.pon('kart', miKart); son.cara(); });
+      };
+      T.texto(gg, 'COLOR', 44, 352, 22, ui(T.PAPEL, { al: 'left' }));
+      KART_COLORES.forEach((k, i) => casilla(k, i, 370 + (i >> 2) * 102, miKart.color === k.id,
+        (x, y, si) => { T.circ(gg, x + 67, y, 22); T.pinta(gg, si ? k.id : T.mezcla(k.id, T.TINTA, 0.3), 5); }, () => { miKart.color = k.id; }));
+      T.texto(gg, 'PIEZA', 44, 594, 22, ui(T.PAPEL, { al: 'left' }));
+      KART_PIEZAS.forEach((k, i) => {
+        const puesta = miKart.pieza === k.id;
+        casilla(k, i, 612, puesta, (x, y, si) => {
+          const w = si ? 120 : 84;      // cerrada, deja sitio al candado
+          T.texto(gg, k.nombre, x + (si ? 67 : 80), puesta ? y - 10 : y, Math.min(20, 20 * w / T.ancho(gg, k.nombre, 20, T.F_UI, 900)), ui(T.TINTA));
+          if (puesta) T.texto(gg, 'Toca para quitar', x + 67, y + 18, 13, ui(T.TINTA, { peso: 700 }));
+        }, () => { miKart.pieza = puesta ? null : k.id; });
+      });
+      boton(gg, 'volver', 210, 732, 220, 76, 'VOLVER', T.TINTA, () => ir('garaje'), { tam: 32 });
+    },
+    fuera(gg, L) { miPlaca(gg, L); },
+  };
+  // El garaje (1.51): a qué se corre. Se llega por la puerta del garaje de la plaza o por CARRERAS en el menú.
+  EST.garaje = {
+    entra() { A.color = '#FF9F43'; },
+    pinta(gg) {
+      fondoPantalla(gg, '#FF9F43', 320, 90);
+      T.texto(gg, 'GARAJE', 320, 70, 60, { color: T.AMARILLO, w: 13 });
+      T.texto(gg, 'Elige a qué corres', 320, 122, 22, ui(T.PAPEL, { peso: 700 }));
+      const esperan = esperanCarrera();
+      [['grCarrera', 'CARRERA', esperan ? '¡TE ESPERAN!' : 'Con gente de la plaza y karts de la casa', T.ROJO, () => ir('carrera')],
+        ['grGP', 'GRAN PREMIO', 'Tres carreras con puntos', T.VIOLETA, () => { A.gp = { r: 0 }; ir('carrera'); }],
+        ['grContra', 'CONTRARRELOJ', 'Tú contra tu récord', T.AZUL, () => { A.contra = ultimoC; ir('carrera'); }],
+        ['grGlobos', 'GLOBOS', 'Explota sus globos y guarda los tuyos', T.MENTA, () => { A.globos = true; ir('carrera'); }],
+      ].forEach(([id, txt, linea, color, accion], i) => {
+        const y = 150 + i * 116;
+        boton(gg, id, 60, y, 520, 78, txt, color, () => { A.gp = null; A.contra = null; A.globos = false; accion(); }, { tam: 34 });      // sin el modo de la carrera anterior
+        T.texto(gg, linea, 320, y + 100, 21, ui(i === 0 && esperan ? T.AMARILLO : T.PAPEL, { peso: 700 }));
+      });
+      boton(gg, 'grKart', 60, 624, 520, 78, 'TU KART', T.PAPEL, () => ir('kart'), { tam: 34, ctxt: T.TINTA });
+      CR.kartSuelto(gg, 134, 690, 1.1, miKart.color, 2.3, 0, A.t, miKart.pieza);
+      boton(gg, 'volver', 60, 732, 200, 76, 'VOLVER', T.TINTA, () => ir('plaza'), { tam: 30 });
+      boton(gg, 'grAyuda', 276, 732, 304, 76, ayudaVol ? 'AYUDA AL VOLANTE: SÍ' : 'AYUDA AL VOLANTE: NO', ayudaVol ? T.MENTA : T.TINTA,
+        () => { ayudaVol = !ayudaVol; guarda.pon('ayuda', ayudaVol); }, { tam: 19 });
+    },
+    fuera(gg, L) { miPlaca(gg, L); },
+  };
   EST.carrera = {
-    entra() { A.color = T.MENTA; if (A.gp) empiezaGP(A.gp.r); else if (A.contra != null) empiezaContra(A.contra); else aLaCarrera(); },
+    entra() { A.color = T.MENTA; if (A.gp) empiezaGP(A.gp.r); else if (A.contra != null) empiezaContra(A.contra); else if (A.globos) empiezaGlobos(); else aLaCarrera(); },
     tic() {
       const car = A.car, yo = kartMio(car), t = A.t - car.t0;
       // la cámara va detrás de mi kart y gira con él, con suavidad; con turbo abre el ángulo (car.prisa, de 0 a 1)
@@ -9952,10 +10442,13 @@
       car.n++;
       let caja = false;
       const giro = car.palo ? car.dedos.get(car.palo.id) || 0 : 0;
+      yo.pide = !!car.palo && car.palo.dy > PALO * 0.45;      // el joystick hacia abajo: derrapar
+      if (yo.derrape) derrapoYa = true;
       // corriendo solo contra la casa, sus karts no se escapan ni se quedan atrás del todo: aprietan o aflojan un poco según lo lejos
       // que vayan de mí. Con gente de otros móviles no, para que la casa vaya igual en todos
       const solo = !car.karts.some(k => k.quien === 'otro');
       for (const k of car.karts) {
+        if (car.globos && !k.globos) { k.max = 0; CR.paso(k, 0); continue; }      // sin globos, fuera: se para y ni coge ni usa nada
         if (solo && k.quien === 'casa' && !k.fin) {
           if (k.base === undefined) k.base = k.max;
           k.max = k.base * (1 + 0.08 * ZZ.lim((CR.avance(yo) - CR.avance(k)) / (CR.N / 3), -1, 1));
@@ -9963,18 +10456,22 @@
         // los karts de otros móviles van por la red; aquí solo se llevan las cajas y los cubos que pisan, y trompean al pisarlos
         if (k.quien === 'otro') { if (k.gira > 0) k.gira--; CR.recoge(car, k); continue; }
         if (k.quien === 'fantasma') { CR.fantasma(k, car.mejor.rec, car.n - 1); if (car.n >= car.mejor.t) k.fin = car.mejor.t; continue; }
-        const ev = CR.paso(k, k.quien === 'casa' || k.fin || ZZ.depura.auto ? CR.casa(k, car.n) : ZZ.lim(giro, -1, 1)).concat(CR.recoge(car, k));      // ya en la meta, mi kart sigue solo
+        // ya en la meta, mi kart sigue solo; yo conduzco con la ayuda al volante (1.51)
+        const ep = CR.paso(k, k.quien === 'casa' || k.fin || ZZ.depura.auto ? CR.casa(k, car.n) : CR.volante(k, ZZ.lim(giro, -1, 1), ayudaVol)), ev = ep.concat(CR.recoge(car, k));
+        if (k === yo && k.fin) k.salto = 0;      // tras la meta no salto: en el aire, mi kart se escondía detrás del panel y solo se veía su sombra
+        if (car.globos && ep.includes('palomitas')) k.giraba = true;      // las palomitas fijas de la pista hacen trompear, pero no pinchan globos
         if (k === yo) for (const e of ev) {
           if (e === 'caja') caja = true; else if (e === 'palomitas') { son.fallo(); vibra(60); } else if (e === 'truco') { son.hecho(); vibra(20); pega('truco'); }
           else { son.soplo(); if (e === 'miniturbo') vibra(20); }
         }
         else CR.objetosCasa(car, k, ev.includes('caja'));
-        if (!k.fin && k.vuelta >= CR.VUELTAS) {
+        if (!car.globos && !k.fin && k.vuelta >= CR.VUELTAS) {
           k.fin = car.n;
           if (k === yo) { car.llego = A.t; son.gana(); for (const x of [150, 570]) T.confeti(A.ch, x, A.L.H * 0.55, 34, [T.AMARILLO, T.ROJO, T.MENTA, T.AZUL, T.PAPEL], 17); }
           if (k === yo) pegaCarrera(car, yo);
           if (k === yo && A.gp) { car.reparto = CR.orden(car); sumaGP(A.gp.pts, car.reparto.map(q => q.nombre)); }      // los puntos, con el orden de ahora
           if (k === yo && car.contra != null && k.fin <= MAX_CONTRA && (!car.mejor || k.fin < car.mejor.t)) { car.nuevo = true; guarda.pon('crono' + car.contra, { t: k.fin, rec: car.rec }); }
+          if (k === yo) avisaKart();
         }
       }
       if (car.contra != null && !yo.fin && car.n <= MAX_CONTRA) CR.graba(car.rec, yo, car.n - 1);      // la carrera, para el fantasma si sale récord
@@ -9997,12 +10494,19 @@
       }
       car.cubos = car.cubos.filter(q => !q.hasta || q.hasta > car.n);
       if (CR.choques(car, solo).has(yo) && A.t - (car.golpe || -99) > 20) { son.golpe(); vibra(15); car.golpe = A.t; }
+      if (car.globos && !car.llego) {      // la batalla de globos: los que se pierden y el final; mi kart, desde ahí, va solo
+        for (const k of car.karts) if (pinchaGlobo(k, car.n) && k === yo) { son.golpe(); car.aviso = ['¡PUM!', A.t]; }
+        if (car.n >= DURA_GLOBOS || !yo.globos || car.karts.filter(k => k.globos).length < 2) {
+          car.llego = A.t; yo.fin = car.n;
+          if (porGlobos(car.karts)[0] === yo) { guarda.pon('ganaGlobos', guarda.lee('ganaGlobos', 0) + 1); avisaKart(); son.gana(); for (const x of [150, 570]) T.confeti(A.ch, x, A.L.H * 0.55, 34, [T.AMARILLO, T.ROJO, T.MENTA, T.AZUL, T.PAPEL], 17); } else son.hecho();
+        }
+      }
       // mi puesto (con su flechita si cambia), la última vuelta y la ruleta de la caja sorpresa, que da un objeto según el puesto
       const pos = CR.orden(car).indexOf(yo) + 1;
       if (car.pos && pos !== car.pos) car.flecha = [pos < car.pos ? 1 : -1, A.t];
       car.pos = pos;
-      if (!car.ultima && yo.vuelta === CR.VUELTAS - 1) { car.ultima = A.t; son.hecho(); }
-      if (caja && !car.obj && !car.llego) { [car.obj, car.usos] = CR.sorteo(pos); car.ruleta = 60; son.cara(); }
+      if (!car.ultima && !car.globos && yo.vuelta === CR.VUELTAS - 1) { car.ultima = A.t; son.hecho(); }
+      if (caja && !car.obj && !car.llego) { [car.obj, car.usos] = CR.sorteo(pos, Math.random() * 100, car.pesos); car.ruleta = 60; son.cara(); }
       if (car.ruleta > 0) { car.ruleta--; if (!car.ruleta) son.hecho(); else if (car.ruleta % 6 === 0) son.cuenta(); }
       // la red: mi kart sale unas tres veces por segundo; los de los demás van, con suavidad, adonde dicen que están
       // con cómo va (trompea, turbo, antena) y mis cubos de palomitas, que los demás ven y pisan
@@ -10063,23 +10567,31 @@
       CR.vista(gg, car, yo, A.t, x0, w, H, (g, k) => {      // encima de cada kart, quién es; los de la casa lo dicen debajo
         T.texto(g, k.nombre, 0, k.quien === 'casa' ? -70 : -58, 15, ui(k.quien === 'casa' ? T.MENTA : T.PAPEL, { w: 5 }));
         if (k.quien === 'casa') T.texto(g, 'DE LA CASA', 0, -53, 11, ui(T.MENTA, { w: 4 }));
+        if (car.globos) globosKart(g, k, car.n, 0, -112, 13);      // y, encima, sus globos
       });
       // el marcador: mi puesto, la vuelta y el circuito en pequeño
       const orden = CR.orden(car), pos = orden.indexOf(yo) + 1;
       if (car.contra != null) {      // en la contrarreloj, el tiempo y el récord
         T.texto(gg, coma(Math.max(0, yo.fin || car.n) / ZZ.HZ) + ' s', 360, 76, 60, { color: T.AMARILLO, w: 11 });
         if (car.mejor) T.texto(gg, 'RÉCORD ' + coma(car.mejor.t / ZZ.HZ) + ' s', 360, 212, 20, ui(T.PAPEL, { w: 5 }));
+      } else if (car.globos) {      // en la batalla de globos, lo que queda de tiempo, mis globos y cuántos siguen con alguno
+        const s = Math.ceil(Math.max(0, DURA_GLOBOS - (yo.fin || car.n)) / ZZ.HZ);      // al acabar, se queda quieto
+        T.texto(gg, Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), 360, 76, 60, { color: T.AMARILLO, w: 11 });
+        globosKart(gg, yo, car.n, 360, 152, 20, true);
+        T.texto(gg, 'QUEDAN ' + car.karts.filter(k => k.globos).length, 360, 212, 20, ui(T.PAPEL, { w: 5 }));
       } else {
         T.texto(gg, String(pos), 336, 78, 76, { color: T.AMARILLO, w: 12 });
         T.texto(gg, '/' + CR.PLAZAS, 392, 96, 28, ui(T.PAPEL, { w: 6 }));
         if (A.gp) T.texto(gg, 'CARRERA ' + (A.gp.r + 1) + '/3', 360, 212, 20, ui(T.PAPEL, { w: 5 }));
       }
-      if (car.contra == null && car.flecha && A.t - car.flecha[1] < 70) {      // he ganado (verde, hacia arriba) o perdido (roja) un puesto
+      if (car.contra == null && !car.globos && car.flecha && A.t - car.flecha[1] < 70) {      // he ganado (verde, hacia arriba) o perdido (roja) un puesto
         const s = car.flecha[0];
         T.poli(gg, [[272, 78 - s * 17], [255, 78 + s * 11], [289, 78 + s * 11]]); T.pinta(gg, s > 0 ? T.MENTA : T.ROJO, 5);
       }
-      T.texto(gg, 'VUELTA', 360, 146, 20, ui(T.PAPEL, { w: 5 }));
-      T.texto(gg, Math.max(1, Math.min(CR.VUELTAS, yo.vuelta + 1)) + '/' + CR.VUELTAS, 360, 178, 30, ui(T.AMARILLO, { w: 6 }));
+      if (!car.globos) {
+        T.texto(gg, 'VUELTA', 360, 146, 20, ui(T.PAPEL, { w: 5 }));
+        T.texto(gg, Math.max(1, Math.min(CR.VUELTAS, yo.vuelta + 1)) + '/' + CR.VUELTAS, 360, 178, 30, ui(T.AMARILLO, { w: 6 }));
+      }
       gg.save(); gg.globalAlpha = 0.55; T.rr(gg, 548, 18, 156, 156, 22); T.pinta(gg, T.TINTA, 0); gg.restore();
       CR.mapa(gg, 556, 26, 140, car, yo);
       boton(gg, 'crSalir', 18, 22, 150, 62, 'SALIR', T.TINTA, dejaCarrera, { tam: 24, fuera: true });
@@ -10093,29 +10605,33 @@
         T.texto(gg, 'Los huecos, para la casa', 360, y0 + alto - 34, 18, ui(T.mezcla(T.TINTA, T.PAPEL, 0.35)));
         return;
       }
-      // el joystick: donde está el dedo o, sin dedo, esperando abajo a la izquierda; arriba a la izquierda, la ranura del objeto (una
-      // tele pequeña), con la ruleta al coger una caja sorpresa; y, si tengo objeto, el botón para usarlo, abajo en el centro
+      // el joystick: donde está el dedo o, sin dedo, esperando abajo (a la izquierda; para zurdos, a la derecha); arriba a la izquierda,
+      // la ranura del objeto (una tele pequeña), con la ruleta al coger una caja sorpresa; y, si tengo objeto, el botón, al otro lado
       if (!car.llego) {
-        const pa = car.palo, bx = pa ? pa.x : x0 + 150, by = pa ? pa.y : H - 170, g = pa ? car.dedos.get(pa.id) || 0 : 0;
+        const lados = ladosCr(x0, w, zurdo), pa = car.palo, bx = pa ? pa.x : lados[0], by = pa ? pa.y : H - 170, g = pa ? car.dedos.get(pa.id) || 0 : 0;
         gg.save(); gg.globalAlpha = pa ? 0.5 : 0.3; T.circ(gg, bx, by, PALO + 12); T.pinta(gg, T.TINTA, 0); gg.restore();
         gg.save(); gg.globalAlpha = pa ? 0.9 : 0.5; T.circ(gg, bx, by, PALO + 12); T.linea(gg, 5, T.PAPEL);
         for (const sg of [-1, 1]) {      // las flechas de la base: la del lado al que giro, encendida
           const ax = bx + sg * (PALO + 2);
           T.poli(gg, [[ax - sg * 14, by - 16], [ax - sg * 14, by + 16], [ax + sg * 10, by]]); T.pinta(gg, g * sg > 0.1 ? T.AMARILLO : T.PAPEL, 0);
         }
+        const ay = by + PALO + 2;      // y la de abajo, la del derrape
+        T.poli(gg, [[bx - 16, ay - 14], [bx + 16, ay - 14], [bx, ay + 10]]); T.pinta(gg, yo.pide ? T.ROJO : T.PAPEL, 0);
         const m = pa ? Math.max(1, Math.hypot(pa.dx, pa.dy) / PALO) : 1, kx = bx + (pa ? pa.dx / m : 0), ky = by + (pa ? pa.dy / m : 0);      // la bola no sale del círculo
         T.circ(gg, kx, ky + 6, 42); T.pinta(gg, T.TINTA, 0);
         T.circ(gg, kx, ky, 42); T.pinta(gg, pa ? T.AMARILLO : T.PAPEL, 6);
         T.circ(gg, kx - 12, ky - 12, 12); gg.fillStyle = 'rgba(255,255,255,0.55)'; gg.fill();
         gg.restore();
         if (t < CR.CUENTA + 240 && !pa) T.texto(gg, 'Arrastra el dedo a los lados para girar', 360, H - 310, 21, ui(T.PAPEL, { w: 6 }));
+        else if ((car.globos || !derrapoYa) && t > CR.CUENTA + 300 && t < CR.CUENTA + 900)
+          T.texto(gg, car.globos ? 'Coge una caja ? y toca el botón para lanzar' : 'En las curvas, baja el dedo para derrapar', 360, H - 310, 21, ui(T.PAPEL, { w: 6 }));
         if (yo.salto > 0 && !yo.truco && !car.truco) T.texto(gg, '¡Toca en el aire!', 360, H * 0.3, 40, { color: T.AMARILLO, w: 9 });      // hasta el primer truco
         gg.save(); gg.globalAlpha = 0.55; T.rr(gg, 34, 104, 118, 100, 22); T.pinta(gg, T.TINTA, 0); gg.restore();
         T.rr(gg, 44, 114, 98, 80, 14); T.pinta(gg, T.mezcla(T.AZUL, T.PAPEL, car.ruleta ? 0.4 : 0.6), 5);
         const [que, n] = car.ruleta ? CR.OBJETOS[Math.floor(car.ruleta / 5) % CR.OBJETOS.length] : [car.obj, car.usos];
         if (que) CR.icono(gg, que, 93, 154, 0.95, n);
         if (car.obj && !car.ruleta) {
-          const cx = x0 + w - 130, cy = H - 170, on = A.pulsado === 'crObjeto';      // abajo a la derecha: el joystick no nace encima
+          const cx = lados[1], cy = H - 170, on = A.pulsado === 'crObjeto';      // abajo, al otro lado del joystick: no nace encima
           T.circ(gg, cx, cy + 7, 66); T.pinta(gg, T.TINTA, 0);
           T.circ(gg, cx, cy + (on ? 4 : 0), 66); T.pinta(gg, on ? T.AMARILLO : T.PAPEL, 6);
           CR.icono(gg, car.obj, cx, cy + (on ? 4 : 0), 1.4, car.usos);
@@ -10130,7 +10646,7 @@
       }
       if (car.aviso && A.t - car.aviso[1] < 50 && !car.llego) {      // el mando: «¡TOCADO!» si el mío da, «¡ZAP!» si me dan
         const f = (A.t - car.aviso[1]) / 50;
-        T.texto(gg, car.aviso[0], 360, H * 0.27 - f * 30, 64, { color: car.aviso[0] === '¡ZAP!' ? T.ROJO : T.AMARILLO, w: 12, esc: 1 + 0.3 * Math.max(0, 1 - f * 5) });
+        T.texto(gg, car.aviso[0], 360, H * 0.27 - f * 30, 64, { color: car.aviso[0] === '¡ZAP!' || car.aviso[0] === '¡PUM!' ? T.ROJO : T.AMARILLO, w: 12, esc: 1 + 0.3 * Math.max(0, 1 - f * 5) });
       }
       if (car.ultima && A.t - car.ultima < 150) {      // al empezar la última vuelta, en grande y con un golpe al salir
         T.texto(gg, '¡ÚLTIMA VUELTA!', 360, H * 0.28, 50, { color: T.AMARILLO, w: 10, esc: 1 + 0.25 * Math.max(0, 1 - (A.t - car.ultima) / 12) });
@@ -10181,10 +10697,30 @@
           const sigue = () => {
             if (gp.r < 2) return empiezaGP(gp.r + 1);
             gp.fin = true;
-            if (general[0] === yo) { son.gana(); for (const x of [150, 570]) T.confeti(A.ch, x, H * 0.4, 40, [T.AMARILLO, T.ROJO, T.MENTA, T.AZUL, T.PAPEL], 17); }
+            if (general[0] === yo) { guarda.pon('copas', guarda.lee('copas', 0) + 1); avisaKart(); son.gana(); for (const x of [150, 570]) T.confeti(A.ch, x, H * 0.4, 40, [T.AMARILLO, T.ROJO, T.MENTA, T.AZUL, T.PAPEL], 17); }
           };
           boton(gg, 'crSigue', 64, yb, 340, 72, gp.r < 2 ? 'SIGUIENTE CARRERA' : 'VER EL PODIO', T.ROJO, sigue, { tam: gp.r < 2 ? 22 : 28, fuera: true });
         }
+        boton(gg, 'crFin', 420, yb, 236, 72, 'SALIR', T.TINTA, dejaCarrera, { tam: 28, fuera: true });
+      }
+      // el final de la batalla de globos: el podio y la clasificación, con los globos que quedan o, a quien no le queda ninguno, lo que aguantó
+      else if (car.llego && A.t - car.llego > 50 && car.globos) {
+        const lista = porGlobos(car.karts), fila = 56, cajon = 210, alto = 150 + cajon + fila * lista.length + 100, y0 = Math.min(200, H - alto - 40);
+        T.rr(gg, 46, y0 + 10, 640, alto, 30); T.pinta(gg, T.TINTA, 0);
+        T.rr(gg, 40, y0, 640, alto, 30); T.pinta(gg, T.PAPEL, 7);
+        T.texto(gg, lista[0] === yo ? '¡GANAS!' : '¡SE ACABÓ!', 360, y0 + 70, 58, { color: T.AMARILLO, w: 10 });
+        podio(gg, lista, y0 + 120 + cajon);
+        lista.forEach((k, i) => {
+          const y = y0 + 150 + cajon + i * fila;
+          if (k === yo) { T.rr(gg, 60, y - 28, 600, 56, 16); T.pinta(gg, T.AMARILLO, 0); }
+          T.texto(gg, String(i + 1), 104, y, 34, ui(T.TINTA));
+          T.circ(gg, 160, y, 16); T.pinta(gg, k.color, 4);
+          T.texto(gg, k.quien === 'casa' ? k.nombre + ' · ' + ZZ.tr('DE LA CASA') : k.nombre, 192, y, 24, ui(T.TINTA, { al: 'left' }));
+          if (k.globos) globosKart(gg, k, 1e9, 600, y - 4, 11);      // con un paso tan lejano, quietos: sin parpadeo
+          else T.texto(gg, coma(k.perdio / ZZ.HZ) + ' s', 640, y, 24, ui(T.mezcla(T.TINTA, T.PAPEL, 0.35), { al: 'right' }));
+        });
+        const yb = y0 + alto - 96;
+        boton(gg, 'crGlobos', 64, yb, 340, 72, 'OTRA VEZ', T.ROJO, empiezaGlobos, { tam: 28, fuera: true });
         boton(gg, 'crFin', 420, yb, 236, 72, 'SALIR', T.TINTA, dejaCarrera, { tam: 28, fuera: true });
       }
       // la meta: la clasificación, que se va completando según llegan los demás
@@ -10270,7 +10806,11 @@
   // --- búsqueda de rival y cara a cara ---------------------------------------------------------------
   const F_NADIE = 66, F_VS = 118, F_FIN = 270;
   EST.buscando = {
-    entra() { A.color = T.VIOLETA; if (A.duelo.tipo === 'yo' || A.duelo.tipo === 'vivo' || A.duelo.tipo === 'retado') A.te = F_VS; },
+    entra() {
+      A.color = T.VIOLETA;
+      if (A.duelo.tipo === 'yo' || A.duelo.tipo === 'vivo' || A.duelo.tipo === 'retado') A.te = F_VS;
+      else if (!red.gente().length) A.te = F_NADIE - 1;      // -1: el bucle suma uno antes de tic, y así suena son.fallo()      // sin nadie en la plaza ni en la sala no se finge buscar: sale la casa enseguida
+    },
     tic() {
       if (A.duelo.srv === 'pide' && A.te >= F_VS - 1) A.te = F_VS - 2;      // el servidor aún no ha repartido: se sigue buscando
       if (A.te === F_NADIE) son.fallo();
@@ -10306,7 +10846,7 @@
           T.texto(gg, d.apuesta ? 'Apuesta: ' + d.apuesta + ' zk. Buscando a alguien en directo…' : 'Sin apuesta. Buscando a alguien en directo…', 320, 704, 24, ui(T.PAPEL, { peso: 700 }));
         } else {
           TV.sello(gg, 'NADIE EN DIRECTO', 320, 640, 46, T.ROJO, (A.te - F_NADIE) / 8);
-          T.texto(gg, 'Juegas contra Ajuste, el rival de la casa', 320, 730, 24, ui(T.PAPEL, { peso: 700 }));
+          T.texto(gg, 'La casa juega contigo', 320, 730, 24, ui(T.PAPEL, { peso: 700 }));
         }
         return;
       }
@@ -10359,7 +10899,7 @@
       }
     },
     fuera(gg, L) {
-      if (A.te >= F_VS) { placas(gg, L); return; }
+      if (A.te >= F_NADIE) { placas(gg, L); return; }      // en cuanto se sabe que juega la casa, arriba va su rival
       // mientras se busca: mi placa abajo y, arriba, el hueco del rival
       miPlaca(gg, L);
       const m = medidasPlacas(L), r = m.hT / 2 - 7, cx = 30 + r + 9, cy = m.yT + m.hT / 2;
@@ -10470,10 +11010,15 @@
       if (A.te > 12 && A.te < 50 && A.te % 4 === 0) son.cuenta();
       if (A.te === 58) {
         A.temblor = 8;
+        if (r.med && r.med.ahora > r.med.antes) { aviso({ id: r.canal.id, nivel: r.nivel, m: r.med.ahora }); avisaKart(); }
         if (ens) {
           const k = r.canal.id + r.nivel;
-          r.record = r.pYo > (perfil.mejores[k] || 0);
+          r.record = r.pYo > (r.med ? r.med.previa : perfil.mejores[k] || 0);      // el récord es contra todas las marcas, como las medallas
           if (r.record) { perfil.mejores[k] = r.pYo; guardaPerfil(); son.punto(); confetiLados(); } else son.golpe();
+        } else if (d.tipo === 'maraton') {
+          r.liston = paraSeguir(d, r.canal.id, r.nivel); r.supera = cuentaMaraton(d, r.canal.id, r.nivel, r.pYo);      // el listón, antes de contar: la tarjeta enseña con el que se juzgó
+          if (r.supera) son.punto(); else son.sinPunto();
+          animo('yo', r.supera ? 1 : -1);
         } else if (solo) {
           son.golpe();
         } else {
@@ -10486,9 +11031,19 @@
       if (!ens && A.te >= (solo ? 130 : 170)) sigue();
     },
     toca() { if (A.te > 76 && A.duelo.tipo !== 'ensayo') sigue(); },
-    pinta(gg) { escena(gg, true); tarjeta(gg); },
+    pinta(gg) { escena(gg, true); tarjeta(gg); progresoMedalla(gg); },
     fuera(gg, L) { placas(gg, L); },
   };
+  // Bajo la tarjeta, lo que faltó para la medalla siguiente; si se ha subido, ya lo dice el aviso.
+  function progresoMedalla(gg) {
+    const r = A.ronda, m = r.med;
+    if (!m || A.te < 58 || m.ahora > m.antes) return;
+    const txt = m.ahora === 3 ? 'Ya tienes el oro' : 'Te faltan ' + (MEDALLAS[r.canal.id][r.nivel - 1][m.ahora] - r.pYo) + ' para ' + ['el bronce', 'la plata', 'el oro'][m.ahora];
+    const an = T.ancho(gg, txt, 22, T.F_UI, 900) + 78, x = 320 - an / 2;
+    T.rr(gg, x, 750, an, 54, 27); T.pinta(gg, T.TINTA, 0);
+    medalla(gg, x + 32, 784, 14, Math.min(3, m.ahora + 1));
+    T.texto(gg, txt, x + 58, 778, 22, ui(T.PAPEL, { al: 'left' }));
+  }
   function confetiPantalla(x, y, n) {
     const L = A.L;
     T.confeti(A.ch, L.px + x, L.py + y, n || 46, [T.AMARILLO, T.ROJO, T.MENTA, T.AZUL, T.PAPEL], 15);
@@ -10501,7 +11056,7 @@
     T.texto(gg, txt, xDer - an / 2, y + 2, tam, { color: T.AMARILLO, w: 0 });
   }
   function tarjeta(gg) {
-    const d = A.duelo, r = A.ronda, ens = d.tipo === 'ensayo';
+    const d = A.duelo, r = A.ronda, ens = d.tipo === 'ensayo', mar = d.tipo === 'maraton';
     const ke = ZZ.e.outBack(Math.min(1, A.te / 14));
     TV.velo(gg, 0.7 * Math.min(1, A.te / 10));
     gg.save();
@@ -10516,16 +11071,19 @@
     T.texto(gg, 'CANAL ' + r.canal.num + ' · ' + r.canal.nombre, 0, -h / 2 + 36, 28, ui(T.PAPEL));
     const kc = ZZ.e.out3(ZZ.lim((A.te - 10) / 40, 0, 1)), listo = A.te >= 58;
     if (!d.rival) {
-      T.texto(gg, ens || d.tipo === 'dia' ? 'TU PUNTUACIÓN' : yoNombre(), 0, -98, 26, ui(T.TINTA));
+      T.texto(gg, ens || mar || d.tipo === 'dia' ? 'TU PUNTUACIÓN' : yoNombre(), 0, -98, 26, ui(T.TINTA));
       T.texto(gg, String(Math.round(r.pYo * kc)), 0, 0, 120, { color: T.AMARILLO, w: 18, ds: 7 });
-      const mej = perfil.mejores[r.canal.id + r.nivel] || 0;
-      T.texto(gg, ens ? 'NIVEL ' + r.nivel + ' · MEJOR MARCA: ' + mej : d.tipo === 'reto' ? 'Queda grabado para tu rival' : d.tipo === 'dia' ? 'Va a la tabla del canal del día' : 'Después le toca a JUGADOR 2', 0, 104, 24, ui(T.TINTA));
+      const mej = marcas[r.canal.id + r.nivel] || 0;
+      T.texto(gg, ens ? 'NIVEL ' + r.nivel + ' · MEJOR MARCA: ' + mej : mar ? 'NIVEL ' + r.nivel + ' · PARA SEGUIR: ' + (r.liston || paraSeguir(d, r.canal.id, r.nivel))
+        : d.tipo === 'reto' ? 'Queda grabado para tu rival' : d.tipo === 'dia' ? 'Va a la tabla del canal del día' : 'Después le toca a JUGADOR 2', 0, 104, 24, ui(T.TINTA));
       if (listo && r.record) TV.sello(gg, '¡RÉCORD!', 160, 152, 36, T.MENTA, (A.te - 58) / 8);
+      if (listo && mar) TV.sello(gg, r.supera ? '¡SUPERADO!' : 'UNA VIDA MENOS', 0, 162, 36, r.supera ? T.MENTA : T.ROJO, (A.te - 58) / 8);
       gg.restore();
       if (listo && ens) {
         boton(gg, 'otra', 60, 640, 250, 86, 'OTRA VEZ', T.ROJO, () => { A.duelo = creaEnsayo(r.canal.id, r.nivel); empiezaRonda(); }, { tam: 34 });
         boton(gg, 'niveles', 330, 640, 250, 86, 'CANALES', T.AZUL, () => ir('ensayo'), { tam: 34 });
       }
+      if (listo && mar) boton(gg, 'volver', 195, 640, 250, 86, 'SALIR', T.TINTA, () => finMaraton(d), { tam: 34 });      // dejarlo aquí: la marca cuenta igual
       return;
     }
     const filas = [
@@ -10587,8 +11145,9 @@
     pinta(gg) {
       fondoPantalla(gg, T.ROJO, 320, 100);
       T.texto(gg, 'CON UN AMIGO', 320, 68, 56, { color: T.AMARILLO, w: 12 });
-      caja(gg, 118, 180, 'EN ESTE MÓVIL', 'Por turnos: os pasáis el móvil.');
-      boton(gg, 'turnos', 52, 224, 250, 56, '¡A JUGAR!', T.ROJO, () => { A.duelo = creaTurnos(); ir('pase'); }, { tam: 27 });
+      caja(gg, 118, 180, 'EN ESTE MÓVIL', 'Por turnos, de 2 a 4: os pasáis el móvil.');
+      boton(gg, 'turnos', 52, 224, 250, 56, '¡A JUGAR!', T.ROJO, () => { A.duelo = creaTurnos(A.nJug); ir('pase'); }, { tam: 27 });
+      for (const n of [2, 3, 4]) boton(gg, 'jug' + n, 120 + n * 98, 224, 86, 56, String(n), (A.nJug || 2) === n ? T.AMARILLO : T.mezcla(T.PAPEL, T.TINTA, 0.3), () => { A.nJug = n; }, { tam: 30, ctxt: T.TINTA, fuente: T.F_UI, peso: 900 });
       caja(gg, 314, 204, 'A DISTANCIA', 'Juegas, mandas un código por mensaje y tu rival juega contra tu partida cuando quiera.');
       boton(gg, 'retoC', 52, 444, 250, 56, 'CREAR RETO', T.ROJO, () => { A.duelo = creaReto(); empiezaRonda(); }, { tam: 25 });
       boton(gg, 'pegaC', 316, 444, 284, 56, 'TENGO UN CÓDIGO', T.AZUL, () => ir('codPega'), { tam: 21 });
@@ -10669,7 +11228,7 @@
   EST.pase = {
     entra() { A.color = T.MENTA; A.ronda = null; },
     pinta(gg) {
-      const d = A.duelo, f2 = d.fase === 2, a = miPinta(), ge = P.gesto(a, 'reto');
+      const d = A.duelo, f2 = d.fase > 1, a = miPinta(), ge = P.gesto(a, 'reto');
       fondoPantalla(gg, T.MENTA, 320, 360);
       T.texto(gg, f2 ? 'PASA EL MÓVIL' : 'POR TURNOS', 320, 84, 62, { color: T.AMARILLO, w: 13 });
       T.circ(gg, 326, 349, 168); T.pinta(gg, T.TINTA, 0);
@@ -10680,9 +11239,12 @@
       gg.restore();
       T.circ(gg, 320, 340, 168); T.linea(gg, 7);
       T.texto(gg, d.yoNombre, 320, 560, 56, { color: T.PAPEL });
-      T.texto(gg, f2 ? 'Te toca contra la grabación de JUGADOR 1' : (d.rondas.length === 5 ? 'Cinco' : 'Tres') + ' canales seguidos. Después juega JUGADOR 2.', 320, 618, 23, ui(T.PAPEL, { peso: 700 }));
-      boton(gg, 'pintaT', 44, 690, 250, 76, 'OTRA PINTA', T.AMARILLO, () => { d.pintas[d.fase - 1] = (d.pintas[d.fase - 1] + 1) % P.PINTAS.length; son.cara(); }, { tam: 24, ctxt: T.TINTA, fuente: T.F_UI, peso: 900 });
+      T.texto(gg, f2 ? 'Te toca contra la grabación de ' + d.rival.nombre : (d.rondas.length === 5 ? 'Cinco' : 'Tres') + ' canales seguidos. Después juega JUGADOR 2.', 320, 618, 23, ui(T.PAPEL, { peso: 700 }));
+      // otra pinta, saltando las de los demás: cada cual con la suya
+      const otra = () => { const p = d.pintas, k = d.fase - 1; do p[k] = (p[k] + 1) % P.PINTAS.length; while (p.some((x, j) => j !== k && x === p[k])); son.cara(); };
+      boton(gg, 'pintaT', 44, 690, 250, 76, 'OTRA PINTA', T.AMARILLO, otra, { tam: 24, ctxt: T.TINTA, fuente: T.F_UI, peso: 900 });
       boton(gg, 'empieza', 320, 690, 276, 76, '¡EMPEZAR!', T.ROJO, () => empiezaRonda(), { tam: 34 });
+      boton(gg, 'menuX', 556, 160, 64, 56, 'X', T.TINTA, () => ir('plaza'), { tam: 28 });      // salir de la partida por turnos; también con «atrás»
     },
   };
 
@@ -10902,7 +11464,8 @@
     P.entero(gg, 0, 0, s, a, ge[1], tt, ge[0]);
     gg.restore();
     const hasta = rotulosPz ? rotulosPz.hasta : Infinity;
-    const rot = () => { if (f.y + 17 < hasta) T.texto(gg, nombre, f.x, f.y + 17, 15, ui(color, { w: 5 })); if (ge[2]) bocadillo(gg, f.x, f.y - 258 * s, ge[2], ge[3] || T.PAPEL); };
+    const ry = f.y + 17 + (f.baja || 0);      // baja: cuánto más abajo va el nombre, para no pisar otro
+    const rot = () => { if (ry < hasta) T.texto(gg, nombre, f.x, ry, 15, ui(color, { w: 5 })); if (ge[2]) bocadillo(gg, f.x, f.y - 258 * s, ge[2], ge[3] || T.PAPEL); };
     if (rotulosPz) rotulosPz.push(rot); else rot();
   }
   // Un edificio de la casa: el rótulo en la azotea, la fachada con dos ventanales y la puerta, por la que se entra.
@@ -11156,7 +11719,7 @@
     for (let i = 0; i <= 4; i++) borde.push([bx(i), top(0)(i)]);
     for (let i = 4; i >= 0; i--) borde.push([bx(i), top(3)(i)]);
     T.poli(gg, borde); T.linea(gg, 4);
-    CR.kartSuelto(gg, x + 6, y + 6, 3.1, T.ROJO, 2.3, Math.abs(Math.sin(t * 0.7)) * 0.7, t);      // el kart, aparcado delante
+    CR.kartSuelto(gg, x + 6, y + 6, 3.1, miKart.color, 2.3, Math.abs(Math.sin(t * 0.7)) * 0.7, t, miKart.pieza);      // mi kart, aparcado delante
     if (esperan) {
       const b = Math.abs(Math.sin(t * 0.1)) * 14;
       T.rr(gg, x - 112, y - 346 - b, 224, 56, 18); T.pinta(gg, T.AMARILLO, 5);
@@ -11274,12 +11837,27 @@
     gg.beginPath(); for (let j = 0; j < 4; j++) { gg.moveTo(hw - 3, -86 + j * 13); gg.lineTo(hw + 3, -86 + j * 13); } T.linea(gg, 4, T.PAPEL);
     gg.restore();
     for (let i = 0, n = toca ? 6 : 3; i < n; i++) {
-      const v = (A.t * (toca ? 0.014 : 0.006) + i / n) % 1, x = m.x + m.cara * 20 + Math.sin(v * 7 + i * 2) * 22, y = m.y - 70 - v * 140;
+      const v = (A.t * (toca ? 0.014 : 0.006) + i / n) % 1;
       gg.globalAlpha = Math.min(1, (1 - v) * 2);
-      T.elip(gg, x, y, 8, 6, -0.4); T.pinta(gg, BOMBILLAS[i % 3], 3.5);
-      gg.beginPath(); gg.moveTo(x + 7, y - 2); gg.lineTo(x + 7, y - 28); gg.lineTo(x + 17, y - 20); T.linea(gg, 3.5);
+      corchea(gg, m.x + m.cara * 20 + Math.sin(v * 7 + i * 2) * 22, m.y - 70 - v * 140, BOMBILLAS[i % 3]);
     }
     gg.globalAlpha = 1;
+  }
+  function corchea(gg, x, y, c) {      // una nota musical dibujada
+    T.elip(gg, x, y, 8, 6, -0.4); T.pinta(gg, c, 3.5);
+    gg.beginPath(); gg.moveTo(x + 7, y - 2); gg.lineTo(x + 7, y - 28); gg.lineTo(x + 17, y - 20); T.linea(gg, 3.5);
+  }
+  // Tocar con el músico: mi metalófono, ocho láminas de grave a agudo, cada una de su color; la que acaba de sonar (`lam`) salta.
+  // Cada toque da una nota de la pentatónica de do (suenan bien juntas), más aguda cuanto más a la derecha. Sin puntos ni tiempo.
+  const LAMINAS = [T.ROJO, '#FF9F43', T.AMARILLO, T.MENTA, T.AZUL, T.VIOLETA, '#F6A7D5', T.PAPEL];
+  const PENTA = [523, 587, 659, 784, 880, 1047, 1175, 1319];      // do, re, mi, sol, la… en dos octavas
+  const notaDe = fx => ZZ.lim(Math.floor(fx * PENTA.length), 0, PENTA.length - 1);
+  console.assert(notaDe(-0.1) === 0 && notaDe(0.13) === 1 && notaDe(0.5) === 4 && notaDe(1) === 7 && PENTA.every((f, i) => !i || f > PENTA[i - 1]), 'plaza: la nota de cada toque');
+  function metalofono(gg, x, y, s, lam) {
+    gg.save(); gg.translate(x, y); gg.scale(s, s);
+    T.rr(gg, -58, -9, 116, 18, 7); T.pinta(gg, '#8A4B2A', 5);      // la caja de madera
+    LAMINAS.forEach((c, i) => { const h = 44 - i * 3; T.rr(gg, -53 + i * 13.5, -h / 2 - (i === lam ? 7 : 0), 11, h, 4); T.pinta(gg, c, 3.5); });
+    gg.restore();
   }
   // La nieve de Navidad: copos que bajan meciéndose, en un mosaico de 600 × 600 que se repite por la vista. Un solo camino: un solo relleno.
   function nieve(gg, vx, vy, vw, vh, alfa) {
@@ -11388,6 +11966,17 @@
       else { A.aviso = { txt: f && f.error === 'ocupado' ? 'Ese solar ya tiene dueño' : f && f.error === 'tiene' ? 'Ya tienes una casa' : 'Ahora no se puede comprar', t: A.t }; son.fallo(); }
     });
   }
+  // La despedida amable (idea 10): tras 30 minutos con la página a la vista en esta visita (ver `cuadro`), al volver a la plaza sale
+  // una vez una tarjeta con lo hecho desde que se cargó y la idea de descansar. Sin culpa, sin cuenta atrás ni premio: SEGUIR la cierra.
+  const visita = { ms: 0, visto: false };
+  const alLlegar = { duelos: guarda.lee('duelosJugados', perfil.duelos), pegatinas: Object.keys(pegas).length, carreras: guarda.lee('carreras', pegas.meta ? 1 : 0), marcas: Object.assign({}, marcas) };
+  const tocaDescanso = v => !v.visto && v.ms >= 30 * 60000 && (v.visto = true);
+  console.assert(!tocaDescanso({ ms: 29 * 60000 }) && (v => tocaDescanso(v) && !tocaDescanso(v))({ ms: 31 * 60000 }), 'descanso: antes de 30 minutos no sale, y después, una sola vez');
+  function resumenVisita() {      // [cuántos, qué]; una medalla cuenta si ese canal y nivel la tiene mejor que al llegar
+    const med = (m, k) => medallaDe(k.slice(0, -1), +k.slice(-1), m[k] || 0);
+    return [[guarda.lee('duelosJugados', perfil.duelos) - alLlegar.duelos, 'DUELOS'], [Object.keys(marcas).filter(k => med(marcas, k) > med(alLlegar.marcas, k)).length, 'MEDALLAS'],
+      [Object.keys(pegas).length - alLlegar.pegatinas, 'PEGATINAS'], [guarda.lee('carreras', pegas.meta ? 1 : 0) - alLlegar.carreras, 'CARRERAS']];
+  }
   EST.plaza = {
     entra() {
       A.color = T.AZUL; A.duelo = null; A.ronda = null; A.vuelve = null; A.sala = { reto: null, desde: 0 };
@@ -11401,10 +11990,11 @@
         palomas: [[0, 6], [1, 5]].map(c => ({ n: c[0], x: NIDOS[c[0]][0], y: NIDOS[c[0]][1], t0: -1, t1: -9999, vx: 1, vy: 0, espera: 0,
           p: BANDADA.slice(0, c[1]).map(() => ({ x: 0, y: 0, h: 0, cara: 1 })) })),
         perro: { x: 1250, y: 760, dx: 1250, dy: 760, pausa: 60, salto: -999, modo: 0, lado: 1 }, gato: -999, musica: -999, quieto: 0 };
-      z.otros = new Map(); z.gente = []; z.va = null; z.amb = A.t + 200; z.ambF = 0;
+      z.otros = new Map(); z.gente = []; z.va = null; z.amb = A.t + 200; z.ambF = 0; z.banda = false; z.notas = [];      // banda: tocando con el músico
       z.k = nueva ? 0.6 : 1;      // se llega desde arriba: primero se ve el pueblo y luego la cámara baja hasta mí
       const c = camPlaza(z, vistaPlaza()); z.cam = c[0]; z.camY = c[1];
       z.compra = 0; z.gestos = false; A.aviso = null; pideCiudad(); pideDia();
+      z.descanso = tocaDescanso(visita) && resumenVisita();
       sincroniza();      // es la casa del juego: aquí se cierra lo pendiente y se pide la ficha (el regalo del día, las misiones)
       red.inicia();
       red.calle(true, PZ.fmt);      // en la página pública, la plaza es una calle común: se ve a quien esté, conocido o no
@@ -11452,7 +12042,7 @@
         if (!pe.mov && --pe.pausa < 0) { const d = fuera(Math.round(200 + Math.random() * 1560), Math.round(620 + Math.random() * 1180)); pe.dx = d[0]; pe.dy = d[1]; pe.pausa = 120 + Math.random() * 300; }
       }
       acerca(pe, pe.dx, pe.dy, pe.modo === 2 ? 4.4 : pe.modo === 1 ? 3 : 1.8);
-      if (pe.modo === 1 && !pe.mov) { pe.cara = -pe.lado; pega('perro'); }      // sentado a mi lado, me mira
+      if (pe.modo === 1 && !pe.mov) pe.cara = -pe.lado;      // sentado a mi lado, me mira
       // el balón: la patada de quien lo pisa andando (el perro no, que si no lo persigue sin fin); rueda, rebota en los edificios y en los bordes, y se para solo
       for (const q of todos) {
         const d = Math.hypot(b.x - q.x, b.y - q.y);
@@ -11473,8 +12063,14 @@
     toca(p) {
       const z = A.plaza, V = vistaPlaza();
       if (A.racha || z.menu || p.y < 96 || p.y > V.h - 164) return;      // arriba y abajo están los botones
-      z.va = null; z.compra = 0; z.gestos = false; z.toco = true;
       A.ch.mas({ tipo: 'anillo', x: p.x, y: p.y, r: 8, R: 44, w: 7, color: T.AMARILLO, vida: 12 });      // la onda de donde se toca
+      if (z.banda) {      // tocando con el músico, cada toque es una nota; solo suena aquí, no va por la red
+        const i = notaDe((p.x - V.x0) / V.w);
+        son.nota(PENTA[i]); z.notas = z.notas.filter(n => A.t - n.t < 80).concat({ i, t: A.t, dx: Math.random() * 60 - 30 });
+        if (!pegas.banda) { const n = guarda.lee('notasMusico', 0) + 1; guarda.pon('notasMusico', n); if (n >= 20) pega('banda'); }
+        return;
+      }
+      z.va = null; z.compra = 0; z.gestos = false; z.toco = true;
       const d = fuera(Math.round(ZZ.lim(z.cam + (p.x - V.x0) / V.k, PZ.x0, PZ.x1)), Math.round(ZZ.lim(z.camY + p.y / V.k, PZ.y0, PZ.y1)));
       z.dx = d[0]; z.dy = d[1];
       publicaSitio();
@@ -11485,7 +12081,7 @@
       const hl = luzPlaza(horaPlaza()), noche = hl[0], tarde = hl[1], enc = Math.max(noche, tarde * 0.6), navi = esNavidad(ZZ.depura.fecha || new Date());
       const yd = H - 150, ABAJO = yd - 14;      // la fila de botones de abajo: por debajo de ABAJO no se toca la calle
       const aPag = (x, y) => [V.x0 + (x - cam) * k, (y - cy) * k];
-      const quieta = !!(z.compra || z.menu || A.racha);      // con un cartel delante, la calle no se toca
+      const quieta = !!(z.compra || z.menu || A.racha || z.descanso || z.banda);      // con un cartel delante (o tocando con el músico), la calle no se toca
       // una zona que se toca, dicha en sitios del pueblo y recortada a lo que queda entre los botones de arriba y los de abajo
       const zonaCalle = (id, x, y, w, h, accion) => {
         if (quieta) return;
@@ -11522,7 +12118,7 @@
       const fichas = [], pon = (f, pinta, alto) => { if (seVe(f, alto || 170)) fichas.push({ y: f.y, pinta }); };
       const enSitio = (e, pinta) => pon(e, () => { gg.save(); gg.translate(e.x, e.y); gg.scale(e.s, e.s); gg.translate(0, -358); pinta(); gg.restore(); }, e.al * e.s);
       const pe = z.perro;      // la zona del perro, la primera: las puertas, los solares y lo demás le ganan el toque
-      if (seVe(pe, 130)) zonaCalle('pzPerro', pe.x - 46, pe.y - 80, 92, 86, () => { pe.salto = A.t; son.ladrido(); });
+      if (seVe(pe, 130)) zonaCalle('pzPerro', pe.x - 46, pe.y - 80, 92, 86, () => { pe.salto = A.t; son.ladrido(); if (pe.modo === 1 && !pe.mov) pega('perro'); });      // acariciarlo sentado a mi lado
       EDIF.forEach((e, i) => {
         enSitio(e, () => edificioPlaza(gg, e, navi));
         zonaCalle('pzEd' + i, e.x - 222 * e.s, e.y - 292 * e.s, 444 * e.s, 300 * e.s, () => aPuerta(e, e.entra));
@@ -11556,7 +12152,7 @@
       pon(PORT, () => porteriaPlaza(gg), 180);
       pon(FOTO, () => fotomatonPlaza(gg), 240);
       zonaCalle('pzFoto', FOTO.x - 76, FOTO.y - 250, 152, 256, () => aPuerta(FOTO, () => { publica(menuRed); A.vuelve = 'plaza'; ir('foto'); }));
-      const esperan = esperanCarrera(), aGaraje = () => aPuerta(GARAJE, () => { publica(menuRed); ir('carrera'); });
+      const esperan = esperanCarrera(), aGaraje = () => aPuerta(GARAJE, () => { publica(menuRed); ir('garaje'); });
       pon(GARAJE, () => garajePlaza(gg, esperan), 360);
       zonaCalle('pzKart', GARAJE.x - 172, GARAJE.y - 290, 312, 300, aGaraje);
       zonaCalle('pzPen', PORT.x - 118, PORT.y - 180, 236, 186, () => aPuerta(PORT, () => { publica(menuRed); A.vuelve = 'plaza'; ir('penaltis'); }));
@@ -11570,13 +12166,14 @@
       BANCOS.forEach((q, i) => pon(q, () => { bancoPlaza(gg, q); if (!i) gatoPlaza(gg, q.x + 22, q.y - 38, z.gato); }, 110));
       zonaCalle('pzGato', BANCOS[0].x - 64, BANCOS[0].y - 90, 112, 94,      // 112: no pisa la farola de al lado
         () => aLado(BANCOS[0].x + 92, BANCOS[0].y + 8, () => { z.gato = A.t; pega('gato'); }));
-      const toca = A.t - z.musica < 170;
-      pon(MUSICO, () => { fichaPlaza(gg, MUSICO, A_MUSICO, 'FUELLE · ' + ZZ.tr('DE LA CASA'), T.MENTA, GE_MUSICO[toca ? 1 : 0], A.t + 77); acordeon(gg, MUSICO, toca); }, 230);
-      zonaCalle('pzMus', MUSICO.x - 48, MUSICO.y - 150, 96, 164, () => aLado(MUSICO.x + 110, MUSICO.y + 6, () => { z.musica = A.t; son.melodia(); pega('musico'); }));
+      const toca = z.banda || A.t - z.musica < 170, mu = z.banda ? Object.assign({}, MUSICO, { cara: 1 }) : MUSICO;      // tocando conmigo, me mira
+      pon(mu, () => { fichaPlaza(gg, mu, A_MUSICO, 'FUELLE · ' + ZZ.tr('DE LA CASA'), T.MENTA, GE_MUSICO[toca ? 1 : 0], A.t + 77); acordeon(gg, mu, toca); }, 230);
+      zonaCalle('pzMus', MUSICO.x - 48, MUSICO.y - 150, 96, 164, () => aLado(MUSICO.x + 110, MUSICO.y + 6, () => { z.musica = A.t; son.melodia(); pega('musico'); z.banda = true; z.cara = -1; z.quiero = null; }));
       pon(pe, () => perroPlaza(gg, pe), 130);
       for (const pa of z.palomas) for (const p of pa.p) if (!p.h) pon(p, () => palomaPlaza(gg, p), 40);
       const mesa = mesaAhora(), aj = { x: 980, y: 446 }, ga = P.gesto(P.AJUSTE, 'reto');
-      pon(aj, () => fichaPlaza(gg, aj, P.AJUSTE, 'AJUSTE · ' + ZZ.tr(mesa ? mesa + ' zk' : 'GRATIS'), T.MENTA, [ga[0], ga[1], '¡A ZAPEAR!', T.AMARILLO], A.t + 40));
+      aj.baja = Math.abs(z.x - aj.x) < 80 && z.y - aj.y < 24 ? z.y - aj.y + 18 : 0;      // si estoy delante de la mesa, su rótulo va debajo del mío
+      pon(aj, () => fichaPlaza(gg, aj, P.AJUSTE, mesa ? 'DUELO · ' + mesa + ' zk' : 'DUELO GRATIS', T.MENTA, [ga[0], ga[1], '¡A ZAPEAR!', T.AMARILLO], A.t + 40));
       z.casa.forEach((c, i) => pon(c, () => {
         fichaPlaza(gg, c, c.a, c.nombre + ' · ' + ZZ.tr('DE LA CASA'), T.MENTA, A.t - c.gT < PZ.dura ? GESTOS[c.g] : null, A.t + 60 + i * 23);
         zonaCalle('pzCa' + i, c.x - 48, c.y - 150, 96, 164, () => {      // tocarlo: voy a su lado, y él me espera y me saluda
@@ -11585,7 +12182,17 @@
           z.quiero = { id: c.a.gorro, quien: c.nombre, t: A.t };
         });
       }));
-      pon(z, () => fichaPlaza(gg, z, miPinta(), 'TÚ', T.AMARILLO, sl.reto ? ['reto', 'tension'] : A.t - z.gT < PZ.dura ? GESTOS[z.g] : null, A.t, tengoBicho()));
+      pon(z, () => {
+        const ult = z.notas[z.notas.length - 1], lam = ult && A.t - ult.t < 8 ? ult.i : -1;
+        fichaPlaza(gg, z, miPinta(), 'TÚ', T.AMARILLO, sl.reto ? ['reto', 'tension'] : z.banda ? ['quieto', lam < 0 ? 'contento' : 'euforico'] : A.t - z.gT < PZ.dura ? GESTOS[z.g] : null, A.t, tengoBicho());
+        if (!z.banda) return;
+        metalofono(gg, z.x, z.y - 54 * PZ.s, PZ.s, lam);
+        for (const n of z.notas) {      // las notas que he tocado suben y se apagan
+          const v = (A.t - n.t) / 80;
+          if (v < 1) { gg.globalAlpha = Math.min(1, (1 - v) * 2); corchea(gg, z.x + n.dx + Math.sin(v * 6) * 12, z.y - 140 - v * 140, LAMINAS[n.i]); }
+        }
+        gg.globalAlpha = 1;
+      });
       z.gente.forEach((f, i) => pon(f, () => {
         const o = f.o, meReta = o.est === 'reto' && o.a === yo, leReto = sl.reto === o.peer, h = 250 * PZ.s;
         const ge = meReta ? ['reto', 'tension', '¡Te reta!', T.AMARILLO] : A.t - f.gT < PZ.dura ? GESTOS[f.g] : null;
@@ -11638,7 +12245,8 @@
       }
       if (navi && (noche > 0 || tarde > 0)) nieve(gg, cam, cy, vw, vh, Math.min(1, Math.max(noche, tarde) * 1.4) * 0.85);      // nieva al caer la tarde y de noche
       rotulos.forEach(f => f());      // los nombres y los bocadillos, después de la luz: se leen igual de noche
-      if (!z.toco && A.te < 600) T.marca(gg, z.x, z.y - 182 + Math.sin(A.t * 0.15) * 6, 0, 22);      // al entrar, una flecha dice cuál soy yo
+      if (!perfil.duelos) T.marca(gg, EDIF[1].x, EDIF[1].y - 306 + Math.sin(A.t * 0.15) * 6, 0, 30);      // hasta el primer duelo, una flecha sobre ESTUDIOS
+      else if (!z.toco && A.te < 600) T.marca(gg, z.x, z.y - 182 + Math.sin(A.t * 0.15) * 6, 0, 22);      // al entrar, una flecha dice cuál soy yo
       gg.restore();
 
       // --- lo que flota encima --------------------------------------------------------------------
@@ -11686,7 +12294,7 @@
       const puntero = (id, e, icono, accion) => {
         const s = aPag(e.x, e.y - 90), sx = s[0], sy = s[1];
         if (quieta || (sx > 30 && sx < 690 && sy > 190 && sy < ABAJO - 40)) return;
-        let px = ZZ.lim(sx, 52, 668), py = ZZ.lim(sy, 236, yd - (z.toco ? 160 : 270));      // hasta el primer toque, abajo está la explicación
+        let px = ZZ.lim(sx, 52, 668), py = ZZ.lim(sy, 236, yd - (z.toco && perfil.duelos ? 160 : 270));      // mientras hay explicación abajo, por encima de ella
         if (puestos.some(q => Math.hypot(px - q[0], py - q[1]) < 80)) { if (px === 52 || px === 668) py += py < H / 2 ? 84 : -84; else px += px < 360 ? 84 : -84; }
         puestos.push([px, py]);
         const an = Math.atan2(sy - py, sx - px), d = 48 + Math.sin(A.t * 0.12) * 3;
@@ -11698,6 +12306,7 @@
       };
       const mia = ciu && ciu.vendidos.find(q => q.mio), miSolar = mia && SOLARES[mia.solar - 1];
       if (moneda) puntero('pzPFu', FUENTE, (x, y) => monedaZ(gg, x, y, 19, A.t * 0.06), aFuente);
+      if (!perfil.duelos) puntero('pzPEst', EDIF[1], (x, y) => { T.poli(gg, [[x - 9, y - 13], [x + 14, y], [x - 9, y + 13]]); T.pinta(gg, T.ROJO, 4); }, () => aPuerta(EDIF[1], EDIF[1].entra));
       if (A.dia && !A.dia.hecho) puntero('pzPDia', CARTEL, (x, y) => { T.rr(gg, x - 18, y - 16, 36, 32, 8); T.pinta(gg, ZZ.canales[A.dia.canal].color, 4); T.texto(gg, String(ZZ.canales[A.dia.canal].num), x, y + 1, 22, { w: 4 }); }, aCartel);
       if (esperan) puntero('pzPKart', GARAJE, (x, y) => {      // una banderita de cuadros
         for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { gg.fillStyle = (i + j) % 2 ? T.TINTA : T.PAPEL; gg.fillRect(x - 15 + i * 10, y - 10 + j * 10, 10, 10); }
@@ -11708,12 +12317,14 @@
       // abajo, sobre otro velo: el vestuario (mi cara), jugar ya (con la mesa elegida a la vista) y el menú; encima, los gestos
       v = gg.createLinearGradient(0, H - 300, 0, H); v.addColorStop(0, 'rgba(23,20,31,0)'); v.addColorStop(0.55, 'rgba(23,20,31,0.68)'); v.addColorStop(1, 'rgba(23,20,31,0.9)');
       gg.fillStyle = v; gg.fillRect(V.x0, H - 300, V.w, 300);
-      if (!z.toco && !quieta) {      // hasta el primer toque, cómo se anda y para qué sirve pasar por aquí
-        const t2 = moneda ? 'Hoy la fuente tiene una moneda para ti' : z.gente.length || red.estado === 'no' ? null : red.enCalle() ? 'Aquí sale quien está en la plaza ahora mismo' : 'Aquí sale quien tiene la página abierta ahora mismo';
-        const y0 = yd - (t2 ? 200 : 178);
-        gg.save(); gg.globalAlpha = 0.86; T.rr(gg, 40, y0, 640, t2 ? 70 : 48, 22); T.pinta(gg, T.TINTA, 0); gg.restore();
-        T.texto(gg, 'Toca donde quieras ir: el suelo, una puerta o a alguien', 360, y0 + 24, 21, ui(T.PAPEL, { peso: 700 }));
-        if (t2) T.texto(gg, t2, 360, y0 + 50, 19, ui(T.AMARILLO, { peso: 700 }));
+      // hasta el primer toque, cómo se anda; hasta el primer duelo, dónde se juega (si no, la moneda de la fuente)
+      const t1 = z.toco ? null : 'Toca donde quieras ir: el suelo, una puerta o a alguien';
+      const t2 = !perfil.duelos ? 'Toca ESTUDIOS para tu primer duelo' : t1 && moneda ? 'Hoy la fuente tiene una moneda para ti' : null;
+      if ((t1 || t2) && !quieta) {
+        const y0 = yd - (t1 && t2 ? 200 : 178);
+        gg.save(); gg.globalAlpha = 0.86; T.rr(gg, 40, y0, 640, t1 && t2 ? 70 : 48, 22); T.pinta(gg, T.TINTA, 0); gg.restore();
+        if (t1) T.texto(gg, t1, 360, y0 + 24, 21, ui(T.PAPEL, { peso: 700 }));
+        if (t2) T.texto(gg, t2, 360, y0 + (t1 ? 50 : 24), t1 ? 19 : 21, ui(T.AMARILLO, { peso: 700 }));
       }
       const cara = (id, cx, yy, r, expr, tt, accion) => {
         const r2 = A.pulsado === id ? r - 4 : r;
@@ -11731,7 +12342,8 @@
         cara('pzGestos', 58, yd - 78, 36, z.gestos ? 'euforico' : 'contento', A.t, () => { z.gestos = !z.gestos; });
         T.rr(gg, 72, yd - 126, 36, 24, 10); T.pinta(gg, T.PAPEL, 4);      // el bocadillo: aquí están los gestos
         for (const d of [82, 90, 98]) { T.circ(gg, d, yd - 114, 2.5); T.pinta(gg, T.TINTA, 0); }
-      }
+        T.texto(gg, 'GESTOS', 58, yd - 28, 14, ui(T.PAPEL));      // si no, las dos caras de abajo parecían el mismo botón
+      } else if (z.banda && !z.menu) boton(gg, 'pzDeja', 200, yd - 108, 320, 64, 'DEJAR DE TOCAR', T.MENTA, () => { z.banda = false; }, { tam: 26, fuera: true });
       cara('pinta', 64, yd + 36, 46, exprDe('yo', 'neutro'), A.t, () => { publica(menuRed); A.vuelve = 'plaza'; ir('vestuario'); });
       T.texto(gg, 'VESTUARIO', 64, yd + 100, 14, ui(T.PAPEL));
       boton(gg, 'pzJugar', 132, yd - 4, 388, 86, '¡A ZAPEAR!', T.ROJO, () => { publica(menuRed); A.duelo = creaDuelo('casa'); ir('buscando'); }, { tam: 46, fuera: true });
@@ -11759,6 +12371,22 @@
         T.texto(gg, A.ciudad.precio + ' zk', 360, y0 + 78, 24, ui(T.ROJO));
         boton(gg, 'pzSi', 144, y0 + 108, 254, 66, 'COMPRAR', T.ROJO, compraSolar, { tam: 28, fuera: true });
         boton(gg, 'pzNo', 412, y0 + 108, 164, 66, 'AHORA NO', T.TINTA, () => { z.compra = 0; }, { tam: 21, fuera: true });
+      }
+      if (z.descanso && !A.racha) {      // la despedida amable: tocar fuera también la cierra
+        const y0 = Math.round(H / 2 - 230), cierra = () => { z.descanso = null; }, tit = 'Llevas un buen rato jugando';
+        gg.fillStyle = 'rgba(23,20,31,0.5)'; gg.fillRect(V.x0, 0, V.w, H);
+        zona('pzDescF', V.x0, 0, V.w, H, cierra);
+        P.busto(gg, 360, y0 - 44, 0.7, P.AJUSTE, 'contento', A.t);      // Ajuste se asoma por encima
+        T.rr(gg, 76, y0 + 8, 580, 430, 26); T.pinta(gg, T.TINTA, 0);
+        T.rr(gg, 70, y0, 580, 430, 26); T.pinta(gg, T.PAPEL, 6);
+        T.texto(gg, tit, 360, y0 + 62, Math.min(32, 32 * 520 / T.ancho(gg, tit, 32, T.F_UI, 900)), ui(T.TINTA));
+        T.texto(gg, 'En esta visita', 360, y0 + 110, 19, ui(T.mezcla(T.PAPEL, T.TINTA, 0.6), { peso: 700 }));
+        z.descanso.forEach(([n, que], i) => {
+          T.texto(gg, String(n), 142 + i * 145, y0 + 168, 50, { color: [T.ROJO, T.AMARILLO, T.VIOLETA, '#FF9F43'][i], w: 8 });
+          T.texto(gg, que, 142 + i * 145, y0 + 216, 16, ui(T.TINTA));
+        });
+        T.texto(gg, '¿Un descanso? Todo queda guardado', 360, y0 + 280, 24, ui(T.TINTA, { peso: 700 }));
+        boton(gg, 'pzSeguir', 230, y0 + 326, 260, 76, 'SEGUIR', T.AZUL, cierra, { tam: 32, fuera: true });
       }
       if (z.menu) hojaMenu(gg, V);
       gg.save(); gg.translate(L.px, L.py); pintaAviso(gg); gg.restore();      // los avisos, por encima de todo
@@ -11927,7 +12555,7 @@
 
   // --- resultado del duelo ----------------------------------------------------------------------------------
   // Por turnos siempre se celebra a quien gana, sea quien sea; en los demás modos se mira desde quien juega.
-  const signoFinal = () => (A.duelo.tipo === 'turnos' ? Math.abs(A.final.gana) : A.final.gana);
+  const signoFinal = () => (A.duelo.tipo === 'turnos' ? (A.final.t.empate ? 0 : 1) : A.final.gana);
   EST.final = {
     entra() {
       const g = signoFinal();
@@ -11942,13 +12570,13 @@
       T.rayos(gg, 320, 420, 1000, 14, A.t * 0.006, T.mezcla(base, g > 0 ? T.ROJO : T.TINTA, 0.2));
       gg.save(); gg.globalAlpha = 0.5; gg.fillStyle = T.trama(gg, T.mezcla(base, T.TINTA, 0.3), 14, 3); gg.fillRect(0, 0, PW, PH); gg.restore();
       const k = ZZ.e.outBack(Math.min(1, A.te / 14));
-      const titulo = turnos ? (f.gana > 0 ? '¡GANA EL 2!' : f.gana < 0 ? '¡GANA EL 1!' : 'EMPATE') : (f.gana > 0 ? '¡GANAS!' : f.gana < 0 ? 'PIERDES' : 'EMPATE');
+      const t = f.t, pintaDe = j => P.PINTAS[d.pintas[j] % P.PINTAS.length];
+      const titulo = turnos ? (t.empate ? 'EMPATE' : '¡GANA EL ' + (t.orden[0].j + 1) + '!') : (f.gana > 0 ? '¡GANAS!' : f.gana < 0 ? 'PIERDES' : 'EMPATE');
       gg.save(); gg.translate(320, 92); gg.rotate(-0.05); gg.scale(k, k);
       T.texto(gg, titulo, 0, 0, turnos ? 84 : 104, { color: g > 0 ? T.ROJO : T.PAPEL, w: 19, ds: 8 });
       gg.restore();
-      // a la izquierda y en grande, quien juega; por turnos, quien gana
-      const cambio = turnos && f.gana < 0;
-      const aIzq = cambio ? d.rival.aspecto : miPinta(), aDer = cambio ? miPinta() : d.rival.aspecto;
+      // a la izquierda y en grande, quien juega; por turnos, quien gana, y a la derecha quien queda segundo
+      const aIzq = turnos ? pintaDe(t.orden[0].j) : miPinta(), aDer = turnos ? pintaDe(t.orden[1].j) : d.rival.aspecto;
       const gIzq = P.gesto(aIzq, g > 0 ? 'gana' : g < 0 ? 'pierde' : 'reto');
       const gDer = P.gesto(aDer, g < 0 ? 'gana' : g > 0 ? 'pierde' : 'reto');
       // un medallón oscuro detrás de cada uno: así cualquier ropa destaca sobre cualquier fondo
@@ -11957,20 +12585,35 @@
         T.circ(gg, x, y, r); T.pinta(gg, '#2B2536', 7);
         gg.save(); T.circ(gg, x, y, r - 4); gg.clip(); gg.fillStyle = T.trama(gg, '#463E62', 13, 2.8); gg.fillRect(x - r, y - r, r * 2, r * 2); gg.restore();
       };
-      gg.save(); gg.beginPath(); gg.rect(0, 0, PW, 584); gg.clip();
+      const yM = turnos ? 666 - 36 * d.n : 574;      // por turnos, la mesa sube para que quepa una fila por persona
+      gg.save(); gg.beginPath(); gg.rect(0, 0, PW, yM + 10); gg.clip();
       medallon(204, 404, 182); medallon(474, 436, 132);
       P.entero(gg, 468, g > 0 ? 690 : 742, g < 0 ? 1.5 : 1.4, aDer, gDer[1], A.t + 30, gDer[0]);
       P.entero(gg, 204, g < 0 ? 704 : 778, g < 0 ? 1.7 : 2.0, aIzq, gIzq[1], A.t, gIzq[0]);
       gg.restore();
       // la mesa
-      T.rr(gg, -20, 574, PW + 40, 300, 0); T.pinta(gg, '#2B2536', 7);
-      gg.fillStyle = T.PAPEL; gg.fillRect(0, 584, PW, 6);
+      T.rr(gg, -20, yM, PW + 40, PH, 0); T.pinta(gg, '#2B2536', 7);
+      gg.fillStyle = T.PAPEL; gg.fillRect(0, yM + 10, PW, 6);
       const nR = d.rondas.length, wR = (572 - (nR - 1) * 10) / nR;
-      d.rondas.forEach((r, i) => {
-        const c = ZZ.canales[r.id], x = 34 + i * (wR + 10), y = 610, v = d.res[i];
-        const pt = turnos ? [d.pts[i][1], d.pts[i][0]] : d.pts[i];
+      // por turnos, la tabla: puesto, quién, sus puntos canal a canal (en amarillo, los canales que ganó) y el total
+      const xC = i => 236 + (i + 0.5) * 290 / nR;
+      if (turnos) d.rondas.forEach((r, i) => { const c = ZZ.canales[r.id]; T.rr(gg, xC(i) - 22, yM + 30, 44, 30, 9); T.pinta(gg, c.color, 4); T.texto(gg, String(c.num), xC(i), yM + 46, 20, { w: 4, ds: 2 }); });
+      if (turnos) t.orden.forEach((p, n) => {
+        const y = yM + 84 + n * 36;
+        T.rr(gg, 34, y - 15, 572, 30, 12); T.pinta(gg, T.PAPEL, 4);
+        T.texto(gg, String(t.orden.findIndex(q => q.gan === p.gan && q.tot === p.tot) + 1), 56, y + 1, 22, ui(T.TINTA));      // empatados, mismo puesto
+        T.circ(gg, 90, y, 11); T.pinta(gg, pintaDe(p.j).chaqueta, 3.5);
+        T.texto(gg, 'JUGADOR ' + (p.j + 1), 108, y + 1, 18, ui(T.TINTA, { al: 'left' }));
+        d.tabla[p.j].forEach((v, i) => {
+          if (t.gana[i] === p.j) { T.rr(gg, xC(i) - 145 / nR + 4, y - 12, 290 / nR - 8, 24, 8); T.pinta(gg, T.AMARILLO, 0); }
+          T.texto(gg, String(v), xC(i), y + 1, 18, ui(T.TINTA));
+        });
+        cifra(gg, String(p.tot), 600, y, 18);
+      });
+      else d.rondas.forEach((r, i) => {
+        const c = ZZ.canales[r.id], x = 34 + i * (wR + 10), y = 610, v = d.res[i], pt = d.pts[i];
         T.rr(gg, x + 5, y + 8, wR, 64, 16); T.pinta(gg, T.TINTA, 5);
-        T.rr(gg, x, y, wR, 64, 16); T.pinta(gg, turnos || v > 0 ? T.PAPEL : T.mezcla(T.PAPEL, T.TINTA, 0.3), 5);
+        T.rr(gg, x, y, wR, 64, 16); T.pinta(gg, v > 0 ? T.PAPEL : T.mezcla(T.PAPEL, T.TINTA, 0.3), 5);
         if (nR > 3) {
           T.rr(gg, x + 7, y + 8, 40, 48, 11); T.pinta(gg, c.color, 4.5);
           T.texto(gg, String(c.num), x + 27, y + 33, 26, { w: 5, ds: 2 });
@@ -11988,12 +12631,11 @@
         : d.tipo === 'casa' ? mar + ' · cuota de pantalla ' + cuotaTxt(f.ahora) + (sube > 0 ? ' ▲' : sube < 0 ? ' ▼' : '')
         : d.tipo === 'yo' ? mar + ' · contra ti la cuota no cambia'
           : d.tipo === 'retado' ? mar + ' · contra el reto de ' + d.rival.nombre
-          : turnos ? 'Canales ganados · Jugador 1: ' + f.suyas + ' · Jugador 2: ' + f.mias
             : f.ido ? 'Tu rival se ha ido: el duelo es tuyo' : mar + ' · en directo contra ' + d.rival.nombre;
-      T.texto(gg, linea, 320, 706, 22, ui(T.PAPEL));
+      if (!turnos) T.texto(gg, linea, 320, 706, 22, ui(T.PAPEL));
       if (A.te > 30) {
         if (turnos) {
-          boton(gg, 'otraT', 36, 738, 340, 76, 'OTRA PARTIDA', T.ROJO, () => { A.duelo = creaTurnos(); ir('pase'); }, { tam: 30 });
+          boton(gg, 'otraT', 36, 738, 340, 76, 'OTRA PARTIDA', T.ROJO, () => { A.duelo = creaTurnos(d.n); ir('pase'); }, { tam: 30 });
           boton(gg, 'menu', 396, 738, 210, 76, 'PLAZA', T.AZUL, () => ir('plaza'), { tam: 28 });
         } else if (d.tipo === 'retado') {
           boton(gg, 'otroC', 36, 738, 340, 76, 'CREAR MI RETO', T.ROJO, () => { A.duelo = creaReto(); empiezaRonda(); }, { tam: 30 });
@@ -12008,7 +12650,7 @@
         }
       }
     },
-    fuera(gg, L) { placas(gg, L); },
+    fuera(gg, L) { if (!(A.duelo.n > 2)) placas(gg, L); },      // de 3 en adelante, las placas serían solo las del último turno
   };
 
   // --- placas de arriba y de abajo --------------------------------------------------------------------------
@@ -12043,20 +12685,22 @@
       const h = Math.min(m.hT, 96), y = L.arriba - h - 22;
       T.rr(gg, 30, y + 9, 660, h, 26); T.pinta(gg, T.TINTA, 6);
       T.rr(gg, 30, y, 660, h, 26); T.pinta(gg, T.PAPEL, 6);
-      const te = Math.min(34, h * 0.4), tit = d.tipo === 'dia' ? 'DEL DÍA' : 'ENSAYO';      // o el canal del día
+      const te = Math.min(34, h * 0.4), tit = d.tipo === 'dia' ? 'DEL DÍA' : d.tipo === 'maraton' ? 'MARATÓN' : 'ENSAYO';      // o el canal del día, o el maratón
       T.texto(gg, tit, 56, y + h / 2 + 2, te, { al: 'left', color: T.TINTA, w: 0 });
       // la píldora del nivel va detrás de la palabra, mida lo que mida en cada idioma
       const an = T.ancho(gg, 'NIVEL ' + r.nivel, 22, T.F_UI, 900) + 36, xp = Math.max(236, 56 + T.ancho(gg, tit, te) + 18);
       T.rr(gg, xp, y + h / 2 - 22, an, 44, 22); T.pinta(gg, T.TINTA, 0);
       T.texto(gg, 'NIVEL ' + r.nivel, xp + an / 2, y + h / 2 + 1, 22, ui(T.AMARILLO));
-      const mej = perfil.mejores[r.canal.id + r.nivel] || 0;
-      T.texto(gg, d.tipo === 'dia' ? 'UN INTENTO AL DÍA' : mej ? 'MEJOR MARCA: ' + mej : 'SIN MARCA TODAVÍA', 666, y + h / 2 + 1, 21, ui(T.TINTA, { al: 'right' }));
+      const mej = marcas[r.canal.id + r.nivel] || 0;
+      if (d.tipo === 'maraton') for (let i = 0; i < MAR_VIDAS; i++) teleVida(gg, 536 + i * 52, y + h / 2 + 3, 0.75, i < d.vidas);      // las vidas, a la derecha
+      else T.texto(gg, d.tipo === 'dia' ? 'UN INTENTO AL DÍA' : mej ? 'MEJOR MARCA: ' + mej : 'SIN MARCA TODAVÍA', 666, y + h / 2 + 1, 21, ui(T.TINTA, { al: 'right' }));
     }
     TV.placa(gg, 30, m.yB, 660, m.hB, {
       nombre: yoNombre(), aspecto: miPinta(), color: T.AZUL,
       expr: exprDe('yo', enJuego ? 'tension' : 'neutro'), t: A.t, golpe: A.caras.yo.golpe,
-      puntos: jugando && r ? (enJuego ? r.yo.puntos() : r.pYo) : null, pips: n > 1 ? pips(1) : null,
-      sub: d.tipo === 'ensayo' ? 'Sin rival y sin apuesta' : d.tipo === 'dia' ? 'El mismo canal para todos hoy' : null,
+      puntos: jugando && r ? (enJuego ? r.yo.puntos() : r.pYo) : null, pips: n > 1 && d.tipo !== 'maraton' ? pips(1) : null,
+      sub: d.tipo === 'ensayo' ? 'Sin rival y sin apuesta' : d.tipo === 'dia' ? 'El mismo canal para todos hoy'
+        : d.tipo === 'maraton' ? 'Superados: ' + d.superados + ' · ' + d.puntos + ' puntos' : null,
     });
   }
 
@@ -12129,7 +12773,7 @@
       pausada();
       return;
     }
-    const tx = A.temblor > 0 ? (Math.random() - 0.5) * A.temblor * 1.4 : 0, ty = A.temblor > 0 ? (Math.random() - 0.5) * A.temblor * 1.4 : 0;
+    const tx = A.temblor > 0 && !quieto ? (Math.random() - 0.5) * A.temblor * 1.4 : 0, ty = A.temblor > 0 && !quieto ?(Math.random() - 0.5) * A.temblor * 1.4 : 0;
     pintaFijo(tx, ty);
     g.setTransform(A.s, 0, 0, A.s, A.ox, 0);
     A.botones.length = 0;
@@ -12151,6 +12795,7 @@
   let antes = 0, acum = 0;
   function cuadro(ts) {
     if (!antes) antes = ts;
+    if (document.visibilityState === 'visible') visita.ms += Math.min(100, ts - antes);      // el reloj de la visita: solo a la vista
     acum += Math.min(100, ts - antes); antes = ts;
     const paso = 1000 / ZZ.HZ;
     let n = 0;
@@ -12182,12 +12827,14 @@
   } else listo();
 
   // Para las pruebas automáticas y para mirar una pantalla concreta.
-  Object.assign(ZZ.depura, { ir, creaDuelo, creaEnsayo, creaTurnos, creaReto, empiezaRonda, EST, guarda, pinta, mide, pasos: n => { for (let i = 0; i < n; i++) tic(); mide(); pinta(); },
+  Object.assign(ZZ.depura, { ir, creaDuelo, creaEnsayo, creaTurnos, creaReto, creaMaraton, empiezaRonda, EST, duelo: () => A.duelo, guarda, pinta, mide, pasos: n => { for (let i = 0; i < n; i++) tic(); mide(); pinta(); },
     est: () => A.est,      // en qué pantalla se está
     car: () => A.car,      // la carrera en marcha: para darse un objeto (car.obj, car.usos) o mover el kart
     contra: c => { A.contra = c; A.gp = null; ir('carrera'); },      // la contrarreloj en el circuito c
     gp: () => { A.gp = { r: 0 }; ir('carrera'); },      // un Gran Premio nuevo, desde la primera carrera
+    globos: () => { A.gp = null; A.contra = null; A.globos = true; ir('carrera'); },      // una batalla de globos nueva
     pega, PEGATINAS,      // darse una pegatina: ZZ.depura.pega('gato'); quitárselas: guarda.pon('pegatinas', {}) y recargar
+    visita: min => { visita.ms = min * 60000; },      // adelanta el reloj de la visita: ZZ.depura.visita(31) y volver a la plaza
     // Manda el lienzo al servidor de este equipo, que lo guarda en .tmp/capturas/.
     captura: nombre => new Promise(res => { mide(); pinta(); lienzo.toBlob(b => fetch('/captura/' + nombre, { method: 'POST', body: b }).then(r => res(r.status), () => res(0)), 'image/png'); }) });
 })();
