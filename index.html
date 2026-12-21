@@ -46,7 +46,7 @@ window.ZZ.CONFIG = { supabase: { url: 'https://wsqfaeiqwhvcltweabke.supabase.co'
 (function () {
 'use strict';
 const ZZ = window.ZZ = window.ZZ || {};
-ZZ.VERSION = '1.128';
+ZZ.VERSION = '1.129';
 ZZ.NUCLEO = '1.9';
 ZZ.HZ = 60;
 ZZ.PASOS = 300;
@@ -12355,7 +12355,8 @@ T.rr(gg, x, y, 170, 112, 22); T.pinta(gg, abierto ? T.PAPEL : T.mezcla(T.PAPEL, 
 T.rr(gg, x + 12, y + 12, 52, 52, 14); T.pinta(gg, abierto ? c.color : ZZt[52], 5);
 T.texto(gg, String(i + 1), x + 38, y + 40, 32, { w: 6, ds: 2 });
 for (let k = 0; k < 3; k++) { T.estrella(gg, x + 88 + k * 30, y + 38, 13, 5.6, 5); T.pinta(gg, k < est[i] ? T.AMARILLO : T.mezcla(T.PAPEL, T.TINTA, 0.3), 3); }
-T.texto(gg, abierto ? c.nombre : ZZt[5646], x + 85, y + 88, 19, { color: T.TINTA, w: 0 });
+const xd = 154 - 13 * n, nom = abierto ? c.nombre : ZZt[5646];
+T.texto(gg, nom, x + (12 + xd) / 2, y + 88, Math.min(19, 19 * (xd - 12) / T.ancho(gg, nom, 19)), { color: T.TINTA, w: 0 });
 for (let k = 0; k < n; k++) { T.circ(gg, x + 150 - k * 13, y + 88, 4.5); T.pinta(gg, [T.MENTA, T.AMARILLO, T.ROJO][n - 1], 2); }
 if (abierto) zona(ZZt[5989] + i, x + A.L.px, y + A.L.py, 170, 112, () => juegaTemp(i));
 });
@@ -15408,7 +15409,7 @@ fondoPantalla(gg, A.color, 320, 400);
 PT.pinta(gg, p, A.t);
 T.rr(gg, 16, PT_FRANJA - 8, 608, 838 - PT_FRANJA, 26); gg.fillStyle = ZZt[6312]; gg.fill();
 if (A.ptTxt && A.t - A.ptTxt.t < 70) T.texto(gg, A.ptTxt.txt, 320, PT.MY, A.ptTxt.mio ? 76 : 40, { color: A.ptTxt.mio ? T.AMARILLO : T.PAPEL, w: 12 });
-else if (p.t < 2 && !p.fin) T.texto(gg, ZZt[1047], 320, PT.MY, 26, ui(T.PAPEL, { w: 6 }));
+else if (p.t < 120 && !p.fin) T.texto(gg, ZZt[1047], 320, PT.MY, 26, ui(T.PAPEL, { w: 6 }));
 if (p.fin) {
 const r = guarda.lee(ZZt[6311] + p.modo, { j: 0, g: 0 }), g0 = p.goles[0], g1 = p.goles[1];
 T.rr(gg, 46, 206, 560, 300, 30); T.pinta(gg, T.TINTA, 0); T.rr(gg, 40, 198, 560, 300, 30); T.pinta(gg, T.PAPEL, 7);
@@ -15769,8 +15770,8 @@ if (!hecha) { monedaZ(gg, x + am - 28 - wp, 736, 9, 0); T.texto(gg, tp, x + am -
 fuera(gg, L) { if (!(A.duelo.n > 2)) placas(gg, L); },
 };
 function medidasPlacas(L) {
-const hT = ZZ.lim(L.arriba - 24, 70, 140), hB = ZZ.lim(L.abajo - 44, 60, 140);
-return { hT, yT: Math.max(6, L.arriba - hT - 34), hB, yB: L.by + L.bh + 24 + Math.max(0, (L.abajo - 36 - hB) * 0.3) };
+const hueco = ZZ.lim(L.abajo - 120, 6, 24), hT = ZZ.lim(L.arriba - 24, 70, 140), hB = ZZ.lim(L.abajo - 20 - hueco, 60, 140);
+return { hT, yT: Math.max(6, L.arriba - hT - 34), hB, yB: L.by + L.bh + hueco + Math.max(0, (L.abajo - 36 - hB) * 0.3) };
 }
 function placas(gg, L) {
 const d = A.duelo, r = A.ronda, m = medidasPlacas(L);
@@ -15804,7 +15805,10 @@ T.rr(gg, xp, y + h / 2 - 22, an, 44, 22); T.pinta(gg, T.TINTA, 0);
 T.texto(gg, ZZt[5939] + r.nivel, xp + an / 2, y + h / 2 + 1, 22, ui(T.AMARILLO));
 const mej = marcas[r.canal.id + r.nivel] || 0;
 if (d.tipo === ZZt[5776]) for (let i = 0; i < MAR_VIDAS; i++) teleVida(gg, 536 + i * 52, y + h / 2 + 3, 0.75, i < d.vidas);
-else T.texto(gg, d.tipo === ZZt[5703] ? ZZt[1168] : mej ? ZZt[5935] + mej : ZZt[854], 666, y + h / 2 + 1, 21, ui(T.TINTA, { al: ZZt[5849] }));
+else {
+const der = d.tipo === ZZt[5703] ? ZZt[1168] : mej ? ZZt[5935] + mej : ZZt[854];
+T.texto(gg, der, 666, y + h / 2 + 1, Math.min(21, 21 * (652 - xp - an) / T.ancho(gg, der, 21, T.F_UI, 900)), ui(T.TINTA, { al: ZZt[5849] }));
+}
 }
 TV.placa(gg, 30, m.yB, 660, m.hB, {
 nombre: yoNombre(), aspecto: miPinta(), color: T.AZUL,
