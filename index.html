@@ -46,7 +46,7 @@ window.ZZ.CONFIG = { supabase: { url: 'https://wsqfaeiqwhvcltweabke.supabase.co'
 (function () {
 'use strict';
 const ZZ = window.ZZ = window.ZZ || {};
-ZZ.VERSION = '1.129';
+ZZ.VERSION = '1.130';
 ZZ.NUCLEO = '1.9';
 ZZ.HZ = 60;
 ZZ.PASOS = 300;
@@ -13102,7 +13102,7 @@ const F_NADIE = 66, F_VS = 118, F_FIN = 270;
 EST.buscando = {
 entra() {
 A.color = T.VIOLETA;
-if (A.duelo.tipo === ZZt[5614] || A.duelo.tipo === ZZt[5754] || A.duelo.tipo === ZZt[5771]) A.te = F_VS;
+if (A.duelo.tipo === ZZt[5614] || A.duelo.tipo === ZZt[5754] || A.duelo.tipo === ZZt[5771] || !perfil.duelos) A.te = F_VS;
 else if (!red.gente().length) A.te = F_NADIE - 1;
 },
 tic() {
@@ -13132,9 +13132,10 @@ T.circ(gg, cx, cy, 150 + k * 170); T.linea(gg, 11 - k * 9, T.AMARILLO);
 T.circ(gg, cx, cy + 10, 146); T.pinta(gg, T.TINTA, 0);
 gg.save(); T.circ(gg, cx, cy, 146); gg.fillStyle = T.AZUL; gg.fill(); gg.clip();
 gg.fillStyle = T.trama(gg, T.mezcla(T.AZUL, T.TINTA, 0.25), 12, 2.6); gg.fillRect(cx - 150, cy - 150, 300, 300);
-P.busto(gg, cx, cy + 30, 1.85, miPinta(), A.te < F_NADIE ? ZZt[58] : ZZt[62], A.t, { mira: { x: Math.sin(A.t * 0.07), y: -0.2 } });
+const busca = A.te < F_NADIE || !perfil.duelos;
+P.busto(gg, cx, cy + 30, 1.85, miPinta(), busca ? ZZt[58] : ZZt[62], A.t, { mira: { x: Math.sin(A.t * 0.07), y: -0.2 } });
 gg.restore(); T.circ(gg, cx, cy, 146); T.linea(gg, 7);
-if (A.te < F_NADIE) {
+if (busca) {
 T.texto(gg, ZZt[916], 320, 640, 44, { color: T.PAPEL });
 T.texto(gg, d.apuesta ? ZZt[6078] + d.apuesta + ZZt[6079] : ZZt[918], 320, 704, 24, ui(T.PAPEL, { peso: 700 }));
 } else {
@@ -14595,7 +14596,7 @@ const t1 = z.toco || !perfil.duelos ? null : ZZt[1355];
 const t2 = !perfil.duelos ? ZZt[1891] : t1 && moneda ? ZZt[1518] : null;
 if ((t1 || t2) && !quieta && !(A.aviso && A.t - A.aviso.t < AVISO_DURA)) {
 const hh = t1 && t2 ? 70 : 48, an = Math.min(640, 48 + Math.max(t1 ? T.ancho(gg, ZZ.tr(t1), 21, T.F_UI, 700) : 0, t2 ? T.ancho(gg, ZZ.tr(t2), t1 ? 19 : 21, T.F_UI, 700) : 0));
-const y0 = H < 1340 ? yd - 142 - hh : 158;
+const y0 = yd - 142 - hh;
 gg.save(); gg.globalAlpha = 0.86; T.rr(gg, 360 - an / 2, y0, an, hh, 22); T.pinta(gg, T.TINTA, 0); gg.restore();
 if (t1) T.texto(gg, t1, 360, y0 + 24, 21, ui(T.PAPEL, { peso: 700 }));
 if (t2) T.texto(gg, t2, 360, y0 + (t1 ? 50 : 24), t1 ? 19 : 21, ui(T.AMARILLO, { peso: 700 }));
